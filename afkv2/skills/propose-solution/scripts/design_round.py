@@ -507,7 +507,7 @@ def main(argv):
     extra = project_keys("ticket_projects", held.pop("ticket_projects", None))
     titles = reference_titles("ticket_titles", held.pop("ticket_titles", None))
     return build_design_round(args.doc, session, round_input, args.replace,
-                              links_for([args.ticket, *linked], earlier, extra, titles), ticket)
+                              links_for([args.ticket, *linked], earlier, extra, titles, ticket=args.ticket), ticket)
 
 
 if __name__ == "__main__":

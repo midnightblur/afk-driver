@@ -10,6 +10,8 @@
 `session.links.titles` maps a reference as the text writes it (`ABC-123`, `#123`, `!123`; `PR #123` takes the
 title of `!123` first) to its title: the
 link shows it on hover through the tooltip layer (`tips.js`). A reference with no title gets no hover text.
+Another key of `titles`, such as a requirement id `AC-019` or `ADR-0004`, needs no template: it shows its title on
+hover, with no link.
 
 A kind with no template stays text. Only text between tags changes, so ids and attributes keep their
 bytes. Text in a link, code, a script, a style, a form control, a fold label or an SVG stays text, and so
@@ -37,6 +39,8 @@ LINK = ('<a class="afkv2-ref" href="{}" target="_blank" rel="noopener noreferrer
         'data-lavish-action="afkv2-ref">{}</a>')
 TITLED_LINK = ('<a class="afkv2-ref afkv2-tip" href="{}" target="_blank" rel="noopener noreferrer" '
                'data-lavish-action="afkv2-ref" data-afkv2-tip="{}">{}</a>')
+REQUIREMENT = '<span class="afkv2-req afkv2-tip" data-afkv2-tip="{}">{}</span>'
+REQUIREMENT_KEY = re.compile(r"[A-Z][A-Z0-9]*-\d+")
 CARD_LINK = '<a class="afkv2-card-link" href="#{0}" data-lavish-action="afkv2-card-link">{0}</a>'
 HEADINGS = {"h1", "h2", "h3", "h4", "title"}
 CARD_OPEN = re.compile(r'<article\b[^>]*\bdata-afkv2-item="([^"]+)"')
@@ -53,6 +57,12 @@ def _pattern(links: dict) -> re.Pattern | None:
     if links.get("ticket") and projects:
         keys = "|".join(re.escape(p) for p in sorted(projects, key=len, reverse=True))
         parts.append(rf"(?<![\w-])(?P<t>(?:{keys})-\d+)(?![\w-])")
+    linked = projects if links.get("ticket") else []
+    required = [key for key in links.get("titles") or {} if REQUIREMENT_KEY.fullmatch(key)
+                and key.rsplit("-", 1)[0] not in linked]
+    if required:
+        names = "|".join(re.escape(key) for key in sorted(required, key=len, reverse=True))
+        parts.append(rf"(?<![\w-])(?P<q>{names})(?![\w-])")
     if links.get("commit"):
         parts.append(rf"(?P<kw>{COMMIT_WORDS})(?P<k>[0-9a-f]{{7,40}})(?![\w-])")
         parts.append(r"(?<![\w-])(?P<f>[0-9a-f]{40})(?![\w-])")
@@ -78,6 +88,8 @@ def _replace(links: dict):
             # "MR #5" is change 5: its title is the one of `!5`, else of `#5` (one number space on GitHub).
             number = found["cr"].lstrip("#!")
             return found["cw"] + anchor("change", found["cr"], "!" + number if "!" + number in titles else None)
+        if found.get("q"):
+            return REQUIREMENT.format(escape(titles[found["q"]]), found["q"])
         for group, kind in (("c", "change"), ("i", "issue"), ("t", "ticket"), ("f", "commit")):
             if found.get(group):
                 return anchor(kind, found[group])

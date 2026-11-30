@@ -970,7 +970,7 @@ def main(argv):
         extra = project_keys("ticket_projects", held.pop("ticket_projects", None))
         titles = reference_titles("ticket_titles", held.pop("ticket_titles", None))
         return build_round_document(args.doc, session, round_input, ticket, args.replace,
-                                    links_for(keys, earlier, extra, titles))
+                                    links_for(keys, earlier, extra, titles, ticket=args.ticket))
     if not args.readings:
         raise Refusal("usage", "apply-readings needs --readings", 2)
     return apply_readings(args.doc, read_json(args.readings))

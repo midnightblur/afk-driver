@@ -56,7 +56,7 @@ tip holds no link: write a reference the human must open in a label or a text.
 A reference inside a URL stays text. Plain text, a table cell among it, renders no
 Markdown: write the bare key `ABC-123`, not `[ABC-123](https://...)`, which shows
 its brackets and its URL. A reference in `session.links.titles` shows its title
-on hover.
+on hover; so does a requirement id of the ticket, such as `AC-019` or `ADR-0004`, with no link.
 
 ## Use it when
 
