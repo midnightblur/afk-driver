@@ -82,7 +82,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
    List the parts of each component that the mockup uses, by "Components of the anchor" in [MOCKUP.md](MOCKUP.md), such as the filter row, the header and the footer of a table.
 
-   Find the precedent of each new screen by "Precedent" in the core behaviors: a screen of the app with the same shape, such as a config dialog for the same kind of scope. Copy its fields, its picker filters and its validations; a difference is a Decisions line with why.
+   Look up the practice of each new screen by "Practices" in the core behaviors: a screen of the app with the same shape, such as a config dialog for the same kind of scope. Copy its fields, its picker filters and its validations; a difference is a Decisions line with why.
 
    Also map the neighbours of each screen: the screens a story enters from, and the screens the new screen links to.
 
