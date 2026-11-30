@@ -216,6 +216,10 @@ def test_one_meeting_reaches_each_ticket_once_and_a_rerun_edits_in_place(jira):
     expect([bool(re.fullmatch(r"http://127\.0\.0\.1:\d+/browse/PROJ-2", href)) for href in links], [True],
            f"links in the PROJ-1 description {links}")
 
+    earlier = meetings.read("PROJ-3", tracker, CONFIG)["meetings"]
+    expect([(item["title"], "coupon field is out of this release" in item["text"]) for item in earlier],
+           [(KEY_TITLE, True)], "read of PROJ-3 gives each earlier meeting comment (title, has its text)")
+
     LocalJira.writes.clear()
     publish.outline("PROJ-1", run_dir / "PROJ-1" / "description", tracker)
     _, again = _preview_and_post(tracker, run_dir, root, "again")
@@ -309,3 +313,54 @@ def test_read_names_the_linked_tickets_to_route_the_meeting(jira):
            ("PROJ-2", "Open", "Text of the owner for PROJ-2.", []), "read of PROJ-2 (title, status, text, meetings)")
     expect(answer["links"], [{"key": "PROJ-4", "link": "blocks", "title": "Receipt layout", "status": "Open"}],
            "links of PROJ-2")
+
+
+def _page(root, target, *args):
+    run = subprocess.run([sys.executable, *args], cwd=root, capture_output=True, text=True, encoding="utf-8",
+                         timeout=120, env={**os.environ, "LOCALAPPDATA": str(root / "local")})
+    expect(run.returncode, 0, f"{args[0]} {args[1]}\n{run.stdout}\n{run.stderr}")
+    return json.loads(run.stdout)
+
+
+def _build(root, target, round_input):
+    return _page(root, target, str(SKILLS / "use-lavish" / "scripts" / "round_document.py"), "build", "--doc",
+                 str(target), "--session", "s-20260101-000000", "--round-input", round_input, "--private")
+
+
+def _ingest(root, target, raw):
+    raw_file = root / "raw.txt"
+    raw_file.write_text(raw, "utf-8")
+    return _page(root, target, str(PLUGIN / "engine" / "engine.py"), "ingest", str(target), "--raw-file", str(raw_file))
+
+
+def test_a_change_after_the_first_preview_is_signed_on_the_same_page(jira):
+    tracker, root = jira
+    run_dir, _ = _meeting(tracker, root)
+    target = root / "pages" / "use-lavish-s-20260101-000000.json"
+    target.parent.mkdir()
+    first = meetings.preview(run_dir, tracker, CONFIG, doc=target)
+    expect(first["sign_card"], "i-publish", "sign card of the first round")
+    _build(root, target, first["round_input"])
+    _ingest(root, target, "[round R-1]\ni-publish note 1\n  Drop the rounding action.")
+    note = [item["id"] for item in json.loads(target.read_text("utf-8"))["notes"] if item["item"] == "i-publish"]
+    readings = root / "readings.json"
+    readings.write_text(json.dumps({"open": [{"item": "i-publish", "note": note[0],
+                                              "reply": "Dropped the rounding action from PROJ-1."}]}), "utf-8")
+    _page(root, target, str(SKILLS / "use-lavish" / "scripts" / "round_document.py"), "apply-readings", "--doc",
+          str(target), "--readings", str(readings))
+
+    (run_dir / "PROJ-1" / "summary.md").write_text(SUMMARIES["PROJ-1"].replace(
+        "- **[unassigned]** Check the rounding.\n", "- None.\n"), "utf-8")
+    second = meetings.preview(run_dir, tracker, CONFIG, doc=target)
+    expect(second["sign_card"], "i-publish-r2", "sign card of the second round")
+    built = _build(root, target, second["round_input"])
+    expect(built["items"], ["i-proj-1-r2", "i-proj-2-r2", "i-proj-3-r2", "i-publish-r2"], "cards of round 2")
+    with pytest.raises(publish.Refusal) as refused:
+        meetings.post(run_dir, second["receipt"], target, root / "published.txt", tracker, CONFIG)
+    expect((refused.value.code, LocalJira.writes), ("no-sign", []), "post before the round 2 sign (code, writes)")
+
+    _ingest(root, target, "[round R-2]\ni-publish-r2 sign")
+    done = meetings.post(run_dir, second["receipt"], target, root / "published.txt", tracker, CONFIG)
+    expect(done["failed"], [], "failed tickets after the round 2 sign")
+    expect("Check the rounding" in _text(_expand(LocalJira.issues["PROJ-1"]["comments"][0])["content"]), False,
+           "the round 2 summary of PROJ-1 is the one posted")
