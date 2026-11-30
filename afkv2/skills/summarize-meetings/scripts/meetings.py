@@ -2,8 +2,8 @@
 
 `meetings.py start --date YYYY-MM-DD --title TITLE`: makes the private run folder of the meeting and names its key,
 `YYYY-MM-DD — TITLE`, which is the title of each comment.
-`meetings.py read --ticket KEY`: the ticket's title, status, description text, linked tickets and meeting titles,
-to route the meeting. Writes nothing.
+`meetings.py read --ticket KEY`: the ticket's title, status, description text, linked tickets and meeting comments
+(title and text, oldest first), to route and summarize the meeting. Writes nothing.
 `meetings.py outline --run-dir DIR --ticket KEY`: the to-prd outline of the ticket's live description, and its
 meeting comments in `meetings.md`, in `DIR/<ticket key>/description`.
 `meetings.py preview --run-dir DIR`: for each folder `DIR/<ticket key>/` that holds `summary.md`, builds the comment
@@ -11,6 +11,8 @@ and its receipt; with `TICKET.md` there too, builds the whole new description by
 folder is `DIR/<ticket key>/description`). Writes the page round and `preview.json`. Writes nothing to a ticket.
 `meetings.py post --run-dir DIR --receipt RECEIPT --doc PAGE`: runs only when `i-publish` of the page holds the
 developer's sign mark for this receipt. Per ticket: the description first (stale check, read-back), then the comment.
+`preview --doc PAGE` on a page with earlier rounds: each card id ends in `-r<round>`, and the sign card
+`i-publish-r<round>` carries the last earlier sign card, so the round builds on the same page; `post` reads the last.
 """
 
 from __future__ import annotations
@@ -126,19 +128,36 @@ def _links(fields):
 
 def read(ticket, tracker=publish.call_tracker, config=None):
     config = config if config is not None else (read_config().get("tracker") or {})
-    titles = [item.get("title") for item in tracker("meeting-comments", {"key": ticket}).get("comments") or []]
+    meetings = [{"title": item.get("title"), "text": item.get("text") or ""}
+              for item in tracker("meeting-comments", {"key": ticket}).get("comments") or []]
     if config.get("kind") == publish.GITHUB:
         issue = tracker("issue-get", {"key": ticket})
         return {"ok": True, "ticket": ticket, "title": issue.get("title"), "status": issue.get("state"),
-                "text": issue.get("body") or "", "links": [], "meetings": titles}
+                "text": issue.get("body") or "", "links": [], "meetings": meetings}
     issue = tracker("issue-get", {"key": ticket, "fields": JIRA_FIELDS})
     fields = issue.get("fields") or {}
     return {"ok": True, "ticket": ticket, "title": fields.get("summary"),
             "status": (fields.get("status") or {}).get("name"),
-            "text": publish._visible_text(publish._content(issue)), "links": _links(fields), "meetings": titles}
+            "text": publish._visible_text(publish._content(issue)), "links": _links(fields), "meetings": meetings}
 
 
-def _card(ticket, state, shown, description):
+def _is_sign_card(card_id):
+    return card_id == SIGN_CARD or re.fullmatch(rf"{SIGN_CARD}-r\d+", str(card_id)) is not None
+
+
+def _round_names(doc):
+    """`(id suffix, carries)` of the next preview round: none on a new page; on a page with rounds, `-r<round>` and
+    the last sign card, so `round_document.py build` takes the round on the same page."""
+    if not doc or not Path(doc).is_file():
+        return "", []
+    rounds = read_json(Path(doc)).get("rounds") or []
+    if not rounds:
+        return "", []
+    signs = [item["id"] for rnd in rounds for item in rnd.get("items", []) if _is_sign_card(item.get("id"))]
+    return f"-r{max(rnd['n'] for rnd in rounds) + 1}", signs[-1:]
+
+
+def _card(ticket, state, shown, description, suffix=""):
     parts = [f"<h3>The comment: {html.escape(state)}</h3>{shown}"]
     if description:
         page = read_json(Path(description["round_input"]))
@@ -147,15 +166,16 @@ def _card(ticket, state, shown, description):
         if description.get("dropped"):
             parts.append("<p>Removed from the description: " + "; ".join(
                 html.escape(f"node {item['index']}: {item['text']}") for item in description["dropped"]) + "</p>")
-    return {"id": f"i-{re.sub(r'[^a-z0-9]+', '-', ticket.lower()).strip('-')}", "kind": "info",
-            "title": f"What {ticket} gets",
-            "body": {"type": "freestyle", "id": f"i-{re.sub(r'[^a-z0-9]+', '-', ticket.lower()).strip('-')}-text",
+    card_id = f"i-{re.sub(r'[^a-z0-9]+', '-', ticket.lower()).strip('-')}{suffix}"
+    return {"id": card_id, "kind": "info", "title": f"What {ticket} gets",
+            "body": {"type": "freestyle", "id": f"{card_id}-text",
                      "props": {"reason": "the exact comment and description text of 1 ticket"},
                      "html": "".join(parts)}}
 
 
-def preview(run_dir, tracker=publish.call_tracker, config=None):
+def preview(run_dir, tracker=publish.call_tracker, config=None, doc=None):
     run_dir = Path(run_dir)
+    suffix, carries = _round_names(doc)
     config = config if config is not None else (read_config().get("tracker") or {})
     kind = config.get("kind")
     if kind not in publish.TRACKER_NAMES:
@@ -182,19 +202,20 @@ def preview(run_dir, tracker=publish.call_tracker, config=None):
                                     "already_published": description["already_published"]}
             receipts.append(description["receipt"])
         tickets.append({**entry, "state": state})
-        cards.append(_card(ticket, state, shown, description))
+        cards.append(_card(ticket, state, shown, description, suffix))
     signed = sign_receipt(receipts)
     write_json(run_dir / PREVIEW, {"title": title, "kind": kind, "receipt": signed, "tickets": tickets})
     keys = ", ".join(item["key"] for item in tickets)
-    sign = {"id": SIGN_CARD, "kind": "signoff", "title": f"Publish the meeting into {keys}",
-            "body": {"type": "text", "id": f"{SIGN_CARD}-text", "props": {"markdown": True, "text": (
+    sign = {"id": SIGN_CARD + suffix, "kind": "signoff", "title": f"Publish the meeting into {keys}",
+            **({"carries": carries} if carries else {}),
+            "body": {"type": "text", "id": f"{SIGN_CARD}{suffix}-text", "props": {"markdown": True, "text": (
                 f"Sign to write each comment and each description above, for the meeting **{title}**. Receipt "
                 f"`{signed[:8]}`. Any other mark or a note changes nothing on a ticket.")}}}
     write_json(run_dir / ROUND, {
         "short_title": f"Meeting {title}"[:40], "step": "Meeting summaries",
         "banner": {"settled": [], "unlocks": [f"the comments and descriptions of {keys}"], "parked": []},
         "items": [*cards, sign]})
-    return {"ok": True, "title": title, "receipt": signed, "preview": str(run_dir / PREVIEW),
+    return {"ok": True, "title": title, "receipt": signed, "sign_card": sign["id"], "preview": str(run_dir / PREVIEW),
             "round_input": str(run_dir / ROUND),
             "tickets": [{"key": item["key"], "comment": item["state"],
                          "description": bool(item["description"])} for item in tickets]}
@@ -202,9 +223,9 @@ def preview(run_dir, tracker=publish.call_tracker, config=None):
 
 def _signed(doc, receipt):
     items = [item for rnd in read_json(Path(doc)).get("rounds", []) for item in rnd.get("items", [])
-             if item.get("id") == SIGN_CARD]
+             if _is_sign_card(item.get("id"))]
     if not items or not round_document.holds_sign_mark(items[-1]):
-        raise Refusal("no-sign", f"card {SIGN_CARD} holds no sign mark of the developer: nothing was written")
+        raise Refusal("no-sign", f"the last sign card {items[-1]['id'] if items else SIGN_CARD} holds no sign mark of the developer: nothing was written")
     if f"`{receipt[:8]}`" not in str((items[-1].get("body") or {}).get("props", {}).get("text", "")):
         raise Refusal("bad-receipt", "the signed card shows another receipt: show the new preview and ask again")
 
@@ -270,7 +291,7 @@ def main(argv):
             kind = (read_config().get("tracker") or {}).get("kind")
             return publish.outline(args.ticket, Path(args.run_dir) / args.ticket / DESCRIPTION, kind=kind)
         if args.verb == "preview":
-            return preview(args.run_dir)
+            return preview(args.run_dir, doc=args.doc)
         return post(args.run_dir, args.receipt, args.doc,
                     Path(read_config()["data_folder"]) / publish.PUBLISHED_TICKETS)
     except OSError as error:
