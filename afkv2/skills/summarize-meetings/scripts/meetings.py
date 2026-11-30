@@ -8,7 +8,7 @@ to route the meeting. Writes nothing.
 meeting comments in `meetings.md`, in `DIR/<ticket key>/description`.
 `meetings.py preview --run-dir DIR`: for each folder `DIR/<ticket key>/` that holds `summary.md`, builds the comment
 and its receipt; with `TICKET.md` there too, builds the whole new description by the to-prd publish (its outline
-folder is `DIR/<ticket key>/description`). Writes the page round and `preview.json`. Writes nothing to a ticket.
+folder is `DIR/<ticket key>/description`). Writes the page round and `meeting-preview.json`. Writes nothing to a ticket.
 `meetings.py post --run-dir DIR --receipt RECEIPT --doc PAGE`: runs only when `i-publish` of the page holds the
 developer's sign mark for this receipt. Per ticket: the description first (stale check, read-back), then the comment.
 """
@@ -36,7 +36,7 @@ MEETING_FILE = "meeting.json"
 SUMMARY = "summary.md"
 TICKET = "TICKET.md"
 DESCRIPTION = "description"
-PREVIEW = "preview.json"
+PREVIEW = "meeting-preview.json"
 ROUND = "preview-round.json"
 SIGN_CARD = "i-publish"
 TITLE_LIMIT = 200

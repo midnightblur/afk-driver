@@ -1501,6 +1501,30 @@ def test_a_dropped_afkv2_picture_is_not_the_owners(world):
     assert refused["code"] == "drops-media" and refused["nodes"] == [6]
 
 
+def test_a_dropped_picture_named_as_afkv2_on_the_ticket_is_not_the_owners(world):
+    """With no upload log in the run folder, as for a meeting run, the ticket's afkv2 picture names decide."""
+    _ticket_world(world, TICKET.replace("{{keep 0-6}}", "{{keep 0-2}}\n\n{{keep 4-5}}"))
+    world.set_ticket(_owner_description(), [{"id": "2", "filename": "screen.png", "media_id": "owner-media-2"},
+                                            {"id": "9", "filename": "afkv2-fig-00000000-1.png", "media_id": "owner-media-1"}])
+    _outline(world)
+    refused = _ticket_preview(world, expect=1)["error"]
+    assert refused["code"] == "drops-media" and refused["nodes"] == [6]
+
+
+def test_a_kept_afkv2_picture_keeps_its_attachment(world):
+    """A `{{keep}}` of an earlier afkv2 picture: the publish must not delete the file the description still shows."""
+    _ticket_world(world)
+    world.set_ticket(_owner_description(), [{"id": "1", "filename": V1.PICTURE},
+                                            {"id": "9", "filename": "afkv2-fig-00000000-1.png", "media_id": "owner-media-1"}])
+    _outline(world)
+    done = world.publish(_ticket_preview(world))
+    expect(done["published"], True, "publish answer")
+    names = world.names()
+    kept = "afkv2-fig-00000000-1.png"
+    expect(sum(name == kept for name in names), 1, f"kept picture among attachments {names}")
+    expect(names.count(V1.PICTURE), 0, f"unused v1 picture among attachments {names}")
+
+
 def test_a_dropped_picture_with_an_afkv2_alt_is_not_the_owners():
     node = {"type": "mediaSingle", "content": [{"type": "media", "attrs": {
         "type": "file", "id": "m-1", "collection": "", "alt": "afkv2-fig-0123abcd-2.png"}}]}

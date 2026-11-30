@@ -285,6 +285,14 @@ def test_the_preview_round_builds_as_a_page(jira):
     expect(items, ["i-proj-1", "i-proj-2", "i-proj-3", "i-publish"], "cards of the round")
 
 
+def test_the_preview_file_does_not_take_the_name_a_caller_gives_the_answer(jira):
+    """A caller that saves the answer as `<run_dir>/preview.json` must not collide with the internal file."""
+    tracker, root = jira
+    run_dir, _ = _meeting(tracker, root)
+    answer = meetings.preview(run_dir, tracker, CONFIG)
+    expect(Path(answer["preview"]).name != "preview.json", True, f"internal preview file {answer['preview']}")
+
+
 def test_the_meeting_key_is_the_date_and_the_title():
     expect(meetings.meeting_key("2026-11-20", "  Basket   review "), KEY_TITLE, "meeting key")
     with pytest.raises(publish.Refusal):
