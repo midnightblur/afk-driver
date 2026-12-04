@@ -187,7 +187,14 @@ class Port:
         return {"block_text": block_text(payload["adf"])}
 
     def attachment_list(self, payload):
-        items = self.issue(payload["key"])["attachments"]
+        items = [dict(item) for item in self.issue(payload["key"])["attachments"]]
+        for item in items:
+            v1_names = (fake_v1_facts.PICTURE, fake_v1_facts.SECOND_PICTURE)
+            named = re.fullmatch(r"afkv2-fig-[0-9a-f]{8}-\d+\.png", item["filename"])
+            named = named or item["filename"] in v1_names
+            media = item.pop("media_id", f"media-{item['id']}")
+            if payload.get("media") and named:
+                item["media_id"] = media
         return {"attachments": items, "count": len(items)}
 
     def attachment_put(self, payload):

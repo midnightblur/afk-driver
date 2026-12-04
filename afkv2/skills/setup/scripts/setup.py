@@ -929,7 +929,8 @@ def judge(places: Places, system: System, env: Mapping[str, str], provider: str,
     cli = system.run.which(provider, env)
     if not cli or Path(cli).suffix.lower() in (".cmd", ".bat"):
         return _error("no-provider", f"no {provider} program on the path (a .cmd shim does not count)")
-    model = model or tools.JUDGE_MODELS.get(provider) or other_provider.CLI_DEFAULT
+    ladder = other_provider.codex_ladder(places.codex_dir) if provider == "codex" else []
+    model = model or tools.JUDGE_MODELS.get(provider) or next(iter(ladder), other_provider.CLI_DEFAULT)
     folder = places.data / "judge-proof"
     folder.mkdir(parents=True, exist_ok=True)
     called = {"provider": provider, "model": model, "effort": other_provider.EFFORT, "cli": cli}

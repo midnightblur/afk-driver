@@ -505,9 +505,9 @@ def test_judge_proves_the_model_with_1_call_and_writes_its_line(
     assert proving[0][proving[0].index("--model") + 1] == tools.JUDGE_MODELS["claude"]
     assert proving[0][proving[0].index("--effort") + 1] == other_provider.EFFORT
     record = setup.read_install_record(places)
-    assert record["judge_claude"] == tools.JUDGE_MODELS["claude"] and record["python"] == "/py"
+    assert record["judge_claude"] == "claude-fable-5" and record["python"] == "/py"  # the model the CLI reports
     assert answer["which"]["codex"]["provider"] == "claude"
-    assert answer["which"]["codex"]["model"] == tools.JUDGE_MODELS["claude"]
+    assert answer["which"]["codex"]["model"] == "claude-fable-5"
 
 
 def test_judge_codex_with_no_model_records_the_model_the_cli_ran(env, places, repo, judge_system, capsys, tmp_path):
@@ -518,6 +518,17 @@ def test_judge_codex_with_no_model_records_the_model_the_cli_ran(env, places, re
     proving = [c for c in judge_system.judge_runner.calls if "exec" in c]
     assert len(proving) == 1 and "-m" not in proving[0]
     assert answer["model"] == "gpt-luna" and setup.read_install_record(places)["judge_codex"] == "gpt-luna"
+
+
+def test_judge_codex_with_no_model_proves_its_best_ladder_model(env, places, repo, judge_system, capsys, tmp_path):
+    places.codex_dir.mkdir(parents=True, exist_ok=True)
+    (places.codex_dir / "models_cache.json").write_text(
+        json.dumps({"models": [{"slug": "gpt-5.6-terra"}, {"slug": "gpt-6-sol"}, {"slug": "gpt-6-luna"}]}), encoding="utf-8")
+    code, answer = _cli(["judge", "--provider", "codex"], env, judge_system, repo, capsys, tmp_path)
+    assert code == 0, answer
+    proving = [c for c in judge_system.judge_runner.calls if "exec" in c]
+    assert len(proving) == 1 and proving[0][proving[0].index("-m") + 1] == "gpt-6-sol"
+    assert setup.read_install_record(places)["judge_codex"] == "gpt-6-sol"
 
 
 def test_judge_codex_takes_the_model_the_developer_names(env, places, repo, judge_system, capsys, tmp_path):

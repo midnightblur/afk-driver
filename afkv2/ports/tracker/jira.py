@@ -457,6 +457,15 @@ def attachment_list(payload):
               "size": item.get("size"), "created": item.get("created"),
               "author": (item.get("author") or {}).get("displayName"), "content": item.get("content")}
              for item in (data.get("fields") or {}).get("attachment") or []]
+    if payload.get("media"):
+        jira = client()
+        for item in items:
+            name = item["filename"] or ""
+            if PICTURE_NAME.fullmatch(name) or v1_facts.PICTURE_NAME.fullmatch(name):
+                try:
+                    item["media_id"] = jira.resolve_media_uuid(item["id"])
+                except (ValueError, urllib.error.HTTPError):
+                    item["media_id"] = None
     return ok(attachments=items, count=len(items))
 
 

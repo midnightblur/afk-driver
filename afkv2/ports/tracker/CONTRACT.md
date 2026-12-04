@@ -13,7 +13,7 @@ Exit 0 is ok. Exit 1 is a refusal. Exit 2 is unreadable input (`bad-payload`, `u
 | `issue-search` | GitHub: optional `query`, `max_results`, `tracker`, `repo`. Jira: `query` (JQL); optional `fields` (comma string or list), `max_results` (default 1000), `tracker` | GitHub: `issues, count`. Jira: `issues, count, truncated`; the port reads every page up to `max_results`, and `truncated` is true when Jira holds more | both |
 | `md-to-adf` | `markdown`; optional `figures` `{index: [ADF nodes]}` | `content, figure_token, block_text` | Jira |
 | `adf-text` | `adf` (a list of ADF nodes, or a doc) | `block_text` of those nodes | Jira |
-| `attachment-list` | `key` | `attachments, count` | Jira |
+| `attachment-list` | `key`; optional `media` (true: each attachment with an afkv2 or a v1 picture name also gets `media_id`, null when Jira gives none) | `attachments, count` | Jira |
 | `attachment-put` | `key, png, receipt, preview` | `key, attachment_id, media_id, filename, width, height` | Jira |
 | `attachment-delete` | `id` | `id, filename, deleted`; when Jira no longer has it, `deleted` is false and `filename` is null | Jira |
 | `description-put` | Jira: `key, adf, expect_hash, receipt, preview`; optional `whole` (true: `adf` becomes the whole description, with no block lines). GitHub: `key, markdown, expect_hash, receipt, preview`; optional `whole` (true: `markdown` becomes the whole body, with no block lines), `tracker`, `repo` | `key, replaced, block`; `replaced` is `afkv2`, `v1` (Jira only), or null for a first publish or a `whole` write over a body with no block | both |
