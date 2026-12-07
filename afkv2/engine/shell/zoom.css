@@ -1,0 +1,19 @@
+/* --- diagram viewer (zoom.js): zoom bar, scroll at any zoom, full screen ---- */
+
+.afkv2-zoomable { max-width: 100%; overflow: auto; }
+.afkv2-zoom-bar { position: sticky; top: 0; left: 0; z-index: 2; display: flex; justify-content: flex-end; gap: .25rem;
+  margin-bottom: .25rem; opacity: .55; transition: opacity .15s; }
+.afkv2-zoomable:hover > .afkv2-zoom-bar, .afkv2-zoom-bar:focus-within, .afkv2-zoom-full > .afkv2-zoom-bar { opacity: 1; }
+.afkv2-zoom-btn { min-width: 1.9rem; padding: .1rem .4rem; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--surface-2); color: var(--fg); font: .8rem/1.4 system-ui, sans-serif; cursor: pointer; }
+.afkv2-zoom-btn:hover { border-color: var(--accent); }
+.afkv2-zoom-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.afkv2-zoom-level { min-width: 3.2rem; font-variant-numeric: tabular-nums; }
+.afkv2-zoom-full { position: fixed; inset: 0; z-index: 2147483000; margin: 0; padding: .75rem 1rem;
+  max-width: none; background: var(--bg); overflow: auto; }
+/* A zoomed or full-screen picture grows to its content: the figure is the one scroll box. */
+.afkv2-zoomed > :not(.afkv2-zoom-bar):not(figcaption), .afkv2-zoom-full .afkv2-diagram-picture,
+.afkv2-zoom-full .afkv2-diagram-scroll { max-width: none; overflow: visible; width: max-content; }
+html.afkv2-zoom-open, html.afkv2-zoom-open body { overflow: hidden; }
+/* The page's own fixed controls step aside while a diagram is full screen. */
+html.afkv2-zoom-open #afkv2-nav, html.afkv2-zoom-open #afkv2-btw, html.afkv2-zoom-open #afkv2-back { display: none; }
