@@ -66,6 +66,8 @@ herdr agent start <name> --kind claude --pane <pane_id> --timeout 90000 -- --dan
 herdr agent start <name> --kind codex  --pane <pane_id> --timeout 90000 -- --yolo
 ```
 
+A throwaway Codex agent that needs no hook, such as a proposer, also takes `-c features.hooks=false -c check_for_update_on_startup=false`: at start, Codex otherwise asks to review each hook that is new to the worktree or changed in a plugin, and offers an update, and either dialog holds the pane.
+
 `--timeout` is in milliseconds, more than 3000 and at most 300000; the default is 30000. The answer `agent_not_ready` means the agent shows a dialog at startup: read it (H-5) before you do anything else. A policy can forbid full auto-approval:
 
 - Claude: `permissions.disableBypassPermissionsMode` is `"disable"` in a managed source: `managed-settings.json` or a file of `managed-settings.d/` in `/Library/Application Support/ClaudeCode/` (macOS), `/etc/claude-code/` (Linux and WSL) or `C:\Program Files\ClaudeCode\` (Windows); the registry value `Settings` under `HKLM\SOFTWARE\Policies\ClaudeCode` or `HKCU\SOFTWARE\Policies\ClaudeCode` (Windows); the macOS profile domain `com.anthropic.claudecode`.

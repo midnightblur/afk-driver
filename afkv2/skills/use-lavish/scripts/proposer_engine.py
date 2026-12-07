@@ -62,7 +62,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grill_common import Parser, Refusal, read_json, write_json  # noqa: E402
 
 TOOLS = ("claude", "codex")
-BYPASS = {"claude": ["--dangerously-skip-permissions"], "codex": ["--yolo"]}
+# A proposer needs no hook. Codex asks at start to review each hook that is new to the worktree or changed in a
+# plugin, and to update itself; either dialog holds the pane, so the proposer runs with no hook and no update check.
+BYPASS = {"claude": ["--dangerously-skip-permissions"],
+          "codex": ["--yolo", "-c", "features.hooks=false", "-c", "check_for_update_on_startup=false"]}
 DRAFT, CRITIQUE, BRIEF = "DRAFT.md", "CRITIQUE.md", "BRIEF.md"
 START_MS, PROMPT_MS, ENTER_MS = "90000", "30000", "30000"
 ENTER_PAUSE_S = 2
