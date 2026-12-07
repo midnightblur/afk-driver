@@ -5,7 +5,7 @@ description: /afkv2:propose-solution — turns a settled PRD into a design. Asks
 
 # /afkv2:propose-solution
 
-The agent proposes a complete design, and the human vets it and adjusts it. First a short set of critical-aspect questions, each under a picture of how things are now. Then the whole draft from the top down, with each real choice as a fork card. The session is one page document, and the result is `SDD.md` and design ADRs.
+The agent proposes a complete design, and the human vets it and adjusts it. First a short set of critical-aspect questions, each under a picture of how things are now. Then the whole draft from the top down, with each real choice as a fork card. From round 1, the page also shows the design as it stands, in sections that each round keeps current. The session is one page document, and the result is `SDD.md` and design ADRs.
 
 ## Input
 
@@ -96,7 +96,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    A refusal coded `no-herdr`, `worktree-failed`, `herdr-failed`, `not-submitted`, `pane-gone` or `no-draft` is a proposer failure: run `cleanup`. Its `proposers` then has count 1 with reason `proposer-failed`, and you draft alone. `cleanup-failed` lists each pane and worktree in `left`: close or delete each by the playbook, then run `cleanup` again; the draft round waits until then. On a resume in this phase, read `stage` in the state file `<doc stem>.proposers.json` beside `doc`, and run the next verb: `planned` `start`, `drafting` `wait`, `drafted` `critique`, `critiquing` `wait`, `critiqued` R-4, `failed` `cleanup`. A refusal coded `not-started`, `same-tool`, `not-planned` or `not-drafted` means the proposers cannot go on: run `cleanup`, and draft alone.
 
-4. **Work one round.** Load the page rules and forms of `/afkv2:use-lavish` ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)) for page order and wording, and the page guide `/afkv2:visualize` ([../visualize/SKILL.md](../visualize/SKILL.md)). Verify premises, weigh the options, and take every decision the rules allow ([DRAFT.md](DRAFT.md) "Cards"). Then write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps` and `replies` when they change. The build draws the maps of the aspects, the layers and the human-locked set; `maps` holds only your own. You never write page HTML. Done when every item carries a decision, or names why you could not take it.
+4. **Work one round.** Load the page rules and forms of `/afkv2:use-lavish` ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)) for page order and wording, and the page guide `/afkv2:visualize` ([../visualize/SKILL.md](../visualize/SKILL.md)). Verify premises, weigh the options, and take every decision the rules allow ([DRAFT.md](DRAFT.md) "Cards"). Then write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps`, `replies` and `sections` when they change. Every round, from round 1, keeps the sections current by [DRAFT.md](DRAFT.md) "Sections". The build draws the maps of the aspects, the layers and the human-locked set; `maps` holds only your own. You never write page HTML. Done when every item carries a decision, or names why you could not take it.
 
    An item has the page document fields, plus these fields of the input only:
 
@@ -122,7 +122,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    |------|-------------|
    | `proposers-first`, `proposers-open` | finish step 3: `cleanup`, or a `plan` with count 1 |
    | `bad-proposers`, `bad-proposers-state` | pass the `proposers` object exactly as `plan` or `cleanup` answered it; a broken state file: show `reason` to the developer and stop |
-   | `bad-fork`, `bad-round`, `bad-item`, `section-*`, `driven-by-unknown`, `data-diagram` | fix the named field of the round input by [DRAFT.md](DRAFT.md), and run `build` again |
+   | `bad-fork`, `bad-round`, `bad-item`, `section-*`, `driven-by-unknown`, `data-diagram`, `design-missing` | fix the named field of the round input by [DRAFT.md](DRAFT.md), and run `build` again |
 
    ```sh step=present
    <python> "<this skill's folder>/../use-lavish/scripts/page_round.py" present --doc "<doc>" --scan "<log>"

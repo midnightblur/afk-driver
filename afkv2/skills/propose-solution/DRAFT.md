@@ -20,7 +20,15 @@ Every layer gets at least one card, in this order. A layer with nothing to decid
 
 ## Sections
 
-The page shows the design in sections, in the order of the section catalog. `section_rules.py` reads the 3 tables below, so they are the one copy of the section order and of the section shapes. The build refuses an id the catalog does not name (`section-unknown`), the first section out of order (`section-order`), a section of the wrong shape (`section-shape`) and a picture with no caption (`section-caption`).
+The sections are the living design: the page shows them from round 1, above the cards, and each round keeps them current, by `/afkv2:use-lavish` "Sections and change lines" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)). The human can read and note any part of the design at any time, not only the parts a card asks.
+
+- Round 1 holds `sec-system`, and `sec-l3` once a card asks the entities, relations or keys aspect. Add each other section as soon as the code reading or an answer gives it content: the architecture in `sec-l1` and `sec-l2`, a user journey or a data flow in `sec-l6`, the key logic in `sec-logic`.
+- Each section shows how it works now beside the current proposal: the decision of each settled card, and the recommendation of each open card. Mark each part with a chip: `settled` and the id of the card that settled it, or `proposed` and the id of the open card that asks it. A part no card asks yet is `proposed` with no card id. In a level section, put these marks in a folded `table` with the columns `Part`, `State` and `Card`.
+- After each round, send each section that a settled point, a steer or a note changed, with its change line.
+- A note on a section gets a reply. A note that changes or doubts a settled point returns that point as a new card.
+- The build refuses a round that leaves the page without `sec-system`, or without `sec-l3` once a card asks a data aspect (`design-missing`).
+
+The page shows the sections in the order of the section catalog. `section_rules.py` reads the 3 tables below, so they are the one copy of the section order and of the section shapes. The build refuses an id the catalog does not name (`section-unknown`), the first section out of order (`section-order`), a section of the wrong shape (`section-shape`) and a picture with no caption (`section-caption`).
 
 ### Section catalog
 

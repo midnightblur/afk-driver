@@ -6,6 +6,7 @@ throwaway plugin tree. Once the S1 engine exists, the built document also goes t
 `engine check`.
 """
 
+import copy
 import json
 import os
 import re
@@ -29,6 +30,7 @@ sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
 import design_files  # noqa: E402
 import design_round as dr  # noqa: E402
+from conftest import LIVING, living_design  # noqa: E402
 import fork_cards  # noqa: E402
 from grill_common import Refusal  # noqa: E402
 
@@ -148,6 +150,8 @@ class World:
         return json.loads((self.repo / started["doc"]).read_text("utf-8"))
 
     def build(self, started, content, **kwargs):
+        replace = "--replace" in " ".join(kwargs.get("swap") or ())
+        content = living_design(self.repo / started["doc"], content, replace)
         return self.run("build", doc=started["doc"], session=started["session"], ticket_key=started["ticket"],
                         round_input=self.file("round.json", content), **kwargs)
 
@@ -247,6 +251,57 @@ def test_a_layer_card_waits_for_every_aspect(tmp_path):
     with pytest.raises(Refusal) as refused:
         dr.build_design_round(tmp_path / "d.json", SESSION, round_of(aspect_card("entities"), layer_card("L1")))
     assert refused.value.code == "aspects-first"
+
+
+# The living design (DRAFT.md "Sections"): the page shows the design as it stands from round 1.
+
+def raw_build(path, round_input):
+    return dr.build_design_round.original(path, SESSION, round_input)
+
+
+def test_round_one_with_no_system_section_is_refused_before_any_write(tmp_path):
+    with pytest.raises(Refusal) as refused:
+        raw_build(tmp_path / "d.json", round_of({"id": "q-1", "kind": "confirm", "body": {
+            "type": "text", "id": "q-1-text", "props": {"text": "A question."}}}))
+    assert refused.value.code == "design-missing" and "sec-system" in refused.value.reason
+    assert not (tmp_path / "d.json").exists()
+
+
+def test_a_data_aspect_needs_the_data_section_on_the_page(tmp_path):
+    with pytest.raises(Refusal) as refused:
+        raw_build(tmp_path / "d.json", {**round_of(aspect_card("entities")), "sections": [LIVING["sec-system"]]})
+    assert refused.value.code == "design-missing" and "sec-l3" in refused.value.reason
+    assert "sec-system" not in refused.value.reason
+
+
+def test_an_aspect_round_takes_the_living_sections(tmp_path):
+    answer = raw_build(tmp_path / "d.json", {**round_of(aspect_card("entities")),
+                                             "sections": [LIVING["sec-system"], LIVING["sec-l3"]]})
+    assert answer["section_order"] == ["sec-system", "sec-l3"]
+
+
+def test_a_later_aspect_round_updates_a_section_with_its_change_line(world):
+    started = world.run("start", ticket_key="PROJ-1")
+    world.build(started, round_of(aspect_card("entities")))
+    world.run("present", doc=started["doc"], log=started["log"])
+    world.answer(started, "a-entities: accept")
+    changed = copy.deepcopy(LIVING["sec-l3"])
+    changed["body"]["props"]["rows"][0][3] = "changed: the order gains a field"
+    changed["change"] = {"cause": "answer", "text": "the order gains a field", "card": "a-entities"}
+    world.build(started, {**round_of(aspect_card("relations")), "sections": [changed]})
+    section = next(entry for entry in world.doc(started)["sections"] if entry["id"] == "sec-l3")
+    assert [line["round"] for line in section["changes"]] == [1, 2]
+
+
+def test_a_version_1_page_needs_no_living_section(tmp_path):
+    path = tmp_path / "d.json"
+    raw_build(path, {**round_of(aspect_card("entities")), "sections": [LIVING["sec-system"], LIVING["sec-l3"]]})
+    doc = json.loads(path.read_text("utf-8"))
+    doc["schema"] = "afkv2.page/1"
+    doc.pop("sections")
+    path.write_text(json.dumps(doc), "utf-8")
+    answer = dr.build_design_round.original(path, SESSION, round_of(aspect_card("entities")), replace=True)
+    assert answer["items"] == ["a-entities"] and answer["section_order"] == []
 
 
 def test_next_counts_the_phases(world):

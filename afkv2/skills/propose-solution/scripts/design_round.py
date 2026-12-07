@@ -410,6 +410,19 @@ def _link_change(before, after, titles):
     return f"The design build {' and '.join(parts)}."
 
 
+def _missing_design(doc, items, sent):
+    """The living sections the page lacks after this round (DRAFT.md "Sections"): `sec-system` from round 1, and
+    `sec-l3` once a card asks a data aspect. A merged or removed section does not count."""
+    entries = {entry["id"]: entry for entry in doc.get("sections") or []}
+    entries.update({entry["id"]: entry for entry in sent or [] if isinstance(entry, dict) and entry.get("id")})
+    live = {sid for sid, entry in entries.items() if entry.get("state") not in section_rules.INACTIVE}
+    asked = {item.get("node") for rnd in doc.get("rounds") or [] for item in rnd["items"]} | {
+        item.get("node") for item in items}
+    data = {node_id("aspect", key) for key in section_rules.DATA_ASPECTS}
+    needed = [section_rules.LIVING_SECTION, *(section_rules.DATA_SECTIONS if asked & data else ())]
+    return [sid for sid in needed if sid not in live]
+
+
 def build_design_round(doc_path, session, round_input, replace=False, links=None, ticket=None):
     """Check the round against the fixed orders, then let the grill's builder write it; write nothing on a refusal.
 
@@ -439,6 +452,10 @@ def build_design_round(doc_path, session, round_input, replace=False, links=None
     takes_sections = "schema" not in doc or rd.is_version_2(doc) or round_input.get("upgrade") is True
     if isinstance(round_input.get("sections"), list) and takes_sections:
         built["sections"], order = _filled_sections(doc, round_input["sections"])
+    missing = _missing_design(doc, items, round_input.get("sections")) if takes_sections else []
+    if missing:
+        raise Refusal("design-missing", f"the page shows the design as it stands in every round: send "
+                                        f"{', '.join(missing)} (DRAFT.md \"Sections\")")
     answer = rd.build_round_document(doc_path, session, built, ticket, replace, links)
     _write_driven_by_tips(doc_path, _driven_by_tips(doc_path, built["items"]))
     late = [item_id for item_id in answer["degraded"] if item_id not in degraded]

@@ -24,3 +24,4 @@ Ask these before the draft, in this order. The build refuses any other order. `d
 - An aspect the feature does not touch gets a `confirm` card that says so, with a picture of what you checked. Silence never skips an aspect.
 - One round may hold several aspects, in this order. An aspect that depends on an open answer waits for the next round, or says "holds if <id> = <option>".
 - A question outside this list is an ordinary card with no `aspect` field.
+- Each round also shows the whole design as it stands, in its sections: [DRAFT.md](DRAFT.md) "Sections".

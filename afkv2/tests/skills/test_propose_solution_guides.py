@@ -25,6 +25,7 @@ sys.path.insert(0, str(SKILL_DIR / "scripts"))
 import design_round as dr  # noqa: E402
 import proposers  # noqa: E402
 import section_rules  # noqa: E402
+from conftest import living_design  # noqa: E402
 from test_propose_solution import CAT_A, STEP, World, aspect_card, layer_card, round_of  # noqa: E402
 
 FENCE = re.compile(r"```json fragment=(\w+)\n(.*?)\n```", re.S)
@@ -73,7 +74,8 @@ def test_the_stated_build_shows_the_ticket_card_in_round_1(tmp_path):
     started = world.run("start", ticket_key="PROJ-1")
     ticket = world.file("ticket.json", {"key": "PROJ-1", "title": "Order export", "description": "Export orders."})
     world.run("build", doc=started["doc"], session=started["session"], ticket_key=started["ticket"],
-              round_input=world.file("round.json", round_of(aspect_card("entities"))), ticket_file=ticket)
+              round_input=world.file("round.json", living_design(world.repo / started["doc"], round_of(aspect_card("entities")))),
+              ticket_file=ticket)
     items = world.doc(started)["rounds"][0]["items"]
     assert [item["id"] for item in items] == ["i-ticket", "a-entities"]
 

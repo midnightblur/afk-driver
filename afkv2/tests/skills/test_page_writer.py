@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import living_design  # noqa: E402
+
 PLUGIN = Path(__file__).resolve().parents[2]
 PRODUCERS = ["use-lavish/scripts/round_document.py", "propose-solution/scripts/design_round.py"]
 TIPS = {"terms": [{"term": "batch", "definition": "A group of records."}],
@@ -16,6 +18,8 @@ TIPS = {"terms": [{"term": "batch", "definition": "A group of records."}],
 
 def run_build(tmp_path, producer, content, replace=False):
     source = tmp_path / "round.json"
+    if producer.startswith("propose-solution/"):
+        content = living_design(tmp_path / "page.json", content, replace)
     source.write_text(json.dumps(content), "utf-8")
     args = [sys.executable, str(PLUGIN / "skills" / producer), "build",
             "--doc", str(tmp_path / "page.json"), "--session", "s-test", "--ticket", "1",

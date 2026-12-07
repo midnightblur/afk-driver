@@ -35,6 +35,8 @@ CELL = re.compile(r"\s*\|\s*")
 DATA_DIAGRAM = re.compile(r"\s*(?:classDiagram|erDiagram)(?!\w)")
 DATA_ASPECTS = ("entities", "relations", "keys")
 DATA_SECTIONS = ("sec-l3",)
+# The section every round of a design page holds, from round 1 (DRAFT.md "Sections").
+LIVING_SECTION = "sec-system"
 CRITERION_ID = re.compile(r"AC-\d{3,}")
 
 

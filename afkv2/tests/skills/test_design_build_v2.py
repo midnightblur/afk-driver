@@ -112,12 +112,13 @@ def test_a_section_placed_with_after_is_checked_in_its_merged_place(tmp_path):
     refusal = refused(tmp_path, round_of(sections=[section("sec-l4", after="sec-l1")]))
     assert refusal.code == "section-order"
     answer = build(tmp_path, round_of(sections=[section("sec-l2", after="sec-l1")]))
-    assert answer["section_order"] == ["sec-l1", "sec-l2", "sec-l3"]
+    assert answer["section_order"] == ["sec-system", "sec-l1", "sec-l2", "sec-l3"]
 
 
 def as_version_1(tmp_path):
     doc = stored(tmp_path)
     doc["schema"] = "afkv2.page/1"
+    doc.pop("sections", None)
     doc_path(tmp_path).write_text(json.dumps(doc), "utf-8")
 
 
