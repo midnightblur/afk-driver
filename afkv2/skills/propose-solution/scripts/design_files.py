@@ -300,9 +300,10 @@ def _trace_problems(doc, markdown, criteria):
         sdd |= set(ids)
         if ids and (len(cells) < 4 or cells[3] in EMPTY_CELLS):
             empty_fit.append(cells[0])
-    return ([f"trace-missing: {key} has no row in the page trace" for key in criteria if key not in page]
-            + [f"trace-missing: {key} has no row in {TRACE}" for key in criteria if key not in sdd]
-            + [f"{TRACE}: the row of {row} has no Fit" for row in empty_fit])
+    no_page, no_sdd = [key for key in criteria if key not in page], [key for key in criteria if key not in sdd]
+    return ([f"trace-missing: the page trace has no row for {', '.join(no_page)}"] if no_page else []) \
+        + ([f"trace-missing: {TRACE} has no row for {', '.join(no_sdd)}"] if no_sdd else []) \
+        + [f"{TRACE}: the row of {row} has no Fit" for row in empty_fit]
 
 
 def _data_problems(markdown):

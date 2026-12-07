@@ -53,13 +53,14 @@ The page shows the design in sections, in the order of the section catalog. `sec
 
 A data shape is an entity, its fields, its keys and its relations. Show each one as a Mermaid `classDiagram` or `erDiagram` in a `diagram` component: each field with its type, each key marked (PK, FK, UK), each relation with its multiplicity and its owning side. Add another diagram form when it fits the point, such as a `stateDiagram-v2` for a status field. A table or a box graph alone does not show a data shape.
 
-- Show each new or changed shape as a `table` with the columns `Now` and `Proposed`, 1 row per shape, each cell a `diagram`. A new shape has the cell text "none" under `Now`. Chip each changed field (`new`, `removed`, `proposed`).
+- Show each shape as a `table` with the columns `Now`, `Proposed` and `Change`, 1 row per shape, each `Now` and `Proposed` cell a `diagram`. A new shape has the cell text "none" under `Now`; a shape the feature keeps has "unchanged" under `Proposed`. The `Change` cell holds a chip (`new`, `changed`, `kept`, `removed`) and names each changed field.
+- On an aspect card, that table is the body root, with the question in its `children`.
 - The build refuses an `entities`, `relations` or `keys` aspect card, and the `sec-l3` section, with no `classDiagram` or `erDiagram` (`data-diagram`).
 - The HL-1 sign-off card holds the same diagrams above its tables.
 
 ### Trace columns
 
-The `sec-trace` section proves that the design answers the PRD. It holds 1 table with these columns. Each live acceptance criterion of the PRD (not `retired`) stands in the `Requirement` cell of a row; 1 row may name several criteria that 1 solution answers. The design gate refuses a criterion with no row (`trace-missing`), on the page and in SDD §15.
+The `sec-trace` section proves that the design answers the PRD. It holds 1 table with these columns. Each live acceptance criterion of the PRD (not `retired`) stands in the `Requirement` cell of a row; 1 row may name several criteria that 1 solution answers. Name each id: the gate reads no range such as "AC-001 to AC-010". The design gate refuses a criterion with no row (`trace-missing`), on the page and in SDD §15.
 
 | Column | Holds |
 |--------|-------|

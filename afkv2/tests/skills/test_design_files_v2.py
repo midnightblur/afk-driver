@@ -245,8 +245,8 @@ def test_a_criterion_with_no_trace_row_fails_the_gate_on_the_page_and_in_the_sdd
     started = walked(world)
     add_criterion(world, "- [ ] AC-002 The file names the day.")
     failures = gate_failures(world, started)
-    assert "trace-missing: AC-002 has no row in the page trace" in failures
-    assert "trace-missing: AC-002 has no row in §15 Requirements Trace" in failures
+    assert "trace-missing: the page trace has no row for AC-002" in failures
+    assert "trace-missing: §15 Requirements Trace has no row for AC-002" in failures
     assert not any("AC-001" in failure for failure in failures)
 
 
@@ -282,4 +282,4 @@ def test_the_gate_refuses_a_page_with_no_trace_section(world):
     doc["sections"] = [entry for entry in doc["sections"] if entry["id"] != "sec-trace"]
     write_page(world, started, doc)
     failures = gate_failures(world, started)
-    assert "section-missing: sec-trace" in failures and "trace-missing: AC-001 has no row in the page trace" in failures
+    assert "section-missing: sec-trace" in failures and "trace-missing: the page trace has no row for AC-001" in failures
