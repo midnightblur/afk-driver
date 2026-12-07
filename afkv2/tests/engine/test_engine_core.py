@@ -645,10 +645,10 @@ def test_settled_by_note_differs_from_settled_by_mark():
     assert 'type="radio"' not in by_mark + noted and "<textarea" not in by_mark + noted
 
 
-def test_a_blocked_card_takes_no_mark():
-    html = card_html(item("i-b", state="blocked"))
-    assert lacks(html, 'type="radio"', "<textarea") and holds(html, "afkv2-round-chip")
-    assert holds(html, 'data-afkv2-state="blocked"')
+def test_a_blocked_card_takes_a_mark_but_is_not_required():
+    html = card_html(item("i-b", "debate", state="blocked"))
+    assert holds(html, 'type="radio"', "<textarea", "afkv2-round-chip", 'data-afkv2-state="blocked"')
+    assert lacks(html, "data-afkv2-required")
 
 
 def test_a_title_is_the_card_heading_with_the_kind_and_the_id_after_it():

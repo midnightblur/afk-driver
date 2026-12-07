@@ -76,8 +76,10 @@ def _choice(item_id, options):
 
 
 def _answer(item, state):
-    """The mark radios of an open asking card. A note is a native lavish annotation, so no card holds a note field."""
-    if state != "open" or item["kind"] == "info":
+    """The mark radios of an open or blocked asking card: a blocked point settles by 1 mark too (SDD §6), so the
+    human may pick before the point it waits on settles. A note is a native lavish annotation, so no card holds a
+    note field."""
+    if state not in ("open", "blocked") or item["kind"] == "info":
         return ""
     options = debate_options(item) if item["kind"] == "debate" else FIXED_CONTROLS[item["kind"]]
     return f'<div class="afkv2-answer">{_choice(item["id"], options)}</div>'
