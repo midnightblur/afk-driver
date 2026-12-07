@@ -8,6 +8,8 @@
 
 .afkv2-diagram-picture { max-width: 100%; overflow-x: auto; }
 .afkv2-diagram-theme svg { display: block; max-width: 100%; height: auto; }
+/* In a table cell a picture keeps its natural width, or 20rem when it names none; the table scrolls. */
+td .afkv2-diagram-theme svg { min-width: var(--afkv2-diagram-width, 20rem); }
 .afkv2-diagram-theme--light { display: none; }
 :root[data-theme="light"] .afkv2-diagram-theme--light { display: block; }
 :root[data-theme="light"] .afkv2-diagram-theme--dark { display: none; }

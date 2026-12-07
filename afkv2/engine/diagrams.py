@@ -241,8 +241,13 @@ def _base(element: str | None, run: dict) -> str:
     return base
 
 
+NATURAL_WIDTH = re.compile(r"<svg\b[^>]*?max-width:\s*([\d.]+)px")
+
+
 def diagram_picture(text: str, element: str | None = None) -> str:
-    """The HTML of one diagram text: a picture per theme, or the text in a code block with 1 line that says why."""
+    """The HTML of one diagram text: a picture per theme, or the text in a code block with 1 line that says why.
+    The picture holder carries the natural width of the picture, so a diagram in a table cell keeps it and stays
+    readable: the table scrolls instead (`shell/diagram.css`)."""
     with page_run():
         run = _run
         try:
@@ -255,7 +260,9 @@ def diagram_picture(text: str, element: str | None = None) -> str:
         base = _base(element, run)
         drawn = "".join(f'<div class="afkv2-diagram-theme afkv2-diagram-theme--{page_theme}">'
                         f'{svg.replace(TOKEN, svg_id(base, page_theme))}</div>' for page_theme, svg in pictures)
-        return f'<div class="afkv2-diagram-picture">{drawn}</div>'
+        width = NATURAL_WIDTH.search(pictures[0][1]) if pictures else None
+        style = f' style="--afkv2-diagram-width: {float(width.group(1)):g}px"' if width else ""
+        return f'<div class="afkv2-diagram-picture"{style}>{drawn}</div>'
 
 
 def _on_white(svg: str) -> str:

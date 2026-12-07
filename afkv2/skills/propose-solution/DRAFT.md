@@ -53,7 +53,7 @@ The page shows the design in sections, in the order of the section catalog. `sec
 
 A data shape is an entity, its fields, its keys and its relations. Show each one as a Mermaid `classDiagram` or `erDiagram` in a `diagram` component: each field with its type, each key marked (PK, FK, UK), each relation with its multiplicity and its owning side. Add another diagram form when it fits the point, such as a `stateDiagram-v2` for a status field. A table or a box graph alone does not show a data shape.
 
-- Show each shape as a `table` with the columns `Now`, `Proposed` and `Change`, 1 row per shape, each `Now` and `Proposed` cell a `diagram`. A new shape has the cell text "none" under `Now`; a shape the feature keeps has "unchanged" under `Proposed`. The `Change` cell holds a chip (`new`, `changed`, `kept`, `removed`) and names each changed field.
+- Show each shape as a `table` with the columns `Shape`, `Now`, `Proposed` and `Change`, 1 row per shape. The `Shape` cell holds the name of the shape, so a note on the row names it; each `Now` and `Proposed` cell is a `diagram`, drawn at its natural width (the table scrolls). A new shape has the cell text "none" under `Now`; a shape the feature keeps has "unchanged" under `Proposed`. The `Change` cell holds a chip (`new`, `changed`, `kept`, `removed`) and names each changed field.
 - On an aspect card, that table is the body root, with the question in its `children`.
 - The build refuses an `entities`, `relations` or `keys` aspect card, and the `sec-l3` section, with no `classDiagram` or `erDiagram` (`data-diagram`).
 - The HL-1 sign-off card holds the same diagrams above its tables.

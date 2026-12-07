@@ -325,3 +325,21 @@ def test_the_tip_layer_wraps_no_word_inside_a_diagram_picture_or_a_code_block():
     """A tip span is HTML: inside SVG text the browser draws nothing, so the word would vanish from the picture."""
     skipped = SKIP_LIST.search((ENGINE_DIR / "shell" / "tips.js").read_text("utf-8")).group(1).split(",")
     assert {"svg", "pre", DIFF_CLASS} <= set(skipped), skipped
+
+
+WIDE_HOLDER = '<div class="afkv2-diagram-picture" style="--afkv2-diagram-width: 412.5px">'
+PLAIN_HOLDER = '<div class="afkv2-diagram-picture">'
+NATURAL_RULE = re.compile(r"td \.afkv2-diagram-theme svg \{ min-width: var\(--afkv2-diagram-width, 20rem\); \}")
+
+
+def test_a_picture_carries_its_natural_width_so_a_table_cell_keeps_it(renderer, monkeypatch):
+    drawn = '<svg id="{}" width="100%" style="max-width: 412.5px; background-color: transparent;"></svg>'
+    monkeypatch.setattr(diagrams, "_pictures", lambda text, run: ([(t, drawn.format(diagrams.TOKEN)) for t, _ in diagrams.THEMES], True))
+    html = diagrams.diagram_picture(FLOW, "d-wide")
+    assert WIDE_HOLDER in html
+    assert NATURAL_RULE.search((ENGINE_DIR / "shell" / "diagram.css").read_text("utf-8"))
+
+
+def test_a_picture_with_no_natural_width_has_no_width_style(renderer):
+    html = diagrams.diagram_picture(FLOW, "d-plain")
+    assert PLAIN_HOLDER in html
