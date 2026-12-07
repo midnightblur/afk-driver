@@ -8,7 +8,9 @@ optional. A chip also takes a tone of state or certainty (second table). A `text
 paragraphs, `**bold**`, `` `code` ``, `- ` lists, `#` headings as bold lines and
 http(s) links. The engine escapes all HTML first. A `text` also takes `label`
 (at most 60 characters), a small line above its words that names what the words
-are, and `badge` (at most 30 characters), a neutral chip on that line. Tones:
+are, and `badge` (at most 30 characters), a neutral chip on that line. A `text`
+without `markdown` whose words are a JSON object or array of 60 characters or
+more shows them as an indented, coloured block under the label. Tones:
 
 | Tone | Means | Looks |
 |------|-------|-------|

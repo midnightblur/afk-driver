@@ -98,6 +98,11 @@ Every component also takes `tip` (format 1), a hover text of 1 to 300 characters
 Every component also takes `fold`, a label: the page shows the component closed
 under that label, and the human opens it.
 Give a folded component an `id`: only then does an open fold stay open through a reload.
+Show structured data formatted, on several lines, never as 1 line of text: JSON, XML, YAML, SQL, a stack trace,
+log lines. Put it in a `code` block with its `language`, also inside a table cell. The engine indents a JSON
+object or array of 60 characters or more by itself: in a table cell, in a `text` without `markdown`, and in a
+1-line `json` code block with no `path`. A string value in it that holds JSON shows expanded,
+after the comment `/* JSON in a string */`. Format every other structured text yourself.
 Give each item a `title` (at most 90 characters): the card heading shows it.
 The card body starts with that heading, so do not repeat the title as the first text of the body.
 One document that uses every component: `examples/all-components.json`.

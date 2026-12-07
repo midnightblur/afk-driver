@@ -9,7 +9,7 @@ The heading and the browser tab read `<ticket> · <short title> · <step>`, the 
 ticket drops it; a page with no short title (an upgraded format 0 page) shows its feature; a name that repeats the
 ticket, or a step that repeats the start of an earlier part, shows once.
 Under the heading, the notices of the page (engine notices): 1 git-state line and 1 line per secret hit.
-A page with a code block or a diff inlines the copy of highlight.js and its 2 themes once, after the page script;
+A page with a code block, a diff or a block of JSON inlines the copy of highlight.js and its 2 themes once, after the page script;
 a page with neither holds none of them (ADR-0003 design).
 A version 2 page takes its own layout (ADR-0003 design, `_build_v2`); versions 0 and 1 keep the layout above.
 """
@@ -38,6 +38,8 @@ CARD_NOTES = "card-notes"
 NODE_CARDS_ID = "afkv2-node-cards"
 HIGHLIGHT = HERE / "highlight"
 HIGHLIGHTED = {"code", "diff"}
+# A block the engine marked with a language, such as JSON in a table cell (`components/text_structured.py`).
+LANG_MARK = "data-afkv2-lang="
 LIGHT_THEME = ':root[data-theme="light"]{{{}}}'
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
 
@@ -275,11 +277,11 @@ def _read_highlight(name: str, bare: bool = False) -> str:
     return COMMENT.sub("", text).strip() if bare else text
 
 
-def _highlighter(doc: dict) -> tuple[str, str]:
+def _highlighter(doc: dict, body: str) -> tuple[str, str]:
     """(the 2 themes, the library and its run script) on a page with a code block or a diff; else nothing. The page
     is dark first: the dark theme applies, and the light theme applies under `data-theme="light"`."""
     trees = [*(doc.get("maps") or []), *(item["body"] for r in doc["rounds"] for item in r["items"])]
-    if not any(part["type"] in HIGHLIGHTED for tree in trees for _, part in walk(tree)):
+    if LANG_MARK not in body and not any(part["type"] in HIGHLIGHTED for tree in trees for _, part in walk(tree)):
         return "", ""
     themes = _read_highlight("github-dark.min.css", True) + LIGHT_THEME.format(_read_highlight("github.min.css", True))
     return (f"<style>{themes}</style>\n",
@@ -374,7 +376,7 @@ def _build(doc: dict, btw: tuple[int, str] | None, notices: dict | None) -> str:
 def _document(doc: dict, title: str, body: str, current: dict, btw: tuple[int, str] | None) -> str:
     """The HTML document around the body of either layout: the round marks, the reference links, the assets."""
     body = link_cards(linkify(_round_marks(body, current), doc["session"].get("links")), _cards(doc))
-    themes, highlighter = _highlighter(doc)
+    themes, highlighter = _highlighter(doc, body)
     return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<title>{title}</title>\n<style>\n{_assets(".css", BASE_CSS)}</style>\n{themes}</head>\n'

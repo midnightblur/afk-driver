@@ -151,7 +151,7 @@ a { color: var(--accent); }
 .afkv2-grid caption { text-align: left; color: var(--fg-dim); padding-bottom: .3rem; }
 .afkv2-grid th, .afkv2-grid td {
   border: 1px solid var(--line); padding: .4rem .55rem; text-align: left;
-  vertical-align: top;
+  vertical-align: top; white-space: pre-wrap;
 }
 .afkv2-grid thead th { background: var(--surface); }
 .afkv2-rec { color: var(--accent); font-weight: 600; font-size: .75rem; }
