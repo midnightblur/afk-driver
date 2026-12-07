@@ -3,9 +3,11 @@
  * The zoom is the CSS zoom of each figure child but its title, so the figure scrolls at any level. A picture
  * whose width follows its holder (an SVG with max-width 100%) is first fixed at its drawn width, so the zoom
  * scales it. The bar moves no element of the page: a lavish note keeps its target. Each button shows its glyph
- * from data-afkv2-glyph by CSS, so the figure text that a note quotes holds none of the bar. */
+ * from data-afkv2-glyph by CSS, so the figure text that a note quotes holds none of the bar.
+ * A drawn picture that would show at under READABLE of its natural width opens at its natural width instead, and
+ * its holder scrolls: its text stays readable at first view. */
 (function () {
-  var STEP = 1.25, MIN = 0.25, MAX = 8;
+  var STEP = 1.25, MIN = 0.25, MAX = 8, READABLE = 0.6;
   var BAR = 'afkv2-zoom-bar';
   var FULL = 'afkv2-zoom-full';
   var ZOOM_IN = 'afkv2-zoom-in';
@@ -76,6 +78,18 @@
       event.preventDefault();
       setZoom(figure, zoomOf(figure) * (event.deltaY < 0 ? STEP : 1 / STEP));
     }, { passive: false });
+  });
+
+  [].forEach.call(document.querySelectorAll('.afkv2-diagram-picture'), function (picture) {
+    var natural = parseFloat(getComputedStyle(picture).getPropertyValue('--afkv2-diagram-width'));
+    var shown = [].map.call(picture.querySelectorAll('svg'), function (svg) { return svg.getBoundingClientRect().width; })
+      .filter(function (width) { return width > 0; })[0];
+    if (!natural || !shown || shown / natural >= READABLE) return;
+    [].forEach.call(picture.querySelectorAll('svg'), function (svg) {
+      svg.setAttribute('data-afkv2-fixed', '1');
+      svg.style.maxWidth = 'none';
+      svg.style.width = natural + 'px';
+    });
   });
 
   document.addEventListener('keydown', function (event) {

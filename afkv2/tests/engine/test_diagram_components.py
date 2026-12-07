@@ -188,6 +188,16 @@ def test_the_page_inlines_the_diagram_viewer_for_every_diagram_figure():
     assert all(draw(name).startswith(FIGURE_OPEN) for name in NAMES)
 
 
+READABLE_RULE = re.compile(r"READABLE = 0[.]6(?!\d)")
+NATURAL_READ = "getPropertyValue('--afkv2-diagram-width')"
+READABLE_TEST = "shown / natural >= READABLE"
+
+
+def test_a_picture_too_small_to_read_opens_at_its_natural_width():
+    assert READABLE_RULE.search(VIEWER_JS)
+    assert VIEWER_JS.count(NATURAL_READ) == 1 and VIEWER_JS.count(READABLE_TEST) == 1
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_text_is_escaped_in_every_diagram(name):
     props = copy.deepcopy(EXAMPLES[name])
