@@ -180,7 +180,7 @@ def row(argv):
         raise Refusal("unknown-kind", f"{args.kind!r} is not one of {sorted(KINDS)}")
     value = " ".join(args.text.split())
     if args.kind == "Premise" and not grill_log.STATUS_ROW.match(value):
-        raise Refusal("bad-row", f"a Premise row reads `<claim> → pending | verified (<citation>) | refuted (<citation>) | "
+        raise Refusal("bad-row", f"a Premise row reads `<claim> → pending [(<citation>)] | verified (<citation>) | refuted (<citation>) | "
                                  f"unverified-external (human acknowledged)`: {args.text!r}")
     if args.kind == "Takeover" and not grill_log.TAKEOVER_ROW.match(value):
         raise Refusal("bad-row", f"a Takeover row reads `R<n> · <at>`, the round and the time take-over answers: {args.text!r}")

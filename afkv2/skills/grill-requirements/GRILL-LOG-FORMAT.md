@@ -9,7 +9,7 @@ The checkpoint of a grill, in the spec folder. A row is overwritten as its state
 | Row | Written by | Grammar |
 |-----|-----------|---------|
 | Round 0 | `row` | `- Round 0: "<the human's words>"` |
-| Ledger | `row` | `- Ledger: <claim> → pending \| verified (<citation>) \| refuted (<citation>) \| unverified-external (human acknowledged)` |
+| Ledger | `row` | `- Ledger: <claim> → pending [(<citation>)] \| verified (<citation>) \| refuted (<citation>) \| unverified-external (human acknowledged)` |
 | Term | `term` | `- Term: <term> → pending \| verified (<glossary path>)` |
 | Policy | `row` | `- Policy: <actor or story> → permitted <roles>; denied <roles>; scope <slice or unscoped>; validation <rules>` |
 | Staples | `row` | `- Staples: none`, or `- Staples: <staple> → in \| out, <reason>` |

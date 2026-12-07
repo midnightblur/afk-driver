@@ -558,6 +558,14 @@ def test_a_row_of_another_kind_or_shape_is_refused(world):
     assert world.run("row", expect=1, log=started["log"], kind="Premise", text="no arrow")["error"]["code"] == "bad-row"
 
 
+def test_a_half_read_premise_is_pending_with_its_citation(world):
+    started = world.run("start", ticket_key="PROJ-1")
+    world.run("row", log=started["log"], kind="Premise", text="a run keeps its creator → pending (Base.java:12 read)")
+    text = (world.spec / "GRILL-LOG.md").read_text("utf-8")
+    assert "- Premise: a run keeps its creator → pending (Base.java:12 read)" in text
+    assert design_files.PREMISE.findall(text) == [("a run keeps its creator", "pending")]
+
+
 def test_a_takeover_row_is_one_row_per_takeover(world):
     started = world.run("start", ticket_key="PROJ-1")
     for text in ("R2 · 2026-11-04T10:00:00Z", "R2 · 2026-11-04T10:00:00Z", "R5 · 2026-11-05T09:30:00Z"):

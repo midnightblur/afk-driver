@@ -870,6 +870,16 @@ def test_ledger_row_overwrites_in_place_and_refuses_a_bad_status(world):
     world.run("row", expect=1, log=log, kind="Nonsense", text="x")
 
 
+def test_a_half_read_ledger_row_is_pending_with_its_citation_and_its_verdict_replaces_it(world):
+    started = world.run("start", ticket_key="PROJ-1")
+    log = started["log"]
+    world.run("row", log=log, kind="Ledger", text="orders have totals → pending (src/o.py:4 read, sum inferred)")
+    assert "orders have totals → pending (src/o.py:4 read, sum inferred)" in Path(log).read_text("utf-8")
+    world.run("row", log=log, kind="Ledger", text="orders have totals → verified (src/o.py:9)")
+    body = Path(log).read_text("utf-8")
+    assert "→ pending" not in body and body.count("orders have totals") == 1
+
+
 def test_a_takeover_row_is_one_row_per_takeover_and_its_grammar_is_stated(world):
     started = world.run("start", ticket_key="PROJ-1")
     log = started["log"]
