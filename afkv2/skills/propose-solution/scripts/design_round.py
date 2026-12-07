@@ -100,6 +100,11 @@ def _tagged(raw):
             raise Refusal("aspect-kind", f"{where}: an aspect question is a `confirm` card or a fork, "
                                          f"so the human answers it; not {raw.get('kind')!r}")
         raw["critical"] = True
+        body = raw.get("body") if isinstance(raw.get("body"), dict) else {}
+        if (key in section_rules.DATA_ASPECTS and body.get("type") in rd.PICTURES
+                and not section_rules.has_data_diagram(body)):
+            raise Refusal("data-diagram", f"{where}: a {key} card shows its data shapes as a classDiagram or an "
+                                          f"erDiagram diagram, now beside proposed (DRAFT.md \"Data shapes\")")
     if group == "locked" and raw.get("kind") != "signoff":
         raise Refusal("bad-item", f"{where}: `locked` names the aspect of a `signoff` card")
     return raw

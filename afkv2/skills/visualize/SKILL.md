@@ -142,7 +142,8 @@ Before a card that asks a critical-aspect question, show the current state as a
 picture, in that card's body above the question:
 
 - a code area: a `graph` with grouped boxes (modules, files, the calls between them);
-- data: a `table` of the current entities, fields or sample rows;
+- data: a `table` of sample rows; entities, fields, keys and relations as the
+  diagrams of `../propose-solution/DRAFT.md` "Data shapes";
 - a flow: a `sequence` diagram or a `run-strip` of today's run.
 
 Mark what the question would change with chips (`kept`, `removed`, `new`, `proposed`).

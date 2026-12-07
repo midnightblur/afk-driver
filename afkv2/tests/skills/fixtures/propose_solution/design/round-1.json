@@ -1,18 +1,113 @@
-{"banner": {"settled": [], "unlocks": ["the order export design"], "parked": []},
- "items": [
-  {"id": "a-entities", "aspect": "entities", "kind": "confirm",
-   "body": {"type": "table", "id": "a-entities-now",
-            "props": {"columns": ["Entity", "Field", "After the change"],
-                      "rows": [["order", "id", {"type": "chip", "props": {"text": "kept", "tone": "kept"}}],
-                               ["export run", "—", {"type": "chip", "props": {"text": "new", "tone": "new"}}]]},
-            "children": [{"type": "text", "id": "a-entities-question",
-                          "props": {"text": "The feature adds one entity, export run. Is that the whole set?"}}]}},
-  {"id": "f-relations", "aspect": "relations",
-   "fork": {"question": "How does an export run link to its orders?",
-            "picture": {"type": "table", "id": "f-relations-now",
-                        "props": {"columns": ["From", "To", "Today"], "rows": [["order", "customer", "foreign key"]]}},
-            "options": [{"name": "Join table", "text": "One row per order per run; keeps every past run."},
-                        {"name": "Run id on the order", "text": "One new column; keeps only the last run."}],
-            "recommended": "a",
-            "why_open": "2 live options; the choice is hard to reverse after the first export."}}
- ]}
+{
+  "banner": {
+    "settled": [],
+    "unlocks": [
+      "the order export design"
+    ],
+    "parked": []
+  },
+  "items": [
+    {
+      "id": "a-entities",
+      "aspect": "entities",
+      "kind": "confirm",
+      "body": {
+        "type": "table",
+        "id": "a-entities-now",
+        "props": {
+          "columns": [
+            "Shape",
+            "Now",
+            "Proposed"
+          ],
+          "rows": [
+            [
+              "order",
+              {
+                "type": "diagram",
+                "props": {
+                  "caption": "the order today",
+                  "text": "classDiagram\n  class Order {\n    +long id PK\n  }"
+                }
+              },
+              {
+                "type": "diagram",
+                "props": {
+                  "caption": "the order after the change",
+                  "text": "classDiagram\n  class Order {\n    +long id PK\n  }"
+                }
+              }
+            ],
+            [
+              "export run",
+              "none",
+              {
+                "type": "diagram",
+                "props": {
+                  "caption": "the new export run",
+                  "text": "classDiagram\n  class ExportRun {\n    +long id PK\n    +long orderId FK\n  }\n  Order \"1\" --> \"0..*\" ExportRun : exports"
+                }
+              }
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "id": "a-entities-question",
+            "props": {
+              "text": "The feature adds one entity, export run. Is that the whole set?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "f-relations",
+      "aspect": "relations",
+      "fork": {
+        "question": "How does an export run link to its orders?",
+        "picture": {
+          "type": "table",
+          "id": "f-relations-now",
+          "props": {
+            "columns": [
+              "Now",
+              "Proposed"
+            ],
+            "rows": [
+              [
+                {
+                  "type": "diagram",
+                  "props": {
+                    "caption": "an order links its customer",
+                    "text": "erDiagram\n  CUSTOMER ||--o{ ORDER : places"
+                  }
+                },
+                {
+                  "type": "diagram",
+                  "props": {
+                    "caption": "a run links its order",
+                    "text": "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER ||--o{ EXPORT_RUN : exports"
+                  }
+                }
+              ]
+            ]
+          }
+        },
+        "options": [
+          {
+            "name": "Join table",
+            "text": "One row per order per run; keeps every past run."
+          },
+          {
+            "name": "Run id on the order",
+            "text": "One new column; keeps only the last run."
+          }
+        ],
+        "recommended": "a",
+        "why_open": "2 live options; the choice is hard to reverse after the first export."
+      }
+    }
+  ]
+}

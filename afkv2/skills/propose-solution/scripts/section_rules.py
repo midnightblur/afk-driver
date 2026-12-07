@@ -1,6 +1,7 @@
 """The section rules of a design page: catalog order, shape, caption and links (ADR-0001 design, SDD §6 I-1, I-2).
 
-The section catalog, the pattern columns and the performance parts are tables of DRAFT.md, the one home of each.
+The section catalog, the pattern columns, the trace columns and the performance parts are tables of DRAFT.md, the
+one home of each; "Data shapes" of DRAFT.md names the aspects and the section that need a data-shape diagram.
 `check_sections` answers each broken rule as 1 line `<code>: <reason>`; an empty list means every rule holds.
 """
 
@@ -31,6 +32,10 @@ NO_RISK_LABEL = "No performance risk"
 BUDGET_TONES = {"measured", "inferred", "estimated"}
 INACTIVE = {"merged", "removed"}
 CELL = re.compile(r"\s*\|\s*")
+DATA_DIAGRAM = re.compile(r"\s*(?:classDiagram|erDiagram)(?!\w)")
+DATA_ASPECTS = ("entities", "relations", "keys")
+DATA_SECTIONS = ("sec-l3",)
+CRITERION_ID = re.compile(r"AC-\d{3,}")
 
 
 @functools.lru_cache(maxsize=1)
@@ -120,6 +125,41 @@ def _level_shape(sid, body):
     return []
 
 
+def has_data_diagram(component) -> bool:
+    """True when the component or a component inside it is a `diagram` whose Mermaid text is a `classDiagram` or an
+    `erDiagram`."""
+    return any(c.get("type") == "diagram" and DATA_DIAGRAM.match(str(_props(c).get("text") or ""))
+               for c in _components(component or {}))
+
+
+def _trace_columns():
+    return [row[0].lower() for row in _table("Trace columns")]
+
+
+def _trace_table(body):
+    return next((c for c in _components(body) if c.get("type") == "table"
+                 and [name.lower() for name in _props(c).get("columns") or []] == _trace_columns()), None)
+
+
+def _trace_shape(sid, body):
+    if _trace_table(body) is None:
+        return [f"section-shape: {sid} holds no table with the trace columns of DRAFT.md"]
+    return []
+
+
+def _cell_text(cell):
+    if isinstance(cell, str):
+        return cell
+    return " ".join(str(_props(c).get("text") or "") for c in _components(cell) if isinstance(c, dict))
+
+
+def trace_ids(body) -> set:
+    """The criterion ids in the Requirement column of the trace table of a section body."""
+    table = _trace_table(body or {})
+    rows = _props(table).get("rows") or [] if table else []
+    return {found for row in rows if row for found in CRITERION_ID.findall(_cell_text(row[0]))}
+
+
 def _patterns_shape(sid, body):
     columns = [row[0].lower() for row in _table("Pattern columns")]
     for component in _components(body):
@@ -158,7 +198,8 @@ def _performance_shape(sid, body):
     return []
 
 
-SHAPES = {"level": _level_shape, "patterns": _patterns_shape, "performance": _performance_shape}
+SHAPES = {"level": _level_shape, "patterns": _patterns_shape, "performance": _performance_shape,
+          "trace": _trace_shape}
 
 
 def _shape(entry, kind, level_ids):
@@ -166,6 +207,8 @@ def _shape(entry, kind, level_ids):
     if kind in PICTURE_ROOT_KINDS and body.get("type") not in PICTURES:
         return [f"section-shape: {sid} opens with a {body.get('type')!r}, not a picture"]
     failures = SHAPES[kind](sid, body) if kind in SHAPES else []
+    if sid in DATA_SECTIONS and not has_data_diagram(body):
+        failures.append(f"data-diagram: {sid} holds no classDiagram or erDiagram diagram (DRAFT.md \"Data shapes\")")
     if kind == "critical":
         if not any(c.get("type") == "chip" and str(_props(c).get("text") or "").lower().startswith("critical")
                    for c in _components(body)):

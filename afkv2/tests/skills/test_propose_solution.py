@@ -55,6 +55,10 @@ SECTIONS = [
     section_entry("sec-patterns", {"type": "text", "props": {"text": "no pattern applied"}}),
     section_entry("sec-performance", {"type": "text", "props": {"text": "the design reads 1 file of under 1 KB",
                                                                 "label": "No performance risk"}}),
+    section_entry("sec-trace", {"type": "table", "props": {
+        "columns": ["Requirement", "Solution", "Where", "Fit"],
+        "rows": [["AC-001", "One row per order", "L3 Data Architecture", "One table to keep; a new field is 1 column"]]},
+        "children": [{"type": "text", "props": {"text": "each criterion and its answer", "label": "What to see"}}]}),
 ]
 
 
@@ -62,8 +66,12 @@ def skill_steps():
     return dict(STEP.findall(SKILL_MD.read_text("utf-8")))
 
 
+DATA_SHAPE = {"type": "diagram", "props": {"caption": "the order shape", "text": "erDiagram\n  ORDER { int id PK }"}}
+
+
 def picture(item_id):
-    return {"type": "table", "id": f"{item_id}-now", "props": {"columns": ["Entity"], "rows": [["order"]]}}
+    return {"type": "table", "id": f"{item_id}-now", "props": {"columns": ["Now", "Proposed"],
+                                                              "rows": [[DATA_SHAPE, DATA_SHAPE]]}}
 
 
 def aspect_card(key, item_id=None, **extra):
@@ -717,7 +725,7 @@ def test_every_format_placeholder_would_fail_the_gate():
 def test_the_template_is_the_home_of_the_section_list():
     headings = design_files.sdd_headings()
     assert headings[0] == "§0 Binding Contract" and "§9b External Seams & Failure Affordance" in headings
-    assert headings[-1] == "§14 L9 — Implementation Seams & Change Impact"
+    assert headings[-1] == "§15 Requirements Trace"
     for layer, label in dr.group_rows("layer"):
         assert any(heading.endswith(f"{layer} — {label}") for heading in headings), layer
 

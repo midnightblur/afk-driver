@@ -170,7 +170,7 @@ def test_the_gate_refuses_each_open_question_for_others(world):
     assert not any("q-2" in failure for failure in failures)
 
 
-@pytest.mark.parametrize("missing", ["sec-system", "sec-patterns", "sec-performance"])
+@pytest.mark.parametrize("missing", ["sec-system", "sec-patterns", "sec-performance", "sec-trace"])
 def test_the_gate_refuses_a_missing_required_section(world, missing):
     started = walked(world)
     doc = world.doc(started)
@@ -214,3 +214,72 @@ def test_the_adr_format_shows_the_driven_by_section():
     sections = [line for line in template.split("```markdown", 1)[1].split("\n```", 1)[0].splitlines()
                 if line.startswith("## ")]
     assert sections[:3] == ["## Context", "## Driven by", "## Decision"]
+
+
+# --- data shapes and the requirements trace (DRAFT.md "Data shapes", "Trace columns")
+
+
+def sdd_text(world):
+    return (world.spec / "SDD.md").read_text("utf-8")
+
+
+def add_criterion(world, line):
+    prd = world.spec / "PRD.md"
+    text = prd.read_text("utf-8")
+    prd.write_text(text.replace("- [ ] AC-001 The export writes one row per order.\n",
+                                "- [ ] AC-001 The export writes one row per order.\n" + line + "\n"), "utf-8")
+
+
+def test_an_entities_card_with_no_class_or_er_diagram_is_refused(world):
+    from test_propose_solution import picture
+    started = world.run("start", ticket_key="PROJ-1")
+    card = aspect_card("entities")
+    card["body"] = {**picture("a-entities"), "props": {"columns": ["Entity"], "rows": [["order"]]},
+                    "children": card["body"]["children"]}
+    answer = world.run("build", expect=1, doc=started["doc"], session=started["session"], ticket_key="PROJ-1",
+                       round_input=world.file("round.json", round_of(card)))
+    assert answer["error"]["code"] == "data-diagram"
+
+
+def test_a_criterion_with_no_trace_row_fails_the_gate_on_the_page_and_in_the_sdd(world):
+    started = walked(world)
+    add_criterion(world, "- [ ] AC-002 The file names the day.")
+    failures = gate_failures(world, started)
+    assert "trace-missing: AC-002 has no row in the page trace" in failures
+    assert "trace-missing: AC-002 has no row in §15 Requirements Trace" in failures
+    assert not any("AC-001" in failure for failure in failures)
+
+
+def test_a_retired_criterion_needs_no_trace_row(world):
+    started = walked(world)
+    add_criterion(world, "- [ ] AC-002 retired: the day is in the file name already")
+    assert gate_failures(world, started, expect=0)["ok"] is True
+
+
+def test_a_trace_row_with_no_fit_fails_the_gate(world):
+    started = walked(world)
+    text = sdd_text(world)
+    row = next(line for line in text.splitlines() if line.startswith("| AC-001 |"))
+    (world.spec / "SDD.md").write_text(text.replace(row, "| AC-001 | One export row per order | §4 | — |"), "utf-8")
+    assert "§15 Requirements Trace: the row of AC-001 has no Fit" in gate_failures(world, started)
+
+
+def test_an_sdd_with_no_data_diagram_fails_the_gate_unless_l3_is_inherited(world):
+    started = walked(world)
+    text = sdd_text(world)
+    start = text.index("```mermaid\nerDiagram")
+    stripped = text[:start] + text[text.index("```\n", start + 3) + 4:]
+    (world.spec / "SDD.md").write_text(stripped, "utf-8")
+    assert "§4 L3 — Data Architecture: no Mermaid classDiagram or erDiagram of the data shapes" in gate_failures(world, started)
+    section = stripped[stripped.index("## §4"):stripped.index("## §5")]
+    (world.spec / "SDD.md").write_text(stripped.replace(section, "## §4 L3 — Data Architecture\n\nInherited\n\n"), "utf-8")
+    assert gate_failures(world, started, expect=0)["ok"] is True
+
+
+def test_the_gate_refuses_a_page_with_no_trace_section(world):
+    started = walked(world)
+    doc = world.doc(started)
+    doc["sections"] = [entry for entry in doc["sections"] if entry["id"] != "sec-trace"]
+    write_page(world, started, doc)
+    failures = gate_failures(world, started)
+    assert "section-missing: sec-trace" in failures and "trace-missing: AC-001 has no row in the page trace" in failures

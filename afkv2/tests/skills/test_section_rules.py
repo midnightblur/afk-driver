@@ -12,7 +12,9 @@ import section_rules as sr  # noqa: E402
 from grill_common import Refusal  # noqa: E402
 
 ORDER = ["sec-system", "sec-crit-a", "sec-crit-b", "sec-l1", "sec-l2", "sec-l3", "sec-l4", "sec-l5", "sec-l6",
-         "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance"]
+         "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance", "sec-trace"]
+TRACE_COLUMNS = ["Requirement", "Solution", "Where", "Fit"]
+ER = "erDiagram\n  ORDER ||--o{ LINE : holds\n  ORDER { int id PK }"
 
 
 def text(words, label=None, fold=None, children=None):
@@ -49,7 +51,21 @@ def default_body(sid):
         return text("the design reads 1 file of under 1 KB", label="No performance risk")
     if sid == "sec-system":
         return picture()
+    if sid == "sec-trace":
+        return trace_table([["AC-001", "1 row per order", "L3 Data Architecture", "one table; extends by a column"]])
+    if sid == "sec-l3":
+        return level_body(rest=[data_diagram(fold="Data shapes")])
     return level_body()
+
+
+def data_diagram(source=ER, fold=None):
+    return {"type": "diagram", "props": {"caption": "the order and its lines", "text": source},
+            **({"fold": fold} if fold else {})}
+
+
+def trace_table(rows, columns=None):
+    return {"type": "table", "props": {"columns": columns or TRACE_COLUMNS, "rows": rows},
+            "children": [text("each criterion and the part that answers it", label="What to see")]}
 
 
 def page(ids):
@@ -65,8 +81,8 @@ def codes(failures):
 def test_catalog_reads_the_one_table_of_draft_md():
     ids = [row["id"] for row in sr.catalog()]
     assert ids == ["sec-system", "sec-crit-<slug>", "sec-l1", "sec-l2", "sec-l3", "sec-l4", "sec-l5", "sec-l6",
-                   "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance"]
-    assert {row["kind"] for row in sr.catalog()} == {"system", "critical", "level", "patterns", "performance"}
+                   "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance", "sec-trace"]
+    assert {row["kind"] for row in sr.catalog()} == {"system", "critical", "level", "patterns", "performance", "trace"}
 
 
 def test_order_key_sorts_ids_in_catalog_order():
@@ -296,3 +312,33 @@ def test_fill_links_drops_the_old_next_level_link_when_a_section_comes_between()
     sections[0]["links"] = ["sec-l8", "sec-system"]
     filled = {entry["id"]: entry.get("links") for entry in sr.fill_links(sections)}
     assert filled["sec-l7"] == ["sec-system", "sec-logic"]
+
+
+# --- data shapes and the requirements trace
+
+
+def test_an_l3_section_with_no_class_or_er_diagram_is_named():
+    failures = sr.check_sections([section("sec-l3", level_body())])
+    assert codes(failures) == ["data-diagram"]
+
+
+@pytest.mark.parametrize("source", [ER, "classDiagram\n  class Order { +int id }"])
+def test_an_l3_section_with_a_class_or_er_diagram_in_a_now_and_proposed_table_passes(source):
+    side_by_side = {"type": "table", "fold": "Now and proposed",
+                    "props": {"columns": ["Now", "Proposed"], "rows": [["none", data_diagram(source)]]},
+                    "children": [text("the order shape before and after", label="What to see")]}
+    assert sr.check_sections([section("sec-l3", level_body(rest=[side_by_side]))]) == []
+
+
+def test_a_flowchart_is_no_data_shape_diagram():
+    assert not sr.has_data_diagram(data_diagram("flowchart LR\n  a --> b"))
+
+
+def test_a_trace_section_with_no_trace_table_has_the_wrong_shape():
+    failures = sr.check_sections([section("sec-trace", trace_table([["AC-001", "x", "y", "z"]], ["Id", "Answer"]))])
+    assert codes(failures) == ["section-shape"]
+
+
+def test_trace_ids_reads_the_criteria_of_the_requirement_column():
+    body = trace_table([["AC-001, AC-002", "x", "y", "z"], [text("AC-010"), "AC-099 is named here", "y", "z"]])
+    assert sr.trace_ids(body) == {"AC-001", "AC-002", "AC-010"}

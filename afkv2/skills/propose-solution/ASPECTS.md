@@ -4,9 +4,9 @@ Ask these before the draft, in this order. The build refuses any other order. `d
 
 | # | Key | Aspect | Ask | Picture of the current state |
 |---|-----|--------|-----|------------------------------|
-| 1 | `entities` | Entities | Which things does the feature store or change? | `table` of the current entities and fields |
-| 2 | `relations` | Relations | How do those things link, in which number, and which side owns the link? | `graph` of the entities and their links |
-| 3 | `keys` | Keys | What identifies each thing? Which foreign keys and unique keys exist? | `table` of the current keys |
+| 1 | `entities` | Entities | Which things does the feature store or change? | the data-shape diagrams of DRAFT.md "Data shapes", now beside proposed |
+| 2 | `relations` | Relations | How do those things link, in which number, and which side owns the link? | the data-shape diagrams of DRAFT.md "Data shapes", with multiplicity and owning side |
+| 3 | `keys` | Keys | What identifies each thing? Which foreign keys and unique keys exist? | the data-shape diagrams of DRAFT.md "Data shapes", each key marked |
 | 4 | `constraints` | Constraints | Which rules must the data never break, and where is each rule enforced? | `table` of the current constraints, with sample rows |
 | 5 | `cascade` | Cascade | What happens to linked data on a delete or an orphan? | `graph` or `table` of what a delete reaches today |
 | 6 | `api` | API contract and compatibility | Which callable surfaces change, and do existing callers keep working? | `sequence` of today's call, or `table` of the current surfaces |

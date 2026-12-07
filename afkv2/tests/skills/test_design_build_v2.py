@@ -31,8 +31,12 @@ def picture(children=()):
             "children": [text("what passes", label="What to see"), *children]}
 
 
+DATA_SHAPE = {"type": "diagram", "props": {"caption": "the order shape", "text": "erDiagram\n  ORDER { int id PK }"}}
+
+
 def level_body():
-    return picture([text("the summary", label="Summary"), text("detail", fold="Detail")])
+    return picture([text("the summary", label="Summary"), text("detail", fold="Detail"),
+                    DATA_SHAPE | {"fold": "Data shapes"}])
 
 
 def critical_body():
@@ -421,7 +425,8 @@ def test_a_bad_credit_is_refused(by):
 # --- the proposers phase and open resources (PRD AC-018, AC-026; SDD §3 row S-1, §6 I-6)
 
 def aspect(key):
-    body = {"type": "table", "id": f"a-{key}-now", "props": {"columns": ["Entity"], "rows": [["order"]]},
+    body = {"type": "table", "id": f"a-{key}-now", "props": {"columns": ["Now", "Proposed"],
+                                                              "rows": [[DATA_SHAPE, DATA_SHAPE]]},
             "children": [text("The reading.") | {"id": f"a-{key}-question"}]}
     return {"id": f"a-{key}", "aspect": key, "kind": "confirm", "body": body}
 

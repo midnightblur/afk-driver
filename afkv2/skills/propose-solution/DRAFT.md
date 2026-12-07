@@ -30,7 +30,7 @@ The page shows the design in sections, in the order of the section catalog. `sec
 | `sec-crit-<slug>` | 1 critical part: a change to existing code, data or a flow, or a human-locked aspect | critical | how it works now beside how it will work |
 | `sec-l1` | L1 System Topology | level | boxes grouped by system, arrows labelled with what passes |
 | `sec-l2` | L2 Service Boundaries & Integration | level | a sequence diagram of the main request |
-| `sec-l3` | L3 Data Architecture | level | an entity diagram, or a field table for 3 entities or fewer |
+| `sec-l3` | L3 Data Architecture | level | the data-shape diagrams of "Data shapes" |
 | `sec-l4` | L4 Cross-Cutting & Quality Attributes | level | a table of each concern with its number or posture |
 | `sec-l5` | L5 Domain Model | level | a class diagram, and a state diagram per item that moves through states |
 | `sec-l6` | L6 Process & Coordination | level | a flowchart or a sequence diagram |
@@ -40,6 +40,7 @@ The page shows the design in sections, in the order of the section catalog. `sec
 | `sec-l9` | L9 Implementation Seams & Change Impact | level | a now and proposed table per file, field or step |
 | `sec-patterns` | Design patterns | patterns | the pattern table, or the line "no pattern applied" |
 | `sec-performance` | Performance | performance | PF-1 to PF-4, or 1 line on why there is no performance risk |
+| `sec-trace` | Requirements trace | trace | the trace table of "Trace columns" |
 
 - Send a section that comes late with `after`, the id of the section it follows. That section is stored, or comes earlier in the same round input. Send `after: null` to put a section first.
 - A picture is a component of type `map`, `graph`, `table`, `sequence`, `run-strip`, `freestyle` or `diagram`. Every picture has a caption: a child `text` labelled "What to see", of 1 line, or a `title` or a `caption` on the picture itself.
@@ -47,6 +48,27 @@ The page shows the design in sections, in the order of the section catalog. `sec
 - A level section: the children of its picture are the caption, then a `text` labelled "Summary" of at most 2 lines, then the rest of the detail, each child folded (`fold`).
 - A critical section holds a chip whose text starts "critical", and names its level section in `links`. The build fills the links: each level section links to the next level section on the page and to each critical section that names it.
 - Every performance fact stands only in `sec-performance`. The L4 section and the large-data aspect point to it by its title, Performance, never by its id, and repeat no performance fact.
+
+### Data shapes
+
+A data shape is an entity, its fields, its keys and its relations. Show each one as a Mermaid `classDiagram` or `erDiagram` in a `diagram` component: each field with its type, each key marked (PK, FK, UK), each relation with its multiplicity and its owning side. Add another diagram form when it fits the point, such as a `stateDiagram-v2` for a status field. A table or a box graph alone does not show a data shape.
+
+- Show each new or changed shape as a `table` with the columns `Now` and `Proposed`, 1 row per shape, each cell a `diagram`. A new shape has the cell text "none" under `Now`. Chip each changed field (`new`, `removed`, `proposed`).
+- The build refuses an `entities`, `relations` or `keys` aspect card, and the `sec-l3` section, with no `classDiagram` or `erDiagram` (`data-diagram`).
+- The HL-1 sign-off card holds the same diagrams above its tables.
+
+### Trace columns
+
+The `sec-trace` section proves that the design answers the PRD. It holds 1 table with these columns. Each live acceptance criterion of the PRD (not `retired`) stands in the `Requirement` cell of a row; 1 row may name several criteria that 1 solution answers. The design gate refuses a criterion with no row (`trace-missing`), on the page and in SDD §15.
+
+| Column | Holds |
+|--------|-------|
+| Requirement | the criterion ids, such as AC-001 |
+| Solution | the design part that answers them, in 1 or 2 sentences |
+| Where | the title of the section or the card that holds the part |
+| Fit | why this part is the best fit: its maintainability, its extensibility and its code quality, each against the option it beat, plus each other quality goal it serves |
+
+Write each Fit cell from the facts of the design: name the module, the seam or the pattern that gives the quality. A Fit cell that only repeats the quality words proves nothing.
 
 ### Pattern columns
 
@@ -117,7 +139,7 @@ These aspects persist data, publish a contract or grant access. A wrong call out
 | HL-5 | Irreversible and outward side effects | the feature writes outside its own new state | per effect: trigger, order against the local transaction, idempotency key, what a partial failure leaves, the recovery | §7 |
 | HL-6 | Change to existing behaviour | a seam verdict is `extends` or `reworked` | what existing callers, records and flows see differently; compatibility; rollback | §14 |
 
-For each live aspect, write one `signoff` card with `locked: "<id>"`. Its body holds the contract-grade tables word for word, the options you weighed, the records, callers and roles it changes, and the risks the human accepts. A non-live aspect gets no card; its §0 row says `n/a` with the reason, so the human can object.
+For each live aspect, write one `signoff` card with `locked: "<id>"`. Its body holds the contract-grade tables word for word (HL-1 also the diagrams of "Data shapes"), the options you weighed, the records, callers and roles it changes, and the risks the human accepts. A non-live aspect gets no card; its §0 row says `n/a` with the reason, so the human can object.
 
 - Only a `sign` mark signs. A note never signs, even when it keeps the wording: it returns the point, and the new card asks for a `sign` mark. `apply-readings` refuses a `settle` on a `signoff` card, and the gate refuses a `signed` row with no `sign` mark.
 - A later change to a signed aspect voids its signature. Write a new card with the changed rows, and `carries` the old card.
