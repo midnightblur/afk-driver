@@ -2,7 +2,8 @@
  * zoom in and full screen. Ctrl + wheel over a figure zooms it too; Escape leaves full screen.
  * The zoom is the CSS zoom of each figure child but its title, so the figure scrolls at any level. A picture
  * whose width follows its holder (an SVG with max-width 100%) is first fixed at its drawn width, so the zoom
- * scales it. The bar moves no element of the page: a lavish note keeps its target. */
+ * scales it. The bar moves no element of the page: a lavish note keeps its target. Each button shows its glyph
+ * from data-afkv2-glyph by CSS, so the figure text that a note quotes holds none of the bar. */
 (function () {
   var STEP = 1.25, MIN = 0.25, MAX = 8;
   var BAR = 'afkv2-zoom-bar';
@@ -33,7 +34,7 @@
     figure.setAttribute('data-afkv2-zoom', String(level));
     figure.classList.toggle('afkv2-zoomed', level !== 1);
     parts(figure).forEach(function (el) { el.style.zoom = level === 1 ? '' : String(level); });
-    figure.querySelector('.afkv2-zoom-level').textContent = Math.round(level * 100) + '%';
+    figure.querySelector('.afkv2-zoom-level').setAttribute('data-afkv2-glyph', Math.round(level * 100) + '%');
   }
 
   function zoomOf(figure) { return parseFloat(figure.getAttribute('data-afkv2-zoom') || '1'); }
@@ -42,7 +43,7 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'afkv2-zoom-btn ' + cls;
-    b.textContent = text;
+    b.setAttribute('data-afkv2-glyph', text);
     b.title = label;
     b.setAttribute('aria-label', label);
     b.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); act(); });
@@ -52,7 +53,7 @@
   function full(figure, on) {
     figure.classList.toggle(FULL, on);
     var b = figure.querySelector('.afkv2-zoom-fs');
-    b.textContent = on ? '✕' : '⛶';
+    b.setAttribute('data-afkv2-glyph', on ? '✕' : '⛶');
     b.title = on ? 'Leave full screen (Esc)' : 'Full screen';
     b.setAttribute('aria-label', b.title);
     document.documentElement.classList.toggle('afkv2-zoom-open', !!document.querySelector('.afkv2-zoom-full'));
