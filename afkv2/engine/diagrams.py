@@ -14,6 +14,10 @@ with no id, with a number when the id repeats on the page. An element id that is
 that SVG id; an id that nothing in the picture names is dropped, so a note on the picture lands on its
 diagram. A page build counts each diagram as rendered, cached or shown as text (`page_run`).
 
+A `rect` box of a sequence diagram holds 1 colour for both themes, and the message text of each theme is light on
+dark or dark on light. So each theme renders its own text (`themed`): an opaque `rgb`/`rgba` box colour on the wrong
+side of the theme becomes a translucent tint of its hue, and the cache name hashes that text.
+
 `export` writes the light picture that the page shows into an artifact's pictures folder, on a white background, and
 answers the Markdown that shows it with its Mermaid source in a fold below it (PRD AC-049). It takes the picture
 from the cache when the page rendered it, so the artifact holds the same picture.
@@ -21,6 +25,7 @@ from the cache when the page rendered it, so the artifact holds the same picture
 
 from __future__ import annotations
 
+import colorsys
 import hashlib
 import os
 import re
@@ -58,6 +63,13 @@ FOLD = "\n<details>\n<summary>Mermaid source</summary>\n\n```mermaid\n{}\n```\n\
 ID_ATTR = re.compile(r'(\sid=")([^"]+)(")')
 SAFE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 HASH_CHARS = 12
+SEQUENCE = re.compile(r"^\s*sequenceDiagram\b", re.M)
+BOX_LINE = re.compile(r"^(\s*rect\s+)rgba?\(([^)]*)\)(\s*)$", re.M)
+# A box with less opacity lets the theme background through: it reads on both themes.
+SEE_THROUGH = 0.5
+TINT_LIGHTNESS = 0.6
+TINT_ALPHA = 0.12
+TINT_ALPHA_STEP = 0.6
 clock = time.monotonic
 
 _run: dict | None = None
@@ -105,6 +117,29 @@ def _stop_tree(process: subprocess.Popen) -> None:
 
 def cache_name(theme: str, text: str) -> str:
     return hashlib.sha256("\0".join([RENDERER_VERSION, theme, text]).encode("utf-8")).hexdigest() + ".svg"
+
+
+def _box(match: re.Match, dark: bool) -> str:
+    parts = [part.strip() for part in match.group(2).split(",")]
+    try:
+        r, g, b = (float(part) / 255 for part in parts[:3])
+        alpha = float(parts[3]) if len(parts) == 4 else 1.0
+    except (ValueError, IndexError):
+        return match.group(0)
+    hue, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
+    if len(parts) not in (3, 4) or alpha < SEE_THROUGH or (lightness > 0.5) != dark:
+        return match.group(0)
+    tint = (round(c * 255) for c in colorsys.hls_to_rgb(hue, TINT_LIGHTNESS, saturation))
+    strength = TINT_ALPHA + TINT_ALPHA_STEP * (1 - lightness if dark else lightness)
+    return f"{match.group(1)}rgba({', '.join(map(str, tint))}, {strength:.2f}){match.group(3)}"
+
+
+def themed(text: str, theme: str) -> str:
+    """The text the renderer draws in `theme`: in a sequence diagram, each opaque `rect` colour that is light in the
+    dark theme, or dark in the light theme, becomes a translucent tint of its hue. Any other text stays as written."""
+    if not SEQUENCE.search(text):
+        return text
+    return BOX_LINE.sub(lambda match: _box(match, theme == "dark"), text)
 
 
 def _data() -> Path | None:
@@ -179,6 +214,7 @@ def _render(text: str, theme: str, renderer: str, config: Path, run: dict) -> st
 
 def _picture(text: str, theme: str, cache: Path | None, renderer: str, config: Path, run: dict) -> tuple[str, bool]:
     """(the SVG of one theme with TOKEN as its id, whether the renderer ran)."""
+    text = themed(text, theme)
     path = cache / cache_name(theme, text) if cache else None
     if path and path.is_file():
         return path.read_text(encoding="utf-8"), False
@@ -289,7 +325,7 @@ def export(text, dest, artifact=None):
             cache, renderer, config = _tools()
             # A text file often ends with a newline that the page text lacks: reuse the picture the page drew.
             shown = next((candidate for candidate in (text, text.rstrip("\n"))
-                          if (cache / cache_name(LIGHT, candidate)).is_file()), text)
+                          if (cache / cache_name(LIGHT, themed(candidate, LIGHT))).is_file()), text)
             svg, _ = _picture(shown, LIGHT, cache, renderer, config, _run)
         except _NoPicture as why:
             raise Refusal("no-picture", f"the diagram has no picture: {why}") from None

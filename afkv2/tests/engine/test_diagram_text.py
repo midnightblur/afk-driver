@@ -343,3 +343,82 @@ def test_a_picture_carries_its_natural_width_so_a_table_cell_keeps_it(renderer, 
 def test_a_picture_with_no_natural_width_has_no_width_style(renderer):
     html = diagrams.diagram_picture(FLOW, "d-plain")
     assert PLAIN_HOLDER in html
+
+
+# --- a box colour that fights the theme (rect blocks of a sequence diagram)
+
+SEQ_BOX = "sequenceDiagram\n  participant A\n  participant B\n  rect {}\n    A->>B: write\n  end"
+LIGHT_BOX = "rgb(232, 240, 254)"
+DARK_BOX = "rgb(30, 40, 70)"
+TINT = "rgba(110, 150, 255, 0.14)"
+
+
+def box_of(text):
+    return re.search(r"^\s*rect\s+(.*)$", text, re.M).group(1)
+
+
+def alpha_of(colour):
+    return float(re.fullmatch(r"rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)", colour).group(1))
+
+
+def test_an_opaque_light_box_becomes_a_translucent_tint_in_the_dark_picture_only():
+    text = SEQ_BOX.format(LIGHT_BOX)
+    assert diagrams.themed(text, "default") == text
+    dark = box_of(diagrams.themed(text, "dark"))
+    assert dark.startswith("rgba(") and alpha_of(dark) < 0.5
+
+
+def test_an_opaque_dark_box_becomes_a_translucent_tint_in_the_light_picture_only():
+    text = SEQ_BOX.format(DARK_BOX)
+    assert diagrams.themed(text, "dark") == text
+    light = box_of(diagrams.themed(text, "default"))
+    assert light.startswith("rgba(") and alpha_of(light) < 0.5
+
+
+def test_a_translucent_box_and_a_text_with_no_sequence_stay_as_written():
+    tinted = SEQ_BOX.format(TINT)
+    flow = "flowchart LR\n  rect rgb(232, 240, 254)\n  a --> b"
+    for theme in ("dark", "default"):
+        assert diagrams.themed(tinted, theme) == tinted
+        assert diagrams.themed(flow, theme) == flow
+
+
+def test_the_rewrite_is_stable_when_applied_twice():
+    for colour in (LIGHT_BOX, DARK_BOX):
+        for theme in ("dark", "default"):
+            once = diagrams.themed(SEQ_BOX.format(colour), theme)
+            assert diagrams.themed(once, theme) == once
+
+
+def test_two_light_boxes_of_different_lightness_stay_apart_in_the_dark_picture():
+    outer = box_of(diagrams.themed(SEQ_BOX.format(LIGHT_BOX), "dark"))
+    inner = box_of(diagrams.themed(SEQ_BOX.format("rgb(214, 228, 250)"), "dark"))
+    assert outer != inner
+
+
+def test_the_renderer_gets_the_rewritten_text_and_the_cache_is_named_by_it(renderer):
+    text = SEQ_BOX.format(LIGHT_BOX)
+    seen = []
+    stub = diagrams.call_renderer
+
+    def reading(argv, timeout):
+        value = dict(zip(argv[1::2], argv[2::2]))
+        seen.append((value["-t"], Path(value["-i"]).read_text("utf-8")))
+        return stub(argv, timeout)
+
+    diagrams.call_renderer = reading
+    try:
+        registry.render_component(diagram(text))
+    finally:
+        diagrams.call_renderer = stub
+    assert dict(seen) == {"dark": diagrams.themed(text, "dark"), "default": text}
+    names = {path.name for path in (engine.data_folder() / diagrams.CACHE_FOLDER).iterdir()}
+    assert names == {diagrams.cache_name("dark", diagrams.themed(text, "dark")), diagrams.cache_name("default", text)}
+
+
+def test_export_reuses_the_light_picture_of_a_boxed_text(renderer, tmp_path):
+    text = SEQ_BOX.format(DARK_BOX)
+    registry.render_component(diagram(text))
+    calls = len(renderer.calls)
+    diagrams.export(text, tmp_path / "pictures" / "flow.svg", tmp_path / "SDD.md")
+    assert len(renderer.calls) == calls

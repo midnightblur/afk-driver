@@ -83,7 +83,7 @@ Write each Fit cell from the facts of the design: name the module, the seam or t
 
 ### Transaction columns
 
-The `sec-transactions` section designs the transaction boundaries of each write flow: each flow that writes state, calls out or publishes. Its body root is 1 table with these columns, 1 row per failure or exception of each transaction; a transaction with no failure you can name still gets 1 row that says why. Its children are the caption, then 1 Mermaid `sequenceDiagram` per write flow, in a `diagram`, that boxes each transaction in a `rect` block with a `Note` "TX-<n> begins" at its start and "TX-<n> commits" at its end, and marks each failure point with a `break` or `critical` block. A design with no write flow holds 1 `text` labelled "No write flow", of 1 line on why. The design gate refuses a page without this section (`section-missing`).
+The `sec-transactions` section designs the transaction boundaries of each write flow: each flow that writes state, calls out or publishes. Its body root is 1 table with these columns, 1 row per failure or exception of each transaction; a transaction with no failure you can name still gets 1 row that says why. Its children are the caption, then 1 Mermaid `sequenceDiagram` per write flow, in a `diagram`, that boxes each transaction in a `rect` block (colour: [../visualize/components/diagram.md](../visualize/components/diagram.md)) with a `Note` "TX-<n> begins" at its start and "TX-<n> commits" at its end, and marks each failure point with a `break` or `critical` block. A design with no write flow holds 1 `text` labelled "No write flow", of 1 line on why. The design gate refuses a page without this section (`section-missing`).
 
 | Column | Holds |
 |--------|-------|
