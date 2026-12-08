@@ -93,7 +93,7 @@ An invariants table (invariant, owner, guardian, answer to a violation). A `stat
 
 ## §7 L6 — Process & Coordination
 
-A `sequenceDiagram` per top use case, with its transaction boundary. One failure matrix:
+A `sequenceDiagram` per write flow, each transaction boxed, and the transaction table, both as the `sec-transactions` section holds them (DRAFT.md "Transaction columns"). One failure matrix:
 
 | Failure point | Detection signal | Automatic recovery | Manual recovery | Owner |
 |---------------|------------------|--------------------|-----------------|-------|

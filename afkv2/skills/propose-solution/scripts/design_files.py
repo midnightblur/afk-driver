@@ -15,8 +15,8 @@
 `design_files.py gate --doc FILE --spec-dir DIR`: the mechanical part of the design gate; lists every failure.
   A pass answers `stale`, the plan of the run branch when it exists, and `changed`, the points changed since the
   session's last passed gate; each list is empty when nothing applies. It writes the gate row and the `Last pass` row.
-  Failures include `question-open` per open question for others, `section-missing` per absent whole-system, patterns
-  or performance section, and `pane-open` per proposer pane or worktree that the proposers state file holds open.
+  Failures include `question-open` per open question for others, `section-missing` per absent whole-system,
+  transactions, patterns, performance or trace section, and `pane-open` per proposer pane or worktree that the proposers state file holds open.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ ADR_SECTIONS = ("Driven by", "Decision", "Alternatives Considered")
 SDD_NAME = "SDD.md"
 PROTOTYPE_NAME = "PROTOTYPE.md"
 # The section kinds of the catalog in DRAFT.md that every design page holds (PRD P-01, P-04, P-05).
-REQUIRED_KINDS = ("system", "patterns", "performance", "trace")
+REQUIRED_KINDS = ("system", "transactions", "patterns", "performance", "trace")
 # The later documents of a design are only the plan of the run branch: no later writer has a file in the spec folder.
 LATER_WRITERS = ()
 OPEN_QUESTIONS = "§13 Open Questions"

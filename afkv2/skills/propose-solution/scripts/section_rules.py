@@ -1,6 +1,6 @@
 """The section rules of a design page: catalog order, shape, caption and links (ADR-0001 design, SDD §6 I-1, I-2).
 
-The section catalog, the pattern columns, the trace columns and the performance parts are tables of DRAFT.md, the
+The section catalog, the transaction, pattern and trace columns and the performance parts are tables of DRAFT.md, the
 one home of each; "Data shapes" of DRAFT.md names the aspects and the section that need a data-shape diagram.
 `check_sections` answers each broken rule as 1 line `<code>: <reason>`; an empty list means every rule holds.
 """
@@ -29,6 +29,9 @@ SUMMARY_LABEL = "Summary"
 SUMMARY_LINES = 2
 NO_PATTERN = "no pattern applied"
 NO_RISK_LABEL = "No performance risk"
+NO_WRITE_LABEL = "No write flow"
+SEQUENCE = re.compile(r"\s*sequenceDiagram(?!\w)")
+TRANSACTION_BOX = re.compile(r"^\s*rect\b", re.M)
 BUDGET_TONES = {"measured", "inferred", "estimated"}
 INACTIVE = {"merged", "removed"}
 CELL = re.compile(r"\s*\|\s*")
@@ -200,8 +203,37 @@ def _performance_shape(sid, body):
     return []
 
 
-SHAPES = {"level": _level_shape, "patterns": _patterns_shape, "performance": _performance_shape,
-          "trace": _trace_shape}
+def _one_line(sid, body, label):
+    """The 1-line text that stands for a section with nothing to show; None when the body is not that text."""
+    if not _labelled(body, label):
+        return None
+    if len(_lines(body)) != 1 or body.get("children"):
+        return [f"section-shape: the {label!r} line of {sid} is 1 line with nothing under it"]
+    return []
+
+
+def _transactions_shape(sid, body):
+    line = _one_line(sid, body, NO_WRITE_LABEL)
+    if line is not None:
+        return line
+    columns = [row[0].lower() for row in _table("Transaction columns")]
+    if body.get("type") != "table" or [c.lower() for c in _props(body).get("columns") or []] != columns:
+        return [f"section-shape: {sid} opens with no table with the transaction columns of DRAFT.md and is no "
+                f"{NO_WRITE_LABEL!r} line"]
+    rows = _props(body).get("rows") or []
+    empty = [n for n, row in enumerate(rows, 1) if not all(_cell_text(cell).strip() for cell in row)]
+    if not rows or empty:
+        return [f"section-shape: each transaction row of {sid} fills every column; rows with an empty cell: "
+                f"{empty or 'no row'}"]
+    boxed = [c for c in _components(body) if c.get("type") == "diagram"
+             and SEQUENCE.match(str(_props(c).get("text") or "")) and TRANSACTION_BOX.search(_props(c)["text"])]
+    if not boxed:
+        return [f"section-shape: {sid} holds no sequenceDiagram that boxes a transaction in a rect block"]
+    return []
+
+
+SHAPES = {"level": _level_shape, "transactions": _transactions_shape, "patterns": _patterns_shape,
+          "performance": _performance_shape, "trace": _trace_shape}
 
 
 def _shape(entry, kind, level_ids):

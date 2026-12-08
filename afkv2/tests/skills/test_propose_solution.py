@@ -54,6 +54,8 @@ def section_entry(sid, body):
 SECTIONS = [
     section_entry("sec-system", {"type": "graph", "props": {"nodes": [{"id": "n1", "label": "Orders"}]},
                                  "children": [{"type": "text", "props": {"text": "what passes", "label": "What to see"}}]}),
+    section_entry("sec-transactions", {"type": "text", "props": {"text": "the feature writes nothing",
+                                                                 "label": "No write flow"}}),
     section_entry("sec-patterns", {"type": "text", "props": {"text": "no pattern applied"}}),
     section_entry("sec-performance", {"type": "text", "props": {"text": "the design reads 1 file of under 1 KB",
                                                                 "label": "No performance risk"}}),

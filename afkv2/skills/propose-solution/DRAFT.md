@@ -22,13 +22,13 @@ Every layer gets at least one card, in this order. A layer with nothing to decid
 
 The sections are the living design: the page shows them from round 1, above the cards, and each round keeps them current, by `/afkv2:use-lavish` "Sections and change lines" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)). The human can read and note any part of the design at any time, not only the parts a card asks.
 
-- Round 1 holds `sec-system`, and `sec-l3` once a card asks the entities, relations or keys aspect. Add each other section as soon as the code reading or an answer gives it content: the architecture in `sec-l1` and `sec-l2`, a user journey or a data flow in `sec-l6`, the key logic in `sec-logic`.
+- Round 1 holds `sec-system`, and `sec-l3` once a card asks the entities, relations or keys aspect. Add each other section as soon as the code reading or an answer gives it content: the architecture in `sec-l1` and `sec-l2`, a user journey or a data flow in `sec-l6`, the transaction boundaries of each write flow in `sec-transactions`, the key logic in `sec-logic`.
 - Each section shows how it works now beside the current proposal: the decision of each settled card, and the recommendation of each open card. Mark each part with a chip: `settled` and the id of the card that settled it, or `proposed` and the id of the open card that asks it. A part no card asks yet is `proposed` with no card id. In a level section, put these marks in a folded `table` with the columns `Part`, `State` and `Card`.
 - After each round, send each section that a settled point, a steer or a note changed, with its change line.
 - A note on a section gets a reply. A note that changes or doubts a settled point returns that point as a new card.
 - The build refuses a round that leaves the page without `sec-system`, or without `sec-l3` once a card asks a data aspect (`design-missing`).
 
-The page shows the sections in the order of the section catalog. `section_rules.py` reads the 3 tables below, so they are the one copy of the section order and of the section shapes. The build refuses an id the catalog does not name (`section-unknown`), the first section out of order (`section-order`), a section of the wrong shape (`section-shape`) and a picture with no caption (`section-caption`).
+The page shows the sections in the order of the section catalog. `section_rules.py` reads the tables below, so they are the one copy of the section order and of the section shapes. The build refuses an id the catalog does not name (`section-unknown`), the first section out of order (`section-order`), a section of the wrong shape (`section-shape`) and a picture with no caption (`section-caption`).
 
 ### Section catalog
 
@@ -42,6 +42,7 @@ The page shows the sections in the order of the section catalog. `section_rules.
 | `sec-l4` | L4 Cross-Cutting & Quality Attributes | level | a table of each concern with its number or posture |
 | `sec-l5` | L5 Domain Model | level | a class diagram, and a state diagram per item that moves through states |
 | `sec-l6` | L6 Process & Coordination | level | a flowchart or a sequence diagram |
+| `sec-transactions` | Transaction boundaries | transactions | the table of "Transaction columns", or 1 line on why no flow writes |
 | `sec-l7` | L7 Module Decomposition | level | boxes grouped by module, the touched parts chipped |
 | `sec-logic` | Key logic | level | a flowchart or a decision table; a short code block when the shape of the code is the point |
 | `sec-l8` | L8 Tactical Patterns | level | a table of the pattern per concern |
@@ -79,6 +80,18 @@ The `sec-trace` section proves that the design answers the PRD. It holds 1 table
 | Fit | why this part is the best fit: its maintainability, its extensibility and its code quality, each against the option it beat, plus each other quality goal it serves |
 
 Write each Fit cell from the facts of the design: name the module, the seam or the pattern that gives the quality. A Fit cell that only repeats the quality words proves nothing.
+
+### Transaction columns
+
+The `sec-transactions` section designs the transaction boundaries of each write flow: each flow that writes state, calls out or publishes. Its body root is 1 table with these columns, 1 row per failure or exception of each transaction; a transaction with no failure you can name still gets 1 row that says why. Its children are the caption, then 1 Mermaid `sequenceDiagram` per write flow, in a `diagram`, that boxes each transaction in a `rect` block with a `Note` "TX-<n> begins" at its start and "TX-<n> commits" at its end, and marks each failure point with a `break` or `critical` block. A design with no write flow holds 1 `text` labelled "No write flow", of 1 line on why. The design gate refuses a page without this section (`section-missing`).
+
+| Column | Holds |
+|--------|-------|
+| Flow | the write flow, in the words of the user |
+| Transaction | where it starts and where it commits: the first and the last step, and each store or call inside it |
+| Failure | 1 failure or exception: what fails, and where |
+| Rollback or mitigation | what the system undoes or does next: a rollback, a retry, a compensation, or what a partial failure leaves and its recovery |
+| What the user sees | the message, the screen state and the data the user finds after the failure, and what the user can do next |
 
 ### Pattern columns
 
@@ -176,6 +189,7 @@ This skill writes the section `## Solution design` of `GRILL-LOG.md`, through `d
 - Every piece of state has a datastore, a retention and an evolution policy.
 - Every protected surface names permitted and denied roles, with a guard on both sides of the UI.
 - Every invariant has one guardian. Every external call has a retry and an idempotency posture. Every failure point has a named recovery.
+- Every write flow shows where each transaction starts and commits, each failure or exception, its rollback or mitigation, and what the user sees, in `sec-transactions` and SDD §7.
 - Every module has a public interface. Every pattern choice weighed 2 options.
 - Every non-functional concern has a number, not an adjective.
 - Every external seam states what the framework does to our value, the source of truth of each field, where each invariant is enforced, how a failure surfaces, and a test on the real output.

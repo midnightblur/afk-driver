@@ -35,7 +35,9 @@ The picture in the page's theme, with the caption below it. The engine draws
 each text once per theme and keeps the picture, so an unchanged text costs no
 time at the next round. On a machine with no renderer, or when the text does not
 parse, the diagram shows as text in a code block with one line that says why;
-the page still shows. Read that line: a parse error is yours to fix. A missing
+the page still shows. Read that line: a parse error is yours to fix. In a
+`sequenceDiagram`, a `;` in a message or a note ends the statement, so write a
+comma instead. A missing
 renderer is set up by the setup skill. The picture carries words, never colour
 alone.
 

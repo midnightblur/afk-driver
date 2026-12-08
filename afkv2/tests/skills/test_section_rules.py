@@ -12,8 +12,14 @@ import section_rules as sr  # noqa: E402
 from grill_common import Refusal  # noqa: E402
 
 ORDER = ["sec-system", "sec-crit-a", "sec-crit-b", "sec-l1", "sec-l2", "sec-l3", "sec-l4", "sec-l5", "sec-l6",
-         "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance", "sec-trace"]
+         "sec-transactions", "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance", "sec-trace"]
 TRACE_COLUMNS = ["Requirement", "Solution", "Where", "Fit"]
+TX_COLUMNS = ["Flow", "Transaction", "Failure", "Rollback or mitigation", "What the user sees"]
+TX_ROW = ["Approve an invoice", "starts at the approve call; commits after the approval row and the status change",
+          "the approver lost the role", "nothing is written; the transaction rolls back",
+          "a message: you can no longer approve this invoice"]
+TX_SEQUENCE = ("sequenceDiagram\n  participant UI\n  participant API\n  rect rgb(40, 80, 40)\n"
+               "  Note over API: TX-1 begins\n  UI->>API: approve\n  Note over API: TX-1 commits\n  end")
 ER = "erDiagram\n  ORDER ||--o{ LINE : holds\n  ORDER { int id PK }"
 
 
@@ -49,6 +55,8 @@ def default_body(sid):
         return text("no pattern applied")
     if sid == "sec-performance":
         return text("the design reads 1 file of under 1 KB", label="No performance risk")
+    if sid == "sec-transactions":
+        return transactions()
     if sid == "sec-system":
         return picture()
     if sid == "sec-trace":
@@ -68,6 +76,14 @@ def trace_table(rows, columns=None):
             "children": [text("each criterion and the part that answers it", label="What to see")]}
 
 
+def transactions(rows=None, columns=None, sequence=TX_SEQUENCE):
+    kids = [text("each write flow, its transactions and each failure", label="What to see")]
+    if sequence:
+        kids.append({"type": "diagram", "props": {"caption": "the approve flow, each transaction boxed",
+                                                  "text": sequence}})
+    return {"type": "table", "props": {"columns": columns or TX_COLUMNS, "rows": rows or [TX_ROW]}, "children": kids}
+
+
 def page(ids):
     return [section(sid) for sid in ids]
 
@@ -81,8 +97,10 @@ def codes(failures):
 def test_catalog_reads_the_one_table_of_draft_md():
     ids = [row["id"] for row in sr.catalog()]
     assert ids == ["sec-system", "sec-crit-<slug>", "sec-l1", "sec-l2", "sec-l3", "sec-l4", "sec-l5", "sec-l6",
-                   "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance", "sec-trace"]
-    assert {row["kind"] for row in sr.catalog()} == {"system", "critical", "level", "patterns", "performance", "trace"}
+                   "sec-transactions", "sec-l7", "sec-logic", "sec-l8", "sec-l9", "sec-patterns", "sec-performance",
+                   "sec-trace"]
+    assert {row["kind"] for row in sr.catalog()} == {"system", "critical", "level", "transactions", "patterns",
+                                                     "performance", "trace"}
 
 
 def test_order_key_sorts_ids_in_catalog_order():
@@ -342,3 +360,26 @@ def test_a_trace_section_with_no_trace_table_has_the_wrong_shape():
 def test_trace_ids_reads_the_criteria_of_the_requirement_column():
     body = trace_table([["AC-001, AC-002", "x", "y", "z"], [text("AC-010"), "AC-099 is named here", "y", "z"]])
     assert sr.trace_ids(body) == {"AC-001", "AC-002", "AC-010"}
+
+
+# --- transaction boundaries (DRAFT.md "Transaction columns")
+
+def test_a_transactions_section_with_its_table_and_a_boxed_sequence_passes():
+    assert sr.check_sections([section("sec-transactions")]) == []
+
+
+def test_a_design_with_no_write_flow_holds_1_line():
+    body = text("the feature only reads the approval rules", label="No write flow")
+    assert sr.check_sections([section("sec-transactions", body=body)]) == []
+    body = text("one\ntwo", label="No write flow")
+    assert codes(sr.check_sections([section("sec-transactions", body=body)])) == ["section-shape"]
+
+
+@pytest.mark.parametrize("body", [
+    transactions(columns=["Flow", "Transaction", "Failure", "Rollback"]),
+    transactions(rows=[TX_ROW[:4] + [""]]),
+    transactions(sequence=None),
+    transactions(sequence="sequenceDiagram\n  UI->>API: approve"),
+], ids=["columns", "empty-cell", "no-sequence", "no-boxed-transaction"])
+def test_a_transactions_section_refuses_a_missing_part(body):
+    assert codes(sr.check_sections([section("sec-transactions", body=body)])) == ["section-shape"]

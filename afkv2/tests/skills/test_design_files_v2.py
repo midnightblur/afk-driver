@@ -170,7 +170,8 @@ def test_the_gate_refuses_each_open_question_for_others(world):
     assert not any("q-2" in failure for failure in failures)
 
 
-@pytest.mark.parametrize("missing", ["sec-system", "sec-patterns", "sec-performance", "sec-trace"])
+@pytest.mark.parametrize("missing", ["sec-system", "sec-transactions", "sec-patterns", "sec-performance",
+                                     "sec-trace"])
 def test_the_gate_refuses_a_missing_required_section(world, missing):
     started = walked(world)
     doc = world.doc(started)
