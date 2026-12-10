@@ -1,6 +1,6 @@
 # Mockup rules
 
-A mockup is 1 self-contained HTML file in the `prototype/` folder of the spec folder, and it holds every screen. It looks like the app, and the developer can use it: clicks move between screens, forms check their input, and actions change the in-file state. `prototype_files.py check` enforces the rules of "The file" and "Screens and routes"; the other rules are yours.
+A mockup is 1 self-contained HTML file in the `prototype/` folder of the spec folder, and it holds every screen. It looks like the app, and the developer can use it: clicks move between screens, forms check their input, and actions change the in-file state. `prototype_files.py check` enforces the rules of "The file" and "Screens and routes", and the key of "Help text and notes to the reviewer"; the other rules are yours.
 
 ## The file
 
@@ -37,6 +37,12 @@ The standard components of the app change over time, so their look is read at ru
 - Each action of a story works against the in-file data: a row is added, a filter narrows the list, a form shows its errors.
 - Show each state that a story implies: empty, loading, error and success, and each permission variant.
 - A capability the developer cannot reach by a click is not shown. Build the interaction, not a caption that describes it.
+
+## Help text and notes to the reviewer
+
+- Always visible stay only labels, values, states, error messages and empty states. Put each other product text, such as additional information, an instruction or an explanation, in a contextual tooltip: an info icon beside its label or heading. The tooltip opens on hover and on keyboard focus, closes on Esc, and stays inside the viewport. Draw it from the tooltip of the anchor; with none, build it from the tokens of the anchor and name it in the Decisions section.
+- A text that is for the reviewer and is not in the product is a note to the reviewer, such as "New in this release", "as today", "made-up data" or why a screen does not change. Give each note the class `mockup-note`, and 1 style that no product text uses, such as a dashed border in a colour the app does not use, a tinted background and the prefix "Mockup note: ". Never mix a note into a product text.
+- Show the key of that style on every screen: 1 element with the class `mockup-note` and the attribute `data-mockup-note-key`, such as in a top bar, that says that a text in this style is a note for the reviewer and is not in the product. `prototype_files.py check` refuses a mockup with no key (`no-note-key`).
 
 ## Made-up data
 

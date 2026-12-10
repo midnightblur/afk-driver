@@ -227,3 +227,14 @@ def test_each_region_takes_the_anchor_component_with_all_its_parts():
     _states(SKILL_MD, "## Steps", "the parts of each component")
     _states(SKILL_MD, "## Steps", "Component walk")
     _states(SKILL_MD, "## Steps", "drops a part of its anchor component")
+
+
+# a mockup keeps help text in a tooltip, and marks each text for the reviewer in 1 style with a key
+
+def test_help_text_sits_in_a_tooltip_and_reviewer_notes_have_their_own_style_and_key():
+    section = "## Help text and notes to the reviewer"
+    _states(MOCKUP_MD, section, "contextual tooltip")
+    _states(MOCKUP_MD, section, "labels, values, states, error messages and empty states")
+    _states(MOCKUP_MD, section, "`mockup-note`")
+    _states(MOCKUP_MD, section, "`data-mockup-note-key`")
+    _states(MOCKUP_MD, "# Mockup rules", "Help text and notes to the reviewer")

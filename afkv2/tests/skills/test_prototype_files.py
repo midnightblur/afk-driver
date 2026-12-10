@@ -252,17 +252,17 @@ def test_check_refuses_network_call_naming_each_line_with_a_call(tmp_path):
 
 
 def clean_lf():
-    """clean.html with LF line ends, 539 bytes on every checkout."""
+    """clean.html with LF line ends, 657 bytes on every checkout."""
     return (FIXTURES / "clean.html").read_bytes().replace(b"\r\n", b"\n")
 
 
 def test_check_answers_ok_on_a_clean_mockup(tmp_path):
     (tmp_path / "orders.html").write_bytes(clean_lf())
-    note("orders.html is fixtures/prototype/clean.html with LF line ends, 539 bytes")
+    note("orders.html is fixtures/prototype/clean.html with LF line ends, 657 bytes")
     ran = run(tmp_path, "check", "--mockup", "orders.html")
     expect_ok(ran)
     expect(ran.answer["file"], "orders.html", ran.given)
-    expect(ran.answer["bytes"], 539, ran.given)
+    expect(ran.answer["bytes"], 657, ran.given)
 
 
 def test_check_echoes_an_absolute_mockup_path(tmp_path):
@@ -283,11 +283,11 @@ def test_check_refuses_afkv2_runtime_on_the_tooltip_block(tmp_path):
     (tmp_path / "orders.html").write_text(inject.inject(clean, {"mockup": "a made-up term"}), encoding="utf-8",
                                           newline="\n")
     expect_in(inject.MARK_START, (tmp_path / "orders.html").read_text(encoding="utf-8"), "inject.inject(clean.html)")
-    note("orders.html is clean.html with the afkv2 tooltip block injected: start mark line 17, end mark line 434")
+    note("orders.html is clean.html with the afkv2 tooltip block injected: start mark line 18, end mark line 435")
     ran = run(tmp_path, "check", "--mockup", "orders.html")
     expect_refusal(ran, 1, "afkv2-runtime")
     expect(ran.answer["error"]["file"], "orders.html", ran.given)
-    expect(ran.answer["error"]["lines"], [17, 434], ran.given)
+    expect(ran.answer["error"]["lines"], [18, 435], ran.given)
 
 
 def test_check_refuses_a_tooltip_mark_that_shares_its_line(tmp_path):
@@ -710,3 +710,37 @@ def test_settle_with_no_prototype_md_refuses_bad_prototype(repo):
     ran = run(repo, "settle", "--ticket", TICKET)
     expect_refusal(ran, 1, "bad-prototype")
     expect(ran.answer["error"]["problems"], ["no PROTOTYPE.md"], ran.given)
+
+
+# --- the key of the reviewer-note style: every mockup shows it
+
+def test_check_refuses_no_note_key_on_a_mockup_with_no_key(tmp_path):
+    clean = clean_lf().decode("utf-8")
+    without = "\n".join(line for line in clean.split("\n") if prototype_files.NOTE_KEY not in line)
+    (tmp_path / "orders.html").write_text(without, encoding="utf-8", newline="\n")
+    note("orders.html is clean.html without its note key line")
+    ran = run(tmp_path, "check", "--mockup", "orders.html")
+    expect_refusal(ran, 1, "no-note-key")
+    expect_in(prototype_files.NOTE_CLASS, ran.answer["error"]["reason"], ran.given)
+
+
+def test_check_does_not_take_the_key_name_in_a_style_rule_as_the_key(tmp_path):
+    clean = clean_lf().decode("utf-8")
+    without = "\n".join(line for line in clean.split("\n") if prototype_files.NOTE_KEY not in line)
+    styled = without.replace("</style>", f"[{prototype_files.NOTE_KEY}] {{ color: red; }}\n</style>")
+    (tmp_path / "orders.html").write_text(styled, encoding="utf-8", newline="\n")
+    note("orders.html is clean.html with no key element and the key attribute only in a CSS selector")
+    ran = run(tmp_path, "check", "--mockup", "orders.html")
+    expect_refusal(ran, 1, "no-note-key")
+
+
+def test_settle_refuses_no_note_key_and_keeps_the_index(repo):
+    mockup = spec(repo) / "prototype" / "orders.html"
+    text = mockup.read_text(encoding="utf-8")
+    mockup.write_text("\n".join(line for line in text.split("\n") if prototype_files.NOTE_KEY not in line),
+                      encoding="utf-8", newline="\n")
+    note("prototype/orders.html without its note key line")
+    ran = run(repo, "settle", "--ticket", TICKET)
+    expect_refusal(ran, 1, "no-note-key")
+    expect(ran.answer["error"]["file"], "prototype/orders.html", ran.given)
+    expect(prototype_row(repo), FIXTURE_ROW, ran.given)

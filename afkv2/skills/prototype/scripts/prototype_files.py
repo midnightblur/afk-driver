@@ -3,10 +3,11 @@
 `prototype_files.py start --ticket KEY [--frontend NAME]`: the paths of the spec folder, the frontend of the config,
   its catalog, the live block and the anchor (decision D-2). Refuses `missing-input`, `no-frontend`, `pick-frontend`.
 `prototype_files.py check --mockup FILE`: refuses `network-call` with each line of a call or a scheme URL in any place, and
-  `afkv2-runtime` on the tooltip block; `unreadable` for a file it cannot read.
+  `afkv2-runtime` on the tooltip block, `page-leave` on a load of another page, and `no-note-key` on an HTML file
+  with no element that shows the key of the reviewer-note style; `unreadable` for a file it cannot read.
 `prototype_files.py settle --ticket KEY`: checks PROTOTYPE.md against PROTOTYPE-FORMAT.md, checks and scans every
   file of the prototype, then sets the INDEX.md Prototype row. Refuses `bad-prototype`, `network-call`,
-  `afkv2-runtime`, `secrets`; INDEX.md stays as it is on each refusal.
+  `afkv2-runtime`, `page-leave`, `no-note-key`, `secrets`; INDEX.md stays as it is on each refusal.
 
 Each answer is one JSON object; exit 0 ok, 1 refused, 2 unreadable input.
 """
@@ -87,6 +88,13 @@ PAGE_LEAVE = {
 }
 
 
+# The reviewer-note style of MOCKUP.md "Help text and notes to the reviewer": the class of each note, and the attribute
+# of the element that shows the key of the style.
+NOTE_CLASS = "mockup-note"
+NOTE_KEY = "data-mockup-note-key"
+KEY_ELEMENT = re.compile(rf"<[A-Za-z][\w-]*\b[^>]*\s{NOTE_KEY}(?![\w-])")
+
+
 def _line_of(breaks, offset):
     return bisect.bisect_right(breaks, offset) + 1
 
@@ -151,12 +159,21 @@ def check_text(text, name):
                       file=str(name), lines=leaves)
 
 
+def check_note_key(text, name):
+    """Refuse `no-note-key` for a mockup HTML file with no element that carries the key attribute."""
+    if not KEY_ELEMENT.search(text):
+        raise Refusal("no-note-key", f"{name} shows no key of the reviewer-note style: add 1 element with the "
+                                     f"attribute {NOTE_KEY} and the class {NOTE_CLASS}, which says that a text in "
+                                     "this style is a note for the reviewer and is not in the product", file=str(name))
+
+
 def cmd_check(argv):
     parser = Parser(add_help=False)
     parser.add_argument("--mockup", required=True)
     args = parser.parse_args(argv)
     text = _read(args.mockup)
     check_text(text, args.mockup)
+    check_note_key(text, args.mockup)
     return {"ok": True, "file": args.mockup, "bytes": len(text.encode("utf-8"))}
 
 
@@ -349,7 +366,10 @@ def cmd_settle(argv):
     if problems:
         raise Refusal("bad-prototype", "; ".join(problems), problems=problems)
     for path, name in files[1:]:  # the mockup folder; PROTOTYPE.md may name the calls of the live app
-        check_text(path.read_bytes().decode("utf-8", "replace"), name)
+        text = path.read_bytes().decode("utf-8", "replace")
+        check_text(text, name)
+        if path.suffix.lower() in (".html", ".htm"):
+            check_note_key(text, name)
     hits = notices.scan_files(files)
     if hits:
         where = ", ".join(f"{hit['file']}:{hit['line']} ({hit['shape']})" for hit in hits)
