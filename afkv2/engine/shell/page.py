@@ -25,7 +25,8 @@ import diagrams
 from registry import aliases, lookup, page_context, part_labels, render_component, walk
 from schema.note_rules import round_target
 from shell import parts_v2
-from shell.points import grouped
+from shell import card_diff
+from shell.points import carried, grouped
 from shell.references import link_cards, linkify
 from shell.rounds import round_chip, round_colour, round_context
 
@@ -457,14 +458,41 @@ def _section_link(doc: dict, item: dict) -> str:
     return f'<p class="afkv2-v2-card-section">Section: {parts_v2.link(doc, target)}</p>'
 
 
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def _diffed_body(doc: dict, item: dict, round_: dict) -> dict:
+    """The rendered body of a current-round card that carries earlier cards, with each passage that the carried
+    cards lack highlighted, after 1 line that says what changed (`shell/card_diff.py`); else nothing."""
+    cards = {old["id"]: (r["n"], old) for r in doc["rounds"] if r["n"] < round_["n"] for old in r["items"]}
+    olds = [cards[old] for old in carried(item, set(cards))]
+    if not olds:
+        return {}
+    since = max(n for n, _ in olds)
+    body, new, gone = card_diff.compared(render_component(item["body"]),
+                                         [render_component(old["body"]) for _, old in olds])
+    if not new and not gone:
+        line = f"No change since round {since}."
+    else:
+        verb = "is" if new == 1 else "are"
+        line = (f"{_plural(new, 'passage')} {verb} new or changed since round {since}, highlighted."
+                if new else f"No passage is new since round {since}.")
+        if gone:
+            line += (f" {_plural(gone, 'passage')} of round {since} {'is' if gone == 1 else 'are'} gone: "
+                     "see History.")
+    return {"body": f'<p class="afkv2-diff-line">{escape(line)}</p>{body}'}
+
+
 def _card_v2(doc: dict, point, current_n: int, changed: set) -> str:
     item, round_ = point.head, point.round
+    diffed = _diffed_body(doc, item, round_) if round_["n"] == current_n else {}
     return render_component({
         "type": "card",
         "props": {"item": item, "round": round_["n"], "colour": round_colour(round_),
                   "current": round_["n"] == current_n, "age": _age(doc, round_), "exchange": _section_link(doc, item) + _exchange(doc, item),
-                  "history": _history(doc, point), **_label(doc, item), **_mark(item, changed)},
-        "children": [item["body"]],
+                  "history": _history(doc, point), **_label(doc, item), **_mark(item, changed), **diffed},
+        "children": [] if diffed else [item["body"]],
     })
 
 

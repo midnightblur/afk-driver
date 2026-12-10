@@ -137,7 +137,7 @@ def render_card(props, children):
             f'data-afkv2-item="{item_id}" data-afkv2-element="{item_id}" '
             f'data-afkv2-state="{rail}" data-afkv2-point="{state}"{required} '
             f'style="--afkv2-round: {escape(props["colour"])}"><div class="afkv2-card-body">{heading}{_settled_line(item)}'
-            f'{props.get("exchange", "")}<div class="afkv2-body">{"".join(children)}</div></div>{answer}'
+            f'{props.get("exchange", "")}<div class="afkv2-body">{props.get("body", "".join(children))}</div></div>{answer}'
             f'{props.get("history", "")}</article>')
 
 
@@ -148,6 +148,8 @@ register_component("card", {
                    "current": {"type": "boolean"}, "exchange": {"type": "string"}, "history": {"type": "string"},
                    "rail": {"enum": ["open", "blocked", "settled"]}, "changed": {"type": "boolean"},
                    "age": {"type": "integer", "minimum": 0},
+                   "body": {"description": "Present: the rendered body, in place of the children (shell/card_diff.py).",
+                            "type": "string"},
                    "label": {"description": "Present: the version 2 heading (module docstring).", "type": "string",
                              "minLength": 1}},
 }, render_card)

@@ -226,6 +226,20 @@ a { color: var(--accent); }
   font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--open);
 }
 
+/* --- what changed in a card that carries an earlier card (shell/card_diff.py) --- */
+
+.afkv2-diff-line { margin: 0 0 .5rem; font-size: .85rem; color: var(--fg-dim); }
+mark.afkv2-new {
+  background: color-mix(in srgb, var(--open) 24%, transparent); color: inherit;
+  border-radius: 2px; padding: 0 .1em;
+  /* A note on the text lands on its holder: the mark adds no level to the note's element. */
+  pointer-events: none;
+}
+mark.afkv2-new * { pointer-events: auto; }
+[data-afkv2-new="1"] {
+  outline: 2px solid color-mix(in srgb, var(--open) 60%, transparent); outline-offset: 2px;
+}
+
 /* --- back after a jump: the rail holds the button; without a rail it floats at the top left --- */
 
 body > #afkv2-back {

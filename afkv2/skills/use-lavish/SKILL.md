@@ -163,6 +163,7 @@ You do not write these; the engine puts them on every page.
 | AR-08 | Update every point the change touches, not only the noted card: each gets a new card that carries the old one. |
 | AR-09 | Never repeat the human's note in the reply, steers included: the row already shows the note, and the skill's log keeps the exact words. |
 | AR-10 | Each note gets its own row. It also gets its own reply, written for that note. No reply copies another note's reply, and no row groups notes. On a version 2 page, `build` and `apply-readings` refuse a reply that names 2 or more notes (`reply-many-notes`). |
+| AR-11 | A card that carries an earlier card states the current content only. Rewrite each part that a later decision changed, and drop each part that no longer applies. Add no "Round N" note on top of the old body: on a version 2 page, the card highlights each passage that its carried cards lack and counts the passages that are gone. A card that returns with no answer stays as it was; the card then says "No change since round N". |
 
 ### Forms by kind
 
