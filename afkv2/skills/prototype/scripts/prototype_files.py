@@ -50,7 +50,8 @@ FIDELITY = re.compile(rf"^> Fidelity: *({'|'.join(MARKS)})(?: · screenshots: *(
 
 # A call counts by its name. A scheme URL counts in any place of the text (decision D-3, widened after review): in a
 # place that loads, any `<letters>:` or `//`; elsewhere, any `<letters>://`, and a `//host` that starts a quoted value,
-# an `=` value or a `(` argument. The inline and local schemes below pass. `\` counts as `/`, and each line is read
+# an `=` value or a `(` argument; after an unquoted `=` or `(`, `/\` opens a regex literal, such as
+# `(/\s+/g`, so only `//` and `\\` count there. The inline and local schemes below pass. `\` counts as `/`, and each line is read
 # with its HTML entities decoded. A W3C namespace name and a doctype id are names, never loaded, so they pass. A
 # relative path, such as `new Worker('w.js')`, stays local.
 LOCAL_SCHEMES = ("data", "blob", "javascript", "mailto", "tel", "about")
@@ -71,7 +72,8 @@ NETWORK = {
     "EventSource": re.compile(r"\bEventSource\s*\("),
     "import()": re.compile(r"(?<![@\w.])import\s*\("),
     "sendBeacon": re.compile(r"\bsendBeacon\s*\("),
-    "address": re.compile(rf"(?<![\w+.:-]){_LOCAL}[A-Za-z][A-Za-z0-9+.-]*:{_SLASHES}|(?:[\"'(]\s*|=){_SLASHES}(?=[\w\[])"),
+    "address": re.compile(rf"(?<![\w+.:-]){_LOCAL}[A-Za-z][A-Za-z0-9+.-]*:{_SLASHES}|[\"']\s*{_SLASHES}(?=[\w\[])"
+                          rf"|(?:\(\s*|=)(?://|\\\\)(?=[\w\[])"),
 }
 _NAMES = re.compile(r"<!DOCTYPE[^>]*>|https?://www\.w3\.org/(?:2000/svg|1999/xhtml|1999/xlink|1998/Math/MathML"
                     r"|XML/1998/namespace|2000/xmlns/?)(?![\w/.-])", re.I)

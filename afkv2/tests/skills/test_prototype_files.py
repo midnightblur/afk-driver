@@ -133,6 +133,9 @@ FLAGGED = [
     (r'<img src="https:\\cdn.example\a.png">', "scheme URL with backslashes"),
     (r"<div style='background: url(\\host\share\a.png)'></div>", "UNC path in a CSS url()"),
     ("<p>see https://example.test/help</p>", "scheme URL in the text"),
+    ("const asset = load(//cdn.example/a.js);", "a //host argument with no quote"),
+    (r"const share = open(\\host\share);", "a UNC argument with no quote"),
+    (r'const asset = "/\cdn.example/a.js";', r"a quoted /\host value"),
 ]
 PASSED = [
     '<a href="#orders">Orders</a>',
@@ -154,6 +157,11 @@ PASSED = [
     '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">',
     "// a comment line in a script",
     r"const pattern = /\d+/;",
+    # A regex literal that opens with a backslash class after `(` or `=` is no `//host` address.
+    r'name.replace(/\s+/g,"_")',
+    r"if (/\d{3}/.test(code)) ok();",
+    r"const ok=/\w+@/.test(x);",
+    r"text.split(/\b/);",
     "const worker = new Worker('worker.js');",
     "window.open('#orders');",
 ]
