@@ -174,9 +174,9 @@ def test_the_same_document_builds_the_same_bytes(renderer):
 def test_a_second_render_of_the_same_page_makes_0_renderer_calls(renderer):
     doc = page_of(diagram(FLOW), diagram(STATES))
     first, counts = built(doc)
-    assert len(renderer.calls) == 4 and counts == {"rendered": 2, "cached": 0, "as_text": 0}
+    assert len(renderer.calls) == 4 and counts == {"rendered": 2, "cached": 0, "as_text": 0, "out_of_time": 0}
     second, counts = built(doc)
-    assert len(renderer.calls) == 4 and counts == {"rendered": 0, "cached": 2, "as_text": 0}
+    assert len(renderer.calls) == 4 and counts == {"rendered": 0, "cached": 2, "as_text": 0, "out_of_time": 0}
     assert first == second
 
 
@@ -215,7 +215,7 @@ def test_no_renderer_on_the_path_shows_the_text_with_why(monkeypatch):
     text, why = _fallback(html)
     assert text == "flowchart LR\n  a --&gt; b &amp; c"
     assert "not on the path" in why and "/afkv2:setup" in why and "\n" not in why
-    assert counts == {"rendered": 0, "cached": 0, "as_text": 1}
+    assert counts == {"rendered": 0, "cached": 0, "as_text": 1, "out_of_time": 0}
 
 
 def test_no_browser_config_shows_the_text_with_why(monkeypatch):
@@ -230,7 +230,7 @@ def test_a_renderer_failure_shows_the_text_with_its_last_error_line(renderer):
     html, counts = built(page_of(diagram()))
     _, why = _fallback(html)
     assert "exit 1" in why and "Expecting &#x27;NODE&#x27;, got &#x27;EOF&#x27;" in why
-    assert counts == {"rendered": 0, "cached": 0, "as_text": 1}
+    assert counts == {"rendered": 0, "cached": 0, "as_text": 1, "out_of_time": 0}
     assert not list((engine.data_folder() / diagrams.CACHE_FOLDER).glob("*.svg")), "a failure is not cached"
 
 
@@ -245,7 +245,7 @@ def test_a_failure_is_tried_again_at_the_next_render(renderer):
     built(page_of(diagram()))
     renderer.code = 0
     _, counts = built(page_of(diagram()))
-    assert counts == {"rendered": 1, "cached": 0, "as_text": 0}
+    assert counts == {"rendered": 1, "cached": 0, "as_text": 0, "out_of_time": 0}
 
 
 # --- the counts in the render answer (SDD §3 row "present")
@@ -260,9 +260,9 @@ def test_render_answers_the_diagram_counts(renderer, capsys, tmp_path):
     path = pages / "grill-s1.json"
     path.write_text(json.dumps(page_of(diagram(FLOW), diagram(STATES))), "utf-8")
     assert engine.main(["render", str(path)]) == 0
-    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 2, "cached": 0, "as_text": 0}
+    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 2, "cached": 0, "as_text": 0, "out_of_time": 0}
     assert engine.main(["render", str(path)]) == 0
-    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 0, "cached": 2, "as_text": 0}
+    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 0, "cached": 2, "as_text": 0, "out_of_time": 0}
 
 
 # --- an element id that is not safe in HTML or CSS (review f1 of 0010)
@@ -294,7 +294,7 @@ def test_after_a_renderer_timeout_the_rest_of_the_page_shows_as_text_with_no_mor
     renderer.timeout = True
     html, counts = built(page_of(diagram(FLOW), diagram(STATES), diagram("flowchart LR; x --> y")))
     assert len(renderer.calls) == 1
-    assert counts == {"rendered": 0, "cached": 0, "as_text": 3}
+    assert counts == {"rendered": 0, "cached": 0, "as_text": 3, "out_of_time": 3}
     assert html.count("The diagram shows as text:") == 3
 
 
@@ -311,7 +311,7 @@ def test_a_page_spends_at_most_its_renderer_budget_and_each_call_waits_only_for_
     html, counts = built(page_of(diagram(FLOW), diagram(STATES)))
     assert diagrams.PAGE_BUDGET_S == 90
     assert [call["timeout"] for call in stub.calls] == [60, 50, 10]
-    assert counts == {"rendered": 1, "cached": 0, "as_text": 1}
+    assert counts == {"rendered": 1, "cached": 0, "as_text": 1, "out_of_time": 1}
     assert "90 s" in FALLBACK.search(html).group(2)
 
 

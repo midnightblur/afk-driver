@@ -173,7 +173,7 @@ def test_present_answers_the_diagram_counts(repo, tmp_path, monkeypatch):
     page["rounds"][0]["items"][0]["body"] = {"type": "diagram", "props": {"caption": "The flow", "text": "flowchart LR; a --> b"}}
     doc.write_text(json.dumps(page), "utf-8")
     shown = page_round.present(str(doc))
-    assert shown["diagrams"] == {"rendered": 0, "cached": 0, "as_text": 1}
+    assert shown["diagrams"] == {"rendered": 0, "cached": 0, "as_text": 1, "out_of_time": 0}
 
 
 def test_a_committed_page_presents_as_committed(repo, tmp_path):
@@ -295,3 +295,52 @@ def test_track_of_a_private_page_is_refused(repo, tmp_path):
     with pytest.raises(Refusal) as refused:
         page_home.track_page(str(doc), TICKET)
     assert refused.value.code == "private" and doc.is_file()
+
+
+# --- a large round: present renders again while the page ran out of renderer time
+
+def _counts(rendered, cached, as_text, out_of_time):
+    return {"rendered": rendered, "cached": cached, "as_text": as_text, "out_of_time": out_of_time}
+
+
+def _fake_engine(monkeypatch, renders):
+    """The engine verbs of present, with `render` answering each count of `renders` in turn."""
+    calls, left = [], list(renders)
+
+    def engine(verb, doc, *args, timeout=page_round.TIMEOUT_S):
+        calls.append(verb)
+        if verb == "render":
+            return {"page": "p.html", "diagrams": left.pop(0)}
+        return {}
+
+    monkeypatch.setattr(page_round, "_engine", engine)
+    monkeypatch.setattr(page_round, "record_shown", lambda doc: None)
+    return calls
+
+
+def test_present_renders_again_while_diagrams_ran_out_of_time_then_shows(monkeypatch):
+    calls = _fake_engine(monkeypatch, [_counts(14, 144, 7, 7), _counts(7, 158, 0, 0)])
+    shown = page_round.present("doc.json")
+    assert calls == ["check", "render", "render", "show"]
+    assert shown["diagrams"] == _counts(7, 158, 0, 0) and "diagrams_note" not in shown
+
+
+def test_present_names_the_fix_when_diagrams_are_left_after_its_passes(monkeypatch):
+    passes = [_counts(10, 0, 9, 9), _counts(5, 10, 4, 4), _counts(2, 15, 2, 2)]
+    calls = _fake_engine(monkeypatch, passes)
+    shown = page_round.present("doc.json")
+    assert calls.count("render") == page_round.RENDER_PASSES == 3
+    assert shown["diagrams"] == passes[-1]
+    assert "run present again" in shown["diagrams_note"] and "cache" in shown["diagrams_note"]
+
+
+def test_present_stops_rendering_again_when_a_pass_draws_nothing_new(monkeypatch):
+    calls = _fake_engine(monkeypatch, [_counts(3, 0, 1, 1), _counts(0, 3, 1, 1)])
+    shown = page_round.present("doc.json")
+    assert calls.count("render") == 2 and "diagrams_note" in shown
+
+
+def test_present_does_not_render_again_for_a_diagram_that_fails_to_parse(monkeypatch):
+    calls = _fake_engine(monkeypatch, [_counts(0, 2, 1, 0)])
+    shown = page_round.present("doc.json")
+    assert calls.count("render") == 1 and "diagrams_note" not in shown

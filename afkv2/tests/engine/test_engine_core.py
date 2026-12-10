@@ -974,7 +974,7 @@ def test_render_writes_the_page_beside_the_document(repo, capsys):
     path = in_home(repo, two_rounds())
     code, answer = call(capsys, "render", path)
     assert code == 0 and answer == {"ok": True, "verb": "render", "page": str(path.with_suffix(".html").resolve()),
-                                    "diagrams": {"rendered": 0, "cached": 0, "as_text": 0}}
+                                    "diagrams": {"rendered": 0, "cached": 0, "as_text": 0, "out_of_time": 0}}
     assert path.with_suffix(".html").is_file()
     assert sorted(p.name for p in path.parent.iterdir()) == ["grill-s1.html", "grill-s1.json"]
 

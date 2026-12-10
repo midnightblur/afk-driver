@@ -8,7 +8,10 @@
                                   scan file (a file the skill writes beside the page, such as its log),
                                   `secrets_more` (the hits past the cap) and `scan_cut` (each file scanned only to
                                   its first 2 MB); none refuses the round. Answers `diagrams` {rendered, cached,
-                                  as_text}: the page's diagrams drawn anew, taken from the cache and shown as text.
+                                  as_text, out_of_time}: the page's diagrams drawn anew, taken from the cache, shown
+                                  as text, and shown as text because the page ran out of renderer time. Renders
+                                  again, up to RENDER_PASSES renders, while a render leaves diagrams out of time and
+                                  draws new ones; any left adds `diagrams_note`, which says to run present again.
   wait    --doc D --raw-file F    poll; writes the raw response to F, byte for byte, and the host's prompts
                                   to F.prompts.json, for audit. Answers side questions on the page and polls
                                   again; `btw` lists the side questions left to the agent, and `raw_file`
@@ -39,6 +42,9 @@ from round_document import current_round, format_1, is_page, pending, record_sho
 
 ENGINE = PLUGIN_ROOT / "engine" / "engine.py"
 TIMEOUT_S = 120
+# Each render is 1 engine call with its own renderer time; the cache keeps each picture drawn, so a next render
+# draws on where the last one stopped.
+RENDER_PASSES = 3
 # What the engine's ingest answers on a version 2 page for the agent's reading (SDD §3 row "ingest").
 TO_READ = ("questions_to_read", "settled_notes_to_read")
 
@@ -52,13 +58,29 @@ def _engine(verb, doc, *args, timeout=TIMEOUT_S):
 
 def present(doc, scan=(), no_show=False):
     _engine("check", doc)
-    rendered = _engine("render", doc, "--notices", *(arg for file in scan for arg in ("--scan", str(file))))
+    scans = [arg for file in scan for arg in ("--scan", str(file))]
+    rendered = _engine("render", doc, "--notices", *scans)
+    for _ in range(RENDER_PASSES - 1):
+        counts = rendered.get("diagrams") or {}
+        if not counts.get("out_of_time") or not counts.get("rendered"):
+            break
+        rendered = _engine("render", doc, "--notices", *scans)
     record_shown(doc)
     shown = {} if no_show else _engine("show", doc)
     return {"ok": True, "page": rendered.get("page"), "url": shown.get("url"), "tab": shown.get("tab"),
             "git_state": rendered.get("git_state"), "secrets": rendered.get("secrets") or [],
             "secrets_more": rendered.get("secrets_more") or 0, "scan_cut": rendered.get("scan_cut") or [],
-            "diagrams": rendered.get("diagrams") or {"rendered": 0, "cached": 0, "as_text": 0}}
+            "diagrams": rendered.get("diagrams") or {"rendered": 0, "cached": 0, "as_text": 0, "out_of_time": 0},
+            **_diagrams_note(rendered.get("diagrams") or {})}
+
+
+def _diagrams_note(counts):
+    left = counts.get("out_of_time") or 0
+    if not left:
+        return {}
+    return {"diagrams_note": f"{left} diagram{'s' if left > 1 else ''} show as text because the page ran out of "
+                             "renderer time; run present again: the cache keeps each picture drawn, so the next "
+                             "render draws on where this one stopped"}
 
 
 def _side_question():

@@ -6,7 +6,8 @@ that did not change costs no renderer call. The page CSS shows the picture of th
 (`shell/diagram.css`). A missing renderer or browser config, a failure or a 60 s timeout shows the text
 in a code block with 1 line that says why; a failure is not cached, so the next render tries again. A page build
 gives the renderer 90 s in all: a call waits only for what is left, and after a timeout or once the time is spent
-each diagram left shows as text, so the build stays inside the 120 s its caller allows.
+each diagram left shows as text, so the build stays inside the 120 s its caller allows. The build counts those
+diagrams as `out_of_time`: a next build draws them, because the cache keeps each picture already drawn.
 
 Each picture holds its own SVG id: `<element id>--dark` and `--light`, or `afkv2-diagram--…` for a diagram
 with no id, with a number when the id repeats on the page. An element id that is not safe in HTML and CSS takes
@@ -77,13 +78,14 @@ _run: dict | None = None
 
 @contextmanager
 def page_run():
-    """The run of one page build: `{rendered, cached, as_text}`, and the SVG ids already used. A run inside a run
+    """The run of one page build: `{rendered, cached, as_text, out_of_time}`, and the SVG ids already used. A run inside a run
     is the same run, so a caller around the page build reads the counts."""
     global _run
     if _run is not None:
         yield _run["counts"]
         return
-    _run = {"counts": {"rendered": 0, "cached": 0, "as_text": 0}, "ids": set(), "spent": 0.0, "stopped": None}
+    _run = {"counts": {"rendered": 0, "cached": 0, "as_text": 0, "out_of_time": 0}, "ids": set(), "spent": 0.0,
+            "stopped": None}
     try:
         yield _run["counts"]
     finally:
@@ -290,6 +292,8 @@ def diagram_picture(text: str, element: str | None = None) -> str:
             pictures, ran = _pictures(text, run)
         except _NoPicture as why:
             run["counts"]["as_text"] += 1
+            if run["stopped"]:  # the page's renderer time ran out: a next build draws it
+                run["counts"]["out_of_time"] += 1
             return (f'<pre class="afkv2-diagram-text"><code>{escape(text)}</code></pre>'
                     f'<p class="afkv2-diagram-why">The diagram shows as text: {escape(str(why))}.</p>')
         run["counts"]["rendered" if ran else "cached"] += 1
