@@ -35,7 +35,13 @@ The picture in the page's theme, with the caption below it. The engine draws
 each text once per theme and keeps the picture, so an unchanged text costs no
 time at the next round. On a machine with no renderer, or when the text does not
 parse, the diagram shows as text in a code block with one line that says why;
-the page still shows. Read that line: a parse error is yours to fix. A missing
+the page still shows. Read that line: a parse error is yours to fix. In a
+`sequenceDiagram`, a `;` in a message or a note ends the statement, so write a
+comma instead. Colour a `rect` box of a `sequenceDiagram` with a translucent
+`rgba`, such as `rect rgba(110, 150, 255, 0.14)`: the Mermaid source also shows
+outside the page, where no theme adapts it. On the page, the engine turns an
+opaque box colour that fights a theme into a tint, so its text stays readable.
+Mermaid ignores a hex colour after `rect`. A missing
 renderer is set up by the setup skill. The picture carries words, never colour
 alone.
 

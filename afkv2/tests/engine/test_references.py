@@ -192,3 +192,21 @@ def test_a_change_written_after_its_words_takes_the_title_of_the_change_before_t
     html = linkify("<p>MR #5, #5, PR #6.</p>", links)
     assert html == (f'<p>MR {titled(REPO + "/pull/5", "#5", "change five")}, '
                     f'{titled(REPO + "/issues/5", "#5", "issue five")}, PR {titled(REPO + "/pull/6", "#6", "shared six")}.</p>')
+
+
+REQ = '<span class="afkv2-req afkv2-tip" data-afkv2-tip="{}">{}</span>'
+
+
+def test_a_requirement_id_shows_its_text_on_hover_with_no_link_template():
+    links = {"titles": {"AC-019": "The basket shows the total", "ADR-0004": "One approval per user"}}
+    html = linkify("<p>AC-019 and ADR-0004; AC-0190 and XAC-019 stay.</p><code>AC-019</code>", links)
+    assert html == (f'<p>{REQ.format("The basket shows the total", "AC-019")} and '
+                    f'{REQ.format("One approval per user", "ADR-0004")}; AC-0190 and XAC-019 stay.</p>'
+                    '<code>AC-019</code>')
+
+
+def test_a_ticket_key_keeps_its_link_and_is_no_requirement():
+    links = {**LINKS, "titles": {"ABC-3": "A ticket", "VAL-10": "A refusal"}}
+    html = linkify("<p>ABC-3, VAL-10</p>", links)
+    assert html == (f'<p>{titled("https://acme.atlassian.net/browse/ABC-3", "ABC-3", "A ticket")}, '
+                    f'{REQ.format("A refusal", "VAL-10")}</p>')

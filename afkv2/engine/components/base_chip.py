@@ -6,6 +6,7 @@ drawn with its own symbol beside its colour (PR-07: never colour alone). A value
 import re
 from html import escape
 
+from components.text_structured import data_block
 from registry import register_component, value_set
 
 TONES = ["removed", "kept", "new", "proposed"]
@@ -134,7 +135,7 @@ def render_text(props, children):
     style = f" afkv2-tone--{tone}" if tone else ""
     tail = f'<div class="afkv2-children">{"".join(children)}</div>' if children else ""
     words = (f'<div class="afkv2-md">{markdown(props["text"])}</div>' if props.get("markdown")
-             else f'<p>{escape(props["text"])}</p>')
+             else data_block(props["text"]) or f'<p>{escape(props["text"])}</p>')
     labelled = " afkv2-labelled" if props.get("label") or props.get("badge") else ""
     return f'<div class="afkv2-text{style}{labelled}">{_label(props)}{words}{tail}</div>'
 

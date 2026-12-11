@@ -77,11 +77,37 @@ def test_which_falls_back_when_the_other_cli_is_not_on_the_path():
     assert op.which("codex", lookup=fake.lookup, runner=fake.run)["provider"] == "codex"
 
 
-def test_which_refuses_no_provider_when_the_record_names_no_own_judge_model():
+def test_which_falls_back_to_a_fresh_claude_at_fable_when_codex_is_not_on_the_path():
     fake = FakeCli(on_path=("claude",))
+    assert op.which("claude", lookup=fake.lookup, runner=fake.run) == {
+        "provider": "claude", "model": "claude-fable-5-2", "effort": "medium", "cli": "/bin/claude"}
+
+
+def test_which_refuses_no_provider_when_no_cli_is_on_the_path():
+    fake = FakeCli(on_path=())
     with pytest.raises(op.Refusal) as refused:
         op.which("claude", lookup=fake.lookup, runner=fake.run)
     assert refused.value.code == "no-provider"
+
+
+def codex_models(*slugs):
+    folder = Path(os.environ["CODEX_HOME"])
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "models_cache.json").write_text(json.dumps({"models": [{"slug": slug} for slug in slugs]}))
+
+
+def test_codex_takes_its_best_model_astra_then_sol_then_terra_newest_first():
+    codex_models("gpt-6-luna", "gpt-5.6-terra", "gpt-6-sol", "gpt-6.5-astra", "gpt-10-astra", "gpt-reserve")
+    fake = FakeCli()
+    assert [(item["provider"], item["model"]) for item in op.candidates("claude", lookup=fake.lookup, runner=fake.run)] == [
+        ("codex", "gpt-10-astra"), ("codex", "gpt-6.5-astra"), ("codex", "gpt-6-sol"), ("codex", "gpt-5.6-terra"),
+        ("claude", "claude-fable-5-2")]
+
+
+def test_codex_with_no_ladder_model_runs_the_default_of_its_cli():
+    codex_models("gpt-6-luna")
+    fake = FakeCli()
+    assert op.which("claude", lookup=fake.lookup, runner=fake.run)["model"] == "cli-default"
 
 
 def test_which_refuses_an_unknown_session_provider():
@@ -227,8 +253,8 @@ def test_a_row_the_judge_left_out_fails(tmp_path):
 
 
 @pytest.mark.parametrize("first", ["timeout", (1, ""), (0, "not json")])
-def test_a_transport_failure_gets_1_retry(tmp_path, first):
-    fake = FakeCli(first, codex_answer(row_text()))
+def test_a_transport_failure_of_the_last_provider_gets_1_retry(tmp_path, first):
+    fake = FakeCli(first, codex_answer(row_text()), on_path=("codex",))
     answer = judge(input_folder(tmp_path), fake)
     assert answer["verdicts"]["VR-1"]["result"] == "pass"
     assert len(fake.calls) == 2
@@ -240,7 +266,7 @@ def test_a_transport_failure_gets_1_retry(tmp_path, first):
     (((0, "not json"), "timeout"), "judge-timeout"),
 ])
 def test_a_second_transport_failure_refuses(tmp_path, answers, code):
-    fake = FakeCli(*answers)
+    fake = FakeCli(*answers, on_path=("codex",))
     with pytest.raises(op.Refusal) as refused:
         judge(input_folder(tmp_path), fake)
     assert refused.value.code == code
@@ -283,12 +309,13 @@ def test_attack_runs_1_read_only_call_on_a_copy_of_the_log_alone(tmp_path):
     assert argv[argv.index("-s") + 1] == "read-only"
     assert seen_files == ["GRILL-LOG.md"]
     assert "symptom" in fake.calls[0]["stdin"]
-    assert answer == {"ok": True, "provider": "codex", "model": "cli-default", "effort": "medium", "findings": [FINDING]}
+    assert answer == {"ok": True, "provider": "codex", "model": "cli-default", "effort": "medium", "findings": [FINDING],
+                      "tried": []}
 
 
 def test_attack_retries_an_answer_that_breaks_the_findings_schema_once(tmp_path):
     bad = (0, json.dumps({"findings": [{**FINDING, "score": 3}]}))
-    fake = FakeCli(bad, bad)
+    fake = FakeCli(bad, bad, on_path=("codex",))
     with pytest.raises(op.Refusal) as refused:
         op.attack(grill_log(tmp_path), "claude", lookup=fake.lookup, runner=fake.run)
     assert refused.value.code == "judge-unreadable"
@@ -442,7 +469,7 @@ def test_claude_answer_in_the_result_text_and_the_busiest_model_are_read(tmp_pat
     {"findings": [], "note": "x"},
 ])
 def test_attack_counts_a_findings_answer_that_breaks_the_schema_as_unreadable(tmp_path, bad):
-    fake = FakeCli((0, json.dumps(bad)), (0, json.dumps(bad)))
+    fake = FakeCli((0, json.dumps(bad)), (0, json.dumps(bad)), on_path=("codex",))
     with pytest.raises(op.Refusal) as refused:
         op.attack(grill_log(tmp_path), "claude", lookup=fake.lookup, runner=fake.run)
     assert refused.value.code == "judge-unreadable"
@@ -458,7 +485,7 @@ def test_attack_refuses_a_log_that_is_not_utf8(tmp_path):
 
 
 def test_the_unreadable_reason_carries_the_tail_of_stderr(tmp_path):
-    fake = FakeCli((1, ""), (1, ""))
+    fake = FakeCli((1, ""), (1, ""), on_path=("codex",))
     fake.stderr = "ERROR: the model is not supported"
     with pytest.raises(op.Refusal) as refused:
         judge(input_folder(tmp_path), fake)
@@ -514,3 +541,57 @@ def test_an_answer_past_the_output_cap_is_cut(tmp_path, monkeypatch):
     monkeypatch.setattr(op, "OUTPUT_BYTES", 100)
     ran = op.run_cli([sys.executable, "-c", "print('x' * 5000)"], stdin="", cwd=str(tmp_path), timeout=30)
     assert len(ran.stdout) == 100
+
+
+# ---------------------------------------------------------------- fallback
+
+
+USAGE_LIMIT = "ERROR: You've hit your usage limit. Try again later."
+
+
+def test_a_codex_without_an_answer_falls_back_to_a_fresh_claude_at_fable(tmp_path):
+    fake = FakeCli((1, ""), (0, claude_envelope("claude-fable-5-2")))
+    fake.stderr = USAGE_LIMIT
+    answer = judge(input_folder(tmp_path), fake)
+    claude = fake.calls[1]["argv"]
+    assert Path(claude[0]).name == "claude"
+    assert claude[claude.index("--model") + 1] == "claude-fable-5-2"
+    assert "--no-session-persistence" in claude
+    assert (answer["provider"], answer["model"]) == ("claude", "claude-fable-5-2")
+    assert answer["verdicts"]["VR-1"]["provider"] == "claude"
+    assert answer["tried"][0]["provider"] == "codex" and "usage limit" in answer["tried"][0]["error"]
+
+
+def test_the_devil_pass_falls_back_to_claude_too(tmp_path):
+    findings = json.dumps({"findings": [FINDING]})
+    fake = FakeCli((1, ""), (0, '{"type": "result", "modelUsage": {"claude-fable-5-2": {"outputTokens": 9}}, '
+                                '"structured_output": ' + findings + "}"))
+    answer = op.attack(grill_log(tmp_path), "claude", lookup=fake.lookup, runner=fake.run)
+    assert (answer["provider"], answer["model"], answer["findings"]) == ("claude", "claude-fable-5-2", [FINDING])
+    assert [item["provider"] for item in answer["tried"]] == ["codex"]
+
+
+def test_a_codex_model_without_an_answer_steps_down_to_the_next_with_no_retry(tmp_path):
+    codex_models("gpt-6-sol", "gpt-5.6-terra")
+    fake = FakeCli((1, ""), codex_answer(row_text()))
+    answer = judge(input_folder(tmp_path), fake)
+    models = [call["argv"][call["argv"].index("-m") + 1] for call in fake.calls]
+    assert models == ["gpt-6-sol", "gpt-5.6-terra"]
+    assert (answer["provider"], answer["model"]) == ("codex", "gpt-5.6-terra")
+    assert [item["model"] for item in answer["tried"]] == ["gpt-6-sol"]
+
+
+def test_a_codex_timeout_skips_the_other_codex_models(tmp_path):
+    codex_models("gpt-6-sol", "gpt-5.6-terra")
+    fake = FakeCli("timeout", (0, claude_envelope("claude-fable-5-2")))
+    answer = judge(input_folder(tmp_path), fake)
+    assert [Path(call["argv"][0]).name for call in fake.calls] == ["codex", "claude"]
+    assert answer["provider"] == "claude"
+
+
+def test_every_provider_without_an_answer_refuses_with_the_last_reason(tmp_path):
+    fake = FakeCli((1, ""), (1, ""), (1, ""))
+    with pytest.raises(op.Refusal) as refused:
+        judge(input_folder(tmp_path), fake)
+    assert refused.value.code == "judge-unreadable"
+    assert len(fake.calls) == 3

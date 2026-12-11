@@ -6,13 +6,18 @@ that did not change costs no renderer call. The page CSS shows the picture of th
 (`shell/diagram.css`). A missing renderer or browser config, a failure or a 60 s timeout shows the text
 in a code block with 1 line that says why; a failure is not cached, so the next render tries again. A page build
 gives the renderer 90 s in all: a call waits only for what is left, and after a timeout or once the time is spent
-each diagram left shows as text, so the build stays inside the 120 s its caller allows.
+each diagram left shows as text, so the build stays inside the 120 s its caller allows. The build counts those
+diagrams as `out_of_time`: a next build draws them, because the cache keeps each picture already drawn.
 
 Each picture holds its own SVG id: `<element id>--dark` and `--light`, or `afkv2-diagram--…` for a diagram
 with no id, with a number when the id repeats on the page. An element id that is not safe in HTML and CSS takes
 `afkv2-diagram-<hash>` instead (`svg_base`). Every other id inside a picture starts with
 that SVG id; an id that nothing in the picture names is dropped, so a note on the picture lands on its
 diagram. A page build counts each diagram as rendered, cached or shown as text (`page_run`).
+
+A `rect` box of a sequence diagram holds 1 colour for both themes, and the message text of each theme is light on
+dark or dark on light. So each theme renders its own text (`themed`): an opaque `rgb`/`rgba` box colour on the wrong
+side of the theme becomes a translucent tint of its hue, and the cache name hashes that text.
 
 `export` writes the light picture that the page shows into an artifact's pictures folder, on a white background, and
 answers the Markdown that shows it with its Mermaid source in a fold below it (PRD AC-049). It takes the picture
@@ -21,6 +26,7 @@ from the cache when the page rendered it, so the artifact holds the same picture
 
 from __future__ import annotations
 
+import colorsys
 import hashlib
 import os
 import re
@@ -58,6 +64,13 @@ FOLD = "\n<details>\n<summary>Mermaid source</summary>\n\n```mermaid\n{}\n```\n\
 ID_ATTR = re.compile(r'(\sid=")([^"]+)(")')
 SAFE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 HASH_CHARS = 12
+SEQUENCE = re.compile(r"^\s*sequenceDiagram\b", re.M)
+BOX_LINE = re.compile(r"^(\s*rect\s+)rgba?\(([^)]*)\)(\s*)$", re.M)
+# A box with less opacity lets the theme background through: it reads on both themes.
+SEE_THROUGH = 0.5
+TINT_LIGHTNESS = 0.6
+TINT_ALPHA = 0.12
+TINT_ALPHA_STEP = 0.6
 clock = time.monotonic
 
 _run: dict | None = None
@@ -65,13 +78,14 @@ _run: dict | None = None
 
 @contextmanager
 def page_run():
-    """The run of one page build: `{rendered, cached, as_text}`, and the SVG ids already used. A run inside a run
+    """The run of one page build: `{rendered, cached, as_text, out_of_time}`, and the SVG ids already used. A run inside a run
     is the same run, so a caller around the page build reads the counts."""
     global _run
     if _run is not None:
         yield _run["counts"]
         return
-    _run = {"counts": {"rendered": 0, "cached": 0, "as_text": 0}, "ids": set(), "spent": 0.0, "stopped": None}
+    _run = {"counts": {"rendered": 0, "cached": 0, "as_text": 0, "out_of_time": 0}, "ids": set(), "spent": 0.0,
+            "stopped": None}
     try:
         yield _run["counts"]
     finally:
@@ -105,6 +119,29 @@ def _stop_tree(process: subprocess.Popen) -> None:
 
 def cache_name(theme: str, text: str) -> str:
     return hashlib.sha256("\0".join([RENDERER_VERSION, theme, text]).encode("utf-8")).hexdigest() + ".svg"
+
+
+def _box(match: re.Match, dark: bool) -> str:
+    parts = [part.strip() for part in match.group(2).split(",")]
+    try:
+        r, g, b = (float(part) / 255 for part in parts[:3])
+        alpha = float(parts[3]) if len(parts) == 4 else 1.0
+    except (ValueError, IndexError):
+        return match.group(0)
+    hue, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
+    if len(parts) not in (3, 4) or alpha < SEE_THROUGH or (lightness > 0.5) != dark:
+        return match.group(0)
+    tint = (round(c * 255) for c in colorsys.hls_to_rgb(hue, TINT_LIGHTNESS, saturation))
+    strength = TINT_ALPHA + TINT_ALPHA_STEP * (1 - lightness if dark else lightness)
+    return f"{match.group(1)}rgba({', '.join(map(str, tint))}, {strength:.2f}){match.group(3)}"
+
+
+def themed(text: str, theme: str) -> str:
+    """The text the renderer draws in `theme`: in a sequence diagram, each opaque `rect` colour that is light in the
+    dark theme, or dark in the light theme, becomes a translucent tint of its hue. Any other text stays as written."""
+    if not SEQUENCE.search(text):
+        return text
+    return BOX_LINE.sub(lambda match: _box(match, theme == "dark"), text)
 
 
 def _data() -> Path | None:
@@ -179,6 +216,7 @@ def _render(text: str, theme: str, renderer: str, config: Path, run: dict) -> st
 
 def _picture(text: str, theme: str, cache: Path | None, renderer: str, config: Path, run: dict) -> tuple[str, bool]:
     """(the SVG of one theme with TOKEN as its id, whether the renderer ran)."""
+    text = themed(text, theme)
     path = cache / cache_name(theme, text) if cache else None
     if path and path.is_file():
         return path.read_text(encoding="utf-8"), False
@@ -241,21 +279,30 @@ def _base(element: str | None, run: dict) -> str:
     return base
 
 
+NATURAL_WIDTH = re.compile(r"<svg\b[^>]*?max-width:\s*([\d.]+)px")
+
+
 def diagram_picture(text: str, element: str | None = None) -> str:
-    """The HTML of one diagram text: a picture per theme, or the text in a code block with 1 line that says why."""
+    """The HTML of one diagram text: a picture per theme, or the text in a code block with 1 line that says why.
+    The picture holder carries the natural width of the picture, so a diagram in a table cell keeps it and stays
+    readable: the table scrolls instead (`shell/diagram.css`)."""
     with page_run():
         run = _run
         try:
             pictures, ran = _pictures(text, run)
         except _NoPicture as why:
             run["counts"]["as_text"] += 1
+            if run["stopped"]:  # the page's renderer time ran out: a next build draws it
+                run["counts"]["out_of_time"] += 1
             return (f'<pre class="afkv2-diagram-text"><code>{escape(text)}</code></pre>'
                     f'<p class="afkv2-diagram-why">The diagram shows as text: {escape(str(why))}.</p>')
         run["counts"]["rendered" if ran else "cached"] += 1
         base = _base(element, run)
         drawn = "".join(f'<div class="afkv2-diagram-theme afkv2-diagram-theme--{page_theme}">'
                         f'{svg.replace(TOKEN, svg_id(base, page_theme))}</div>' for page_theme, svg in pictures)
-        return f'<div class="afkv2-diagram-picture">{drawn}</div>'
+        width = NATURAL_WIDTH.search(pictures[0][1]) if pictures else None
+        style = f' style="--afkv2-diagram-width: {float(width.group(1)):g}px"' if width else ""
+        return f'<div class="afkv2-diagram-picture"{style}>{drawn}</div>'
 
 
 def _on_white(svg: str) -> str:
@@ -282,7 +329,7 @@ def export(text, dest, artifact=None):
             cache, renderer, config = _tools()
             # A text file often ends with a newline that the page text lacks: reuse the picture the page drew.
             shown = next((candidate for candidate in (text, text.rstrip("\n"))
-                          if (cache / cache_name(LIGHT, candidate)).is_file()), text)
+                          if (cache / cache_name(LIGHT, themed(candidate, LIGHT))).is_file()), text)
             svg, _ = _picture(shown, LIGHT, cache, renderer, config, _run)
         except _NoPicture as why:
             raise Refusal("no-picture", f"the diagram has no picture: {why}") from None

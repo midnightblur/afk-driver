@@ -1,5 +1,11 @@
 """The other-provider adapter: 1 headless, read-only call of the other provider's CLI.
 
+The candidates, in order: the other provider when its CLI is on the path and signed in, then the own provider.
+Codex runs its best model of `CODEX_LADDER` that its model list holds, newest first, else the default of its CLI.
+Claude runs a fresh session with no conversation context, at the recorded judge model, else `FABLE`. A candidate
+with no answer passes the call to the next one: 1 try each, a timeout skips the other models of its provider, and
+the last candidate keeps 1 retry. The answer names the provider and the model that answered, and `tried`.
+
 Command: `other_provider.py which|judge|attack --session claude|codex [--input DIR] [--log PATH]`.
 Answers one JSON object. Exit 0 ok, 1 refused, 2 unreadable input.
 """
@@ -9,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -24,6 +31,9 @@ from afkv2_config import Refusal, data_folder  # noqa: E402
 PROVIDERS = ("claude", "codex")
 EFFORT = "medium"
 CLI_DEFAULT = "cli-default"
+FABLE = "claude-fable-5-2"
+CODEX_LADDER = ("astra", "sol", "terra")
+TRIED_CHARS = 300
 JUDGE_KEY = "judge_{provider}"
 STATUS_SECONDS = 30
 STATUS_COMMAND = {"claude": ["auth", "status"], "codex": ["login", "status"]}
@@ -172,21 +182,55 @@ def _read(stream) -> str:
 # ---------------------------------------------------------------- which
 
 def which(session_provider, *, lookup=None, runner=run_cli) -> dict:
-    """The judge: the other provider if its CLI is on the path and signed in, else the own provider at the
-    judge model the install record names. Raises `Refusal` `no-provider` when neither can run."""
+    """The first candidate of `candidates`."""
+    return candidates(session_provider, lookup=lookup, runner=runner)[0]
+
+
+def candidates(session_provider, *, lookup=None, runner=run_cli) -> list[dict]:
+    """The providers and models to call, in order. Raises `Refusal` `no-provider` when no CLI can run."""
     if session_provider not in PROVIDERS:
         raise Refusal("bad-input", f"the session provider must be one of {', '.join(PROVIDERS)}, not {session_provider!r}")
     other = next(name for name in PROVIDERS if name != session_provider)
-    models = _judge_models()
+    recorded = _judge_models()
     lookup = lookup or shutil.which
-    cli = _executable(lookup(other))
-    if cli and _signed_in(other, cli, runner):
-        return {"provider": other, "model": models.get(other) or CLI_DEFAULT, "effort": EFFORT, "cli": cli}
-    own = _executable(lookup(session_provider))
-    if own and models.get(session_provider):
-        return {"provider": session_provider, "model": models[session_provider], "effort": EFFORT, "cli": own}
-    raise Refusal("no-provider", f"{other} is not on the path or not signed in, and the install record names no "
-                  f"`{JUDGE_KEY.format(provider=session_provider)}` model: run the judge step of /afkv2:setup")
+    found = []
+    for provider in (other, session_provider):
+        cli = _executable(lookup(provider))
+        if not cli or (provider == other and not _signed_in(provider, cli, runner)):
+            continue
+        found += [{"provider": provider, "model": model, "effort": EFFORT, "cli": cli}
+                  for model in _models(provider, recorded)]
+    if not found:
+        raise Refusal("no-provider", f"neither {other} nor {session_provider} is on the path and signed in "
+                      "(a .cmd shim does not count)")
+    return found
+
+
+def _models(provider, recorded) -> list[str]:
+    if provider == "claude":
+        return [recorded.get("claude") or FABLE]
+    return codex_ladder() or [recorded.get("codex") or CLI_DEFAULT]
+
+
+def codex_ladder(home=None) -> list[str]:
+    """The models of Codex's model list whose last name part is a `CODEX_LADDER` tier, best tier first, newest
+    version first in a tier. `home` is the Codex home, else `CODEX_HOME` or `~/.codex`. An absent or unreadable
+    list gives none."""
+    path = Path(home or os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "models_cache.json"
+    try:
+        models = json.loads(path.read_text(encoding="utf-8")).get("models") or []
+        slugs = [item["slug"] for item in models if isinstance(item, dict) and isinstance(item.get("slug"), str)]
+    except (OSError, ValueError, AttributeError):
+        return []
+    ladder = []
+    for tier in CODEX_LADDER:
+        named = [slug for slug in slugs if slug.rsplit("-", 1)[-1].lower() == tier]
+        ladder += sorted(named, key=_version, reverse=True)
+    return ladder
+
+
+def _version(slug) -> tuple:
+    return tuple(int(part) for part in re.findall(r"\d+", slug))
 
 
 def _executable(path):
@@ -216,12 +260,12 @@ def judge(input_folder, session_provider, *, lookup=None, runner=run_cli) -> dic
     """1 judge call on a folder of plan rows, evidence and test files. Answers 1 verdict per row id."""
     folder = Path(input_folder).resolve()
     rows = _rows(folder)
-    judge_cli = which(session_provider, lookup=lookup, runner=runner)
+    found = candidates(session_provider, lookup=lookup, runner=runner)
     images = sorted(str(path) for path in (folder / "evidence").rglob("*") if path.suffix.lower() in IMAGE_SUFFIXES)
     prompt = JUDGE_PROMPT + _inline(folder)
-    answer, judge_cli = _call(judge_cli, prompt, folder, ANSWER_SCHEMA, images, runner)
+    answer, judge_cli, tried = _call_any(found, prompt, folder, ANSWER_SCHEMA, images, runner)
     given = {key: judge_cli[key] for key in ("provider", "model", "effort")}
-    return {"ok": True, **given, "verdicts": _verdicts(rows, answer, given)}
+    return {"ok": True, **given, "verdicts": _verdicts(rows, answer, given), "tried": tried}
 
 
 def _rows(folder: Path) -> list[str]:
@@ -283,6 +327,31 @@ def _command(judge_cli, folder: Path, schema_file: Path, images) -> list[str]:
     return argv
 
 
+def _call_any(found, prompt, folder: Path, schema, images, runner, accept=None):
+    """Call the candidates in order until one answers: 1 try each, the last with `_call`'s retry; a timeout skips
+    the other models of its provider. Answers (the answer, the candidate that answered, `tried`): 1 entry
+    {provider, model, error} per candidate with no answer. Raises the last `Refusal` when none answers."""
+    tried, remaining = [], list(found)
+    while remaining:
+        judge_cli = remaining.pop(0)
+        try:
+            if not remaining:
+                answer, judge_cli = _call(judge_cli, prompt, folder, schema, images, runner, accept)
+            else:
+                answer, judge_cli = _call_once(judge_cli, prompt, folder, schema, images, runner, accept)
+            return answer, judge_cli, tried
+        except Refusal as refusal:
+            if not remaining:
+                raise
+            tried.append({"provider": judge_cli["provider"], "model": judge_cli["model"],
+                          "error": f"{refusal.code}: {refusal.reason[-TRIED_CHARS:]}"})
+            if refusal.code == "judge-timeout":
+                remaining = [item for item in remaining if item["provider"] != judge_cli["provider"]]
+                if not remaining:
+                    raise
+    raise Refusal("no-provider", "no candidate to call")
+
+
 def _call(judge_cli, prompt, folder: Path, schema, images, runner, accept=None):
     """Run the CLI; a transport failure gets 1 retry, an answer never. Answers the object as (key, value) pairs
     in their order, and `judge_cli` with the model the CLI reports when it ran its default. Raises `Refusal`
@@ -310,7 +379,7 @@ def _call_once(judge_cli, prompt, folder: Path, schema, images, runner, accept):
         tail = ran.stderr.strip()[-STDERR_TAIL:]
         raise Refusal("judge-unreadable", f"{judge_cli['provider']} exited {ran.exit} with no readable answer on stdout"
                       + (f"; stderr ends: {tail}" if tail else ""))
-    if judge_cli["model"] == CLI_DEFAULT and model:
+    if model:
         judge_cli = {**judge_cli, "model": model}
     return answer, judge_cli
 
@@ -430,13 +499,14 @@ def attack(log_path, session_provider, *, lookup=None, runner=run_cli) -> dict:
         text = log.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise Refusal("bad-input", f"cannot read the grill log at {log}: {error}") from None
-    judge_cli = which(session_provider, lookup=lookup, runner=runner)
+    found = candidates(session_provider, lookup=lookup, runner=runner)
     with tempfile.TemporaryDirectory(prefix="afkv2-devil-") as scratch:
         folder = Path(scratch)
         (folder / "GRILL-LOG.md").write_text(text, encoding="utf-8")
         prompt = f"{ATTACK_PROMPT}\n<GRILL-LOG.md>\n{text}\n</GRILL-LOG.md>\n"
-        findings, judge_cli = _call(judge_cli, prompt, folder, FINDINGS_SCHEMA, [], runner, accept=_findings)
-    return {"ok": True, **{key: judge_cli[key] for key in ("provider", "model", "effort")}, "findings": findings}
+        findings, judge_cli, tried = _call_any(found, prompt, folder, FINDINGS_SCHEMA, [], runner, accept=_findings)
+    return {"ok": True, **{key: judge_cli[key] for key in ("provider", "model", "effort")}, "findings": findings,
+            "tried": tried}
 
 
 def _findings(answer):

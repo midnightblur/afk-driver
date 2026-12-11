@@ -405,7 +405,7 @@ def _table_ids(text, prefix):
 def test_the_skill_holds_the_four_tables_with_every_id():
     text = SKILL_MD.read_text("utf-8")
     assert _table_ids(_section(text, "### Page rules"), "PR") == [f"PR-{k:02}" for k in range(1, 16)]
-    assert _table_ids(_section(text, "### Answer rules"), "AR") == [f"AR-{k:02}" for k in range(1, 11)]
+    assert _table_ids(_section(text, "### Answer rules"), "AR") == [f"AR-{k:02}" for k in range(1, 12)]
     forms = [f"K-{k:02}" for k in range(1, 54) if k not in RETIRED_KINDS]
     assert _table_ids(_section(text, "### Forms by kind"), "K") == forms
     assert _table_ids(_section(text, "### Refinements"), "RF") == [f"RF-{k:02}" for k in range(1, 10)]
@@ -424,6 +424,14 @@ def test_an_answer_holds_no_copy_of_the_note():
     rules = _section(SKILL_MD.read_text("utf-8"), "### Answer rules")
     assert "| AR-09 | Never repeat the human's note in the reply, steers included" in rules
     assert "| AR-10 | Each note gets its own row." in rules
+
+
+def test_a_carried_card_states_the_current_content_only():
+    """A repeated card holds no old body under a "Round N" note; the page shows what differs (shell/card_diff.py)."""
+    rules = _section(SKILL_MD.read_text("utf-8"), "### Answer rules")
+    assert "| AR-11 | A card that carries an earlier card states the current content only." in rules
+    assert 'Add no "Round N" note on top of the old body' in rules
+    assert "No change since round N" in rules
 
 
 def test_another_form_than_table_k_states_why_in_one_line():

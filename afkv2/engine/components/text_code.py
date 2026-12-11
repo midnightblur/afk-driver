@@ -5,11 +5,20 @@ unknown language stays uncoloured (`shell/highlight/run.js`)."""
 from html import escape
 
 from components.text_lines import LANGUAGE, PATH, TEXT_LIMIT, language_mark
+from components.text_structured import formatted_json
 from registry import register_component
 
 
+def _shown(props):
+    """The text as written; one line of JSON with no file shows indented, because no file line can move."""
+    text = props["text"].removesuffix("\n")
+    if props.get("language") == "json" and not props.get("path") and "\n" not in text:
+        return formatted_json(text) or text
+    return text
+
+
 def render_code(props, children):
-    text, first = props["text"].removesuffix("\n"), props.get("line", 1)
+    text, first = _shown(props), props.get("line", 1)
     count = text.count("\n") + 1
     language = props.get("language")
     head = f'<span class="afkv2-code-where">{escape(props["path"])}:{first}</span>' if props.get("path") else ""

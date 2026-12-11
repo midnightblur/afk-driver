@@ -31,7 +31,11 @@ A box with the mark radios of its kind. The page shows each point once, as its
 newest card: the card that no later card carries. Under the heading come the
 notes and replies of that card. At the end, a closed "History (R-1 i-x, …)"
 holds the earlier cards of the point, newest first, each with its chip, state
-and body. An annotation on an earlier card stays on that card.
+and body. An annotation on an earlier card stays on that card. On a version 2
+page, a current-round card that `carries` earlier cards opens its body with 1
+line that counts the new passages and the passages that are gone, and
+highlights each passage that its carried cards lack; a code block that they
+lack gets an outline. A diagram picture is not compared.
 
 A mark goes to the lavish queue at once. The write-in mark opens a box for the
 human's words; the page queues the write-in with its words, which reach the agent

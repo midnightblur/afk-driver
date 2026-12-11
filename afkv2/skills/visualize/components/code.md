@@ -21,6 +21,8 @@ A fixed-width block with the line numbers in a column on the left, from `line`
 on. The header reads `path:line`, then the language. The page colours the code
 by its language; an unknown language, or no `language`, shows uncoloured. The
 text shows exactly as written: the colour is only a help, never the only cue.
+One exception: a `json` block of 1 line with no `path` shows indented by 2
+spaces, each value as written.
 
 ## Example
 

@@ -81,7 +81,7 @@ Per entity the feature persists or alters, at HL-1 grade:
 
 **Migration and backfill.** For each altered entity: what happens to existing rows, and can the change go back?
 
-An `erDiagram` of the links between pieces of state.
+An `erDiagram` of the links between pieces of state. Per new or changed entity, a `classDiagram` or `erDiagram` now and one proposed, with fields, keys and multiplicity, by DRAFT.md "Data shapes". The gate refuses a §4 with no such diagram, unless it is the one line "Inherited" or "None".
 
 ## §5 L4 — Cross-Cutting & Quality Attributes
 
@@ -93,7 +93,7 @@ An invariants table (invariant, owner, guardian, answer to a violation). A `stat
 
 ## §7 L6 — Process & Coordination
 
-A `sequenceDiagram` per top use case, with its transaction boundary. One failure matrix:
+A `sequenceDiagram` per write flow, each transaction boxed, and the transaction table, both as the `sec-transactions` section holds them (DRAFT.md "Transaction columns"). One failure matrix:
 
 | Failure point | Detection signal | Automatic recovery | Manual recovery | Owner |
 |---------------|------------------|--------------------|-----------------|-------|
@@ -141,4 +141,11 @@ One row per seam into existing code. Cite the check of each fact. The verdict is
 
 | Seam | Existing contract | Planned change | Impacted flows | Conventions and landmines | Verdict |
 |------|-------------------|----------------|----------------|---------------------------|---------|
+
+## §15 Requirements Trace
+
+The trace of the page, by DRAFT.md "Trace columns". Each live acceptance criterion of the PRD stands in the Requirement cell of a row, and each Fit cell is filled.
+
+| Requirement | Solution | Where | Fit |
+|-------------|----------|-------|-----|
 ```

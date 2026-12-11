@@ -174,9 +174,9 @@ def test_the_same_document_builds_the_same_bytes(renderer):
 def test_a_second_render_of_the_same_page_makes_0_renderer_calls(renderer):
     doc = page_of(diagram(FLOW), diagram(STATES))
     first, counts = built(doc)
-    assert len(renderer.calls) == 4 and counts == {"rendered": 2, "cached": 0, "as_text": 0}
+    assert len(renderer.calls) == 4 and counts == {"rendered": 2, "cached": 0, "as_text": 0, "out_of_time": 0}
     second, counts = built(doc)
-    assert len(renderer.calls) == 4 and counts == {"rendered": 0, "cached": 2, "as_text": 0}
+    assert len(renderer.calls) == 4 and counts == {"rendered": 0, "cached": 2, "as_text": 0, "out_of_time": 0}
     assert first == second
 
 
@@ -215,7 +215,7 @@ def test_no_renderer_on_the_path_shows_the_text_with_why(monkeypatch):
     text, why = _fallback(html)
     assert text == "flowchart LR\n  a --&gt; b &amp; c"
     assert "not on the path" in why and "/afkv2:setup" in why and "\n" not in why
-    assert counts == {"rendered": 0, "cached": 0, "as_text": 1}
+    assert counts == {"rendered": 0, "cached": 0, "as_text": 1, "out_of_time": 0}
 
 
 def test_no_browser_config_shows_the_text_with_why(monkeypatch):
@@ -230,7 +230,7 @@ def test_a_renderer_failure_shows_the_text_with_its_last_error_line(renderer):
     html, counts = built(page_of(diagram()))
     _, why = _fallback(html)
     assert "exit 1" in why and "Expecting &#x27;NODE&#x27;, got &#x27;EOF&#x27;" in why
-    assert counts == {"rendered": 0, "cached": 0, "as_text": 1}
+    assert counts == {"rendered": 0, "cached": 0, "as_text": 1, "out_of_time": 0}
     assert not list((engine.data_folder() / diagrams.CACHE_FOLDER).glob("*.svg")), "a failure is not cached"
 
 
@@ -245,7 +245,7 @@ def test_a_failure_is_tried_again_at_the_next_render(renderer):
     built(page_of(diagram()))
     renderer.code = 0
     _, counts = built(page_of(diagram()))
-    assert counts == {"rendered": 1, "cached": 0, "as_text": 0}
+    assert counts == {"rendered": 1, "cached": 0, "as_text": 0, "out_of_time": 0}
 
 
 # --- the counts in the render answer (SDD §3 row "present")
@@ -260,9 +260,9 @@ def test_render_answers_the_diagram_counts(renderer, capsys, tmp_path):
     path = pages / "grill-s1.json"
     path.write_text(json.dumps(page_of(diagram(FLOW), diagram(STATES))), "utf-8")
     assert engine.main(["render", str(path)]) == 0
-    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 2, "cached": 0, "as_text": 0}
+    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 2, "cached": 0, "as_text": 0, "out_of_time": 0}
     assert engine.main(["render", str(path)]) == 0
-    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 0, "cached": 2, "as_text": 0}
+    assert json.loads(capsys.readouterr().out)["diagrams"] == {"rendered": 0, "cached": 2, "as_text": 0, "out_of_time": 0}
 
 
 # --- an element id that is not safe in HTML or CSS (review f1 of 0010)
@@ -294,7 +294,7 @@ def test_after_a_renderer_timeout_the_rest_of_the_page_shows_as_text_with_no_mor
     renderer.timeout = True
     html, counts = built(page_of(diagram(FLOW), diagram(STATES), diagram("flowchart LR; x --> y")))
     assert len(renderer.calls) == 1
-    assert counts == {"rendered": 0, "cached": 0, "as_text": 3}
+    assert counts == {"rendered": 0, "cached": 0, "as_text": 3, "out_of_time": 3}
     assert html.count("The diagram shows as text:") == 3
 
 
@@ -311,7 +311,7 @@ def test_a_page_spends_at_most_its_renderer_budget_and_each_call_waits_only_for_
     html, counts = built(page_of(diagram(FLOW), diagram(STATES)))
     assert diagrams.PAGE_BUDGET_S == 90
     assert [call["timeout"] for call in stub.calls] == [60, 50, 10]
-    assert counts == {"rendered": 1, "cached": 0, "as_text": 1}
+    assert counts == {"rendered": 1, "cached": 0, "as_text": 1, "out_of_time": 1}
     assert "90 s" in FALLBACK.search(html).group(2)
 
 
@@ -325,3 +325,100 @@ def test_the_tip_layer_wraps_no_word_inside_a_diagram_picture_or_a_code_block():
     """A tip span is HTML: inside SVG text the browser draws nothing, so the word would vanish from the picture."""
     skipped = SKIP_LIST.search((ENGINE_DIR / "shell" / "tips.js").read_text("utf-8")).group(1).split(",")
     assert {"svg", "pre", DIFF_CLASS} <= set(skipped), skipped
+
+
+WIDE_HOLDER = '<div class="afkv2-diagram-picture" style="--afkv2-diagram-width: 412.5px">'
+PLAIN_HOLDER = '<div class="afkv2-diagram-picture">'
+NATURAL_RULE = re.compile(r"td \.afkv2-diagram-theme svg \{ min-width: var\(--afkv2-diagram-width, 20rem\); \}")
+
+
+def test_a_picture_carries_its_natural_width_so_a_table_cell_keeps_it(renderer, monkeypatch):
+    drawn = '<svg id="{}" width="100%" style="max-width: 412.5px; background-color: transparent;"></svg>'
+    monkeypatch.setattr(diagrams, "_pictures", lambda text, run: ([(t, drawn.format(diagrams.TOKEN)) for t, _ in diagrams.THEMES], True))
+    html = diagrams.diagram_picture(FLOW, "d-wide")
+    assert WIDE_HOLDER in html
+    assert NATURAL_RULE.search((ENGINE_DIR / "shell" / "diagram.css").read_text("utf-8"))
+
+
+def test_a_picture_with_no_natural_width_has_no_width_style(renderer):
+    html = diagrams.diagram_picture(FLOW, "d-plain")
+    assert PLAIN_HOLDER in html
+
+
+# --- a box colour that fights the theme (rect blocks of a sequence diagram)
+
+SEQ_BOX = "sequenceDiagram\n  participant A\n  participant B\n  rect {}\n    A->>B: write\n  end"
+LIGHT_BOX = "rgb(232, 240, 254)"
+DARK_BOX = "rgb(30, 40, 70)"
+TINT = "rgba(110, 150, 255, 0.14)"
+
+
+def box_of(text):
+    return re.search(r"^\s*rect\s+(.*)$", text, re.M).group(1)
+
+
+def alpha_of(colour):
+    return float(re.fullmatch(r"rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)", colour).group(1))
+
+
+def test_an_opaque_light_box_becomes_a_translucent_tint_in_the_dark_picture_only():
+    text = SEQ_BOX.format(LIGHT_BOX)
+    assert diagrams.themed(text, "default") == text
+    dark = box_of(diagrams.themed(text, "dark"))
+    assert dark.startswith("rgba(") and alpha_of(dark) < 0.5
+
+
+def test_an_opaque_dark_box_becomes_a_translucent_tint_in_the_light_picture_only():
+    text = SEQ_BOX.format(DARK_BOX)
+    assert diagrams.themed(text, "dark") == text
+    light = box_of(diagrams.themed(text, "default"))
+    assert light.startswith("rgba(") and alpha_of(light) < 0.5
+
+
+def test_a_translucent_box_and_a_text_with_no_sequence_stay_as_written():
+    tinted = SEQ_BOX.format(TINT)
+    flow = "flowchart LR\n  rect rgb(232, 240, 254)\n  a --> b"
+    for theme in ("dark", "default"):
+        assert diagrams.themed(tinted, theme) == tinted
+        assert diagrams.themed(flow, theme) == flow
+
+
+def test_the_rewrite_is_stable_when_applied_twice():
+    for colour in (LIGHT_BOX, DARK_BOX):
+        for theme in ("dark", "default"):
+            once = diagrams.themed(SEQ_BOX.format(colour), theme)
+            assert diagrams.themed(once, theme) == once
+
+
+def test_two_light_boxes_of_different_lightness_stay_apart_in_the_dark_picture():
+    outer = box_of(diagrams.themed(SEQ_BOX.format(LIGHT_BOX), "dark"))
+    inner = box_of(diagrams.themed(SEQ_BOX.format("rgb(214, 228, 250)"), "dark"))
+    assert outer != inner
+
+
+def test_the_renderer_gets_the_rewritten_text_and_the_cache_is_named_by_it(renderer):
+    text = SEQ_BOX.format(LIGHT_BOX)
+    seen = []
+    stub = diagrams.call_renderer
+
+    def reading(argv, timeout):
+        value = dict(zip(argv[1::2], argv[2::2]))
+        seen.append((value["-t"], Path(value["-i"]).read_text("utf-8")))
+        return stub(argv, timeout)
+
+    diagrams.call_renderer = reading
+    try:
+        registry.render_component(diagram(text))
+    finally:
+        diagrams.call_renderer = stub
+    assert dict(seen) == {"dark": diagrams.themed(text, "dark"), "default": text}
+    names = {path.name for path in (engine.data_folder() / diagrams.CACHE_FOLDER).iterdir()}
+    assert names == {diagrams.cache_name("dark", diagrams.themed(text, "dark")), diagrams.cache_name("default", text)}
+
+
+def test_export_reuses_the_light_picture_of_a_boxed_text(renderer, tmp_path):
+    text = SEQ_BOX.format(DARK_BOX)
+    registry.render_component(diagram(text))
+    calls = len(renderer.calls)
+    diagrams.export(text, tmp_path / "pictures" / "flow.svg", tmp_path / "SDD.md")
+    assert len(renderer.calls) == calls

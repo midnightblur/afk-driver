@@ -9,7 +9,7 @@ The heading and the browser tab read `<ticket> · <short title> · <step>`, the 
 ticket drops it; a page with no short title (an upgraded format 0 page) shows its feature; a name that repeats the
 ticket, or a step that repeats the start of an earlier part, shows once.
 Under the heading, the notices of the page (engine notices): 1 git-state line and 1 line per secret hit.
-A page with a code block or a diff inlines the copy of highlight.js and its 2 themes once, after the page script;
+A page with a code block, a diff or a block of JSON inlines the copy of highlight.js and its 2 themes once, after the page script;
 a page with neither holds none of them (ADR-0003 design).
 A version 2 page takes its own layout (ADR-0003 design, `_build_v2`); versions 0 and 1 keep the layout above.
 """
@@ -25,7 +25,8 @@ import diagrams
 from registry import aliases, lookup, page_context, part_labels, render_component, walk
 from schema.note_rules import round_target
 from shell import parts_v2
-from shell.points import grouped
+from shell import card_diff
+from shell.points import carried, grouped
 from shell.references import link_cards, linkify
 from shell.rounds import round_chip, round_colour, round_context
 
@@ -38,6 +39,8 @@ CARD_NOTES = "card-notes"
 NODE_CARDS_ID = "afkv2-node-cards"
 HIGHLIGHT = HERE / "highlight"
 HIGHLIGHTED = {"code", "diff"}
+# A block the engine marked with a language, such as JSON in a table cell (`components/text_structured.py`).
+LANG_MARK = "data-afkv2-lang="
 LIGHT_THEME = ':root[data-theme="light"]{{{}}}'
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
 
@@ -275,11 +278,11 @@ def _read_highlight(name: str, bare: bool = False) -> str:
     return COMMENT.sub("", text).strip() if bare else text
 
 
-def _highlighter(doc: dict) -> tuple[str, str]:
+def _highlighter(doc: dict, body: str) -> tuple[str, str]:
     """(the 2 themes, the library and its run script) on a page with a code block or a diff; else nothing. The page
     is dark first: the dark theme applies, and the light theme applies under `data-theme="light"`."""
     trees = [*(doc.get("maps") or []), *(item["body"] for r in doc["rounds"] for item in r["items"])]
-    if not any(part["type"] in HIGHLIGHTED for tree in trees for _, part in walk(tree)):
+    if LANG_MARK not in body and not any(part["type"] in HIGHLIGHTED for tree in trees for _, part in walk(tree)):
         return "", ""
     themes = _read_highlight("github-dark.min.css", True) + LIGHT_THEME.format(_read_highlight("github.min.css", True))
     return (f"<style>{themes}</style>\n",
@@ -374,7 +377,7 @@ def _build(doc: dict, btw: tuple[int, str] | None, notices: dict | None) -> str:
 def _document(doc: dict, title: str, body: str, current: dict, btw: tuple[int, str] | None) -> str:
     """The HTML document around the body of either layout: the round marks, the reference links, the assets."""
     body = link_cards(linkify(_round_marks(body, current), doc["session"].get("links")), _cards(doc))
-    themes, highlighter = _highlighter(doc)
+    themes, highlighter = _highlighter(doc, body)
     return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<title>{title}</title>\n<style>\n{_assets(".css", BASE_CSS)}</style>\n{themes}</head>\n'
@@ -455,14 +458,41 @@ def _section_link(doc: dict, item: dict) -> str:
     return f'<p class="afkv2-v2-card-section">Section: {parts_v2.link(doc, target)}</p>'
 
 
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def _diffed_body(doc: dict, item: dict, round_: dict) -> dict:
+    """The rendered body of a current-round card that carries earlier cards, with each passage that the carried
+    cards lack highlighted, after 1 line that says what changed (`shell/card_diff.py`); else nothing."""
+    cards = {old["id"]: (r["n"], old) for r in doc["rounds"] if r["n"] < round_["n"] for old in r["items"]}
+    olds = [cards[old] for old in carried(item, set(cards))]
+    if not olds:
+        return {}
+    since = max(n for n, _ in olds)
+    body, new, gone = card_diff.compared(render_component(item["body"]),
+                                         [render_component(old["body"]) for _, old in olds])
+    if not new and not gone:
+        line = f"No change since round {since}."
+    else:
+        verb = "is" if new == 1 else "are"
+        line = (f"{_plural(new, 'passage')} {verb} new or changed since round {since}, highlighted."
+                if new else f"No passage is new since round {since}.")
+        if gone:
+            line += (f" {_plural(gone, 'passage')} of round {since} {'is' if gone == 1 else 'are'} gone: "
+                     "see History.")
+    return {"body": f'<p class="afkv2-diff-line">{escape(line)}</p>{body}'}
+
+
 def _card_v2(doc: dict, point, current_n: int, changed: set) -> str:
     item, round_ = point.head, point.round
+    diffed = _diffed_body(doc, item, round_) if round_["n"] == current_n else {}
     return render_component({
         "type": "card",
         "props": {"item": item, "round": round_["n"], "colour": round_colour(round_),
                   "current": round_["n"] == current_n, "age": _age(doc, round_), "exchange": _section_link(doc, item) + _exchange(doc, item),
-                  "history": _history(doc, point), **_label(doc, item), **_mark(item, changed)},
-        "children": [item["body"]],
+                  "history": _history(doc, point), **_label(doc, item), **_mark(item, changed), **diffed},
+        "children": [] if diffed else [item["body"]],
     })
 
 

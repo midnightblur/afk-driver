@@ -29,6 +29,14 @@ Documents: <links, or ->
 - See <OTHER-KEY> for <topic>.
 ```
 
+## Earlier meetings
+
+Read the ticket's earlier meeting comments (`meetings` of `read`) before you write. An earlier comment has another title than this meeting's.
+
+- Header: take the wording and the order of the header lines from the most recent earlier comment: the first line, `Recordings`, `In Attendance` and `Documents`. When that first line names who presented to whom, name them the same way. With no earlier comment, use the shape above.
+- Decisions: end each decision that changes a point of an earlier meeting comment with "(changes <date> — <title>: <the earlier point>)". End each decision that settles an open point of an earlier meeting comment with "(settles <date> — <title>: <the open point>)". Name the meeting by the title of its comment.
+- A point that this meeting drops gets its own decision line, with the same tag.
+
 ## Rules
 
 - Word each summary for its ticket. Content that concerns 2 tickets goes into both, worded for each.

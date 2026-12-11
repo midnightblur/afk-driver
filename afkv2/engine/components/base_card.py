@@ -76,8 +76,10 @@ def _choice(item_id, options):
 
 
 def _answer(item, state):
-    """The mark radios of an open asking card. A note is a native lavish annotation, so no card holds a note field."""
-    if state != "open" or item["kind"] == "info":
+    """The mark radios of an open or blocked asking card: a blocked point settles by 1 mark too (SDD §6), so the
+    human may pick before the point it waits on settles. A note is a native lavish annotation, so no card holds a
+    note field."""
+    if state not in ("open", "blocked") or item["kind"] == "info":
         return ""
     options = debate_options(item) if item["kind"] == "debate" else FIXED_CONTROLS[item["kind"]]
     return f'<div class="afkv2-answer">{_choice(item["id"], options)}</div>'
@@ -135,7 +137,7 @@ def render_card(props, children):
             f'data-afkv2-item="{item_id}" data-afkv2-element="{item_id}" '
             f'data-afkv2-state="{rail}" data-afkv2-point="{state}"{required} '
             f'style="--afkv2-round: {escape(props["colour"])}"><div class="afkv2-card-body">{heading}{_settled_line(item)}'
-            f'{props.get("exchange", "")}<div class="afkv2-body">{"".join(children)}</div></div>{answer}'
+            f'{props.get("exchange", "")}<div class="afkv2-body">{props.get("body", "".join(children))}</div></div>{answer}'
             f'{props.get("history", "")}</article>')
 
 
@@ -146,6 +148,8 @@ register_component("card", {
                    "current": {"type": "boolean"}, "exchange": {"type": "string"}, "history": {"type": "string"},
                    "rail": {"enum": ["open", "blocked", "settled"]}, "changed": {"type": "boolean"},
                    "age": {"type": "integer", "minimum": 0},
+                   "body": {"description": "Present: the rendered body, in place of the children (shell/card_diff.py).",
+                            "type": "string"},
                    "label": {"description": "Present: the version 2 heading (module docstring).", "type": "string",
                              "minLength": 1}},
 }, render_card)

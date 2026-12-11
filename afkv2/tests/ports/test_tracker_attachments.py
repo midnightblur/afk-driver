@@ -102,6 +102,20 @@ def test_list_keeps_the_v1_shape(fake_jira):
         {"id": "1", "filename": "a.png", "mimeType": "image/png", "size": 3, "created": "t", "author": "D", "content": "u"}]}
 
 
+def test_list_with_media_names_the_media_id_of_each_afkv2_picture(fake_jira):
+    """A preview tells afkv2's own pictures from the owner's by their media ids; only a picture name is resolved."""
+    item = {"mimeType": "image/png", "size": 3, "created": "t", "author": {"displayName": "D"}, "content": "u"}
+    client = fake_jira({
+        ("GET", "/rest/api/3/issue/PROJ-1"): FakeResp({"fields": {"attachment": [
+            {**item, "id": "9001", "filename": "afkv2-fig-0123abcd-1.png"},
+            {**item, "id": "7", "filename": "screen.png"}]}}),
+        MEDIA: http_error(303, location=f"https://api.media.atlassian.com/file/{UUID}/binary")})
+    answer = jira.attachment_list({"key": "PROJ-1", "media": True})
+    assert [(found["filename"], found.get("media_id")) for found in answer["attachments"]] == [
+        ("afkv2-fig-0123abcd-1.png", UUID), ("screen.png", None)]
+    assert not any("/content/7" in str(call) for call in client.calls)
+
+
 @pytest.mark.parametrize("name", ["afkv2-fig-0123abcd-1.png", f"{v1_facts.PICTURE_PREFIX}3.png"])
 def test_delete_removes_afkv2_and_v1_pictures(fake_jira, name):
     client = fake_jira({("GET", "/rest/api/3/attachment/5"): FakeResp({"filename": name}),

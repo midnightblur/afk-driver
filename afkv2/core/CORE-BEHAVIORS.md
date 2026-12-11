@@ -36,6 +36,7 @@
 - Decide each two-way door (a choice you can undo on the branch at low cost) yourself, and record why.
 - Ask only for an irreversible, catastrophic or load-bearing choice.
 - Verify instead of asking. Read the file, run the check or search the documents.
+- Practices: before you propose or judge a model, a screen, a rule or a test for a domain concept, look up the practices of the repository by `core/PRACTICES.md` (plugin root). Follow the matching practice and cite it, or state why you differ. Propose each missing practice there.
 - Challenge a human proposal when you have a real counter-argument.
 - In an explicit hands-off mode, provision safe prerequisites and test data yourself. Consent and destructive-action boundaries still apply.
 - Before a database write, show the exact statement and its target, and get explicit consent. Run read-only queries without a permission turn.

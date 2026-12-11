@@ -31,8 +31,12 @@ def picture(children=()):
             "children": [text("what passes", label="What to see"), *children]}
 
 
+DATA_SHAPE = {"type": "diagram", "props": {"caption": "the order shape", "text": "erDiagram\n  ORDER { int id PK }"}}
+
+
 def level_body():
-    return picture([text("the summary", label="Summary"), text("detail", fold="Detail")])
+    return picture([text("the summary", label="Summary"), text("detail", fold="Detail"),
+                    DATA_SHAPE | {"fold": "Data shapes"}])
 
 
 def critical_body():
@@ -108,12 +112,13 @@ def test_a_section_placed_with_after_is_checked_in_its_merged_place(tmp_path):
     refusal = refused(tmp_path, round_of(sections=[section("sec-l4", after="sec-l1")]))
     assert refusal.code == "section-order"
     answer = build(tmp_path, round_of(sections=[section("sec-l2", after="sec-l1")]))
-    assert answer["section_order"] == ["sec-l1", "sec-l2", "sec-l3"]
+    assert answer["section_order"] == ["sec-system", "sec-l1", "sec-l2", "sec-l3"]
 
 
 def as_version_1(tmp_path):
     doc = stored(tmp_path)
     doc["schema"] = "afkv2.page/1"
+    doc.pop("sections", None)
     doc_path(tmp_path).write_text(json.dumps(doc), "utf-8")
 
 
@@ -421,7 +426,8 @@ def test_a_bad_credit_is_refused(by):
 # --- the proposers phase and open resources (PRD AC-018, AC-026; SDD §3 row S-1, §6 I-6)
 
 def aspect(key):
-    body = {"type": "table", "id": f"a-{key}-now", "props": {"columns": ["Entity"], "rows": [["order"]]},
+    body = {"type": "table", "id": f"a-{key}-now", "props": {"columns": ["Now", "Proposed"],
+                                                              "rows": [[DATA_SHAPE, DATA_SHAPE]]},
             "children": [text("The reading.") | {"id": f"a-{key}-question"}]}
     return {"id": f"a-{key}", "aspect": key, "kind": "confirm", "body": body}
 
@@ -536,13 +542,14 @@ def test_a_late_section_moves_the_next_level_link_and_the_change_line_names_titl
 
 def test_the_design_build_passes_ticket_projects_to_the_links_and_not_to_the_document(tmp_path, monkeypatch):
     seen = {}
-    monkeypatch.setattr(dr, "links_for", lambda keys, earlier, extra, titles: seen.update(extra=extra, titles=titles) or None)
+    monkeypatch.setattr(dr, "links_for", lambda keys, earlier, extra, titles, ticket=None: seen.update(extra=extra, titles=titles, ticket=ticket) or None)
     monkeypatch.setattr(dr, "build_design_round", lambda doc, session, round_input, *rest: seen.update(sent=round_input))
     round_input = tmp_path / "round.json"
     round_input.write_text(json.dumps({"banner": {}, "items": [], "ticket_projects": ["OPS"], "ticket_titles": {"OPS-1": "A title"}}), "utf-8")
     dr.main(["build", "--doc", str(tmp_path / "pages" / "propose-solution-s-1.json"), "--session", "s-1",
              "--ticket", "PROJ-1", "--round-input", str(round_input)])
     assert seen["extra"] == ["OPS"] and "ticket_projects" not in seen["sent"]
+    assert seen["ticket"] == "PROJ-1"
     assert seen["titles"] == {"OPS-1": "A title"} and "ticket_titles" not in seen["sent"]
 
 

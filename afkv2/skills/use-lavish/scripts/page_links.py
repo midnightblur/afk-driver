@@ -4,7 +4,8 @@ The forge templates come from the `origin` remote; the issue template from `trac
 is GitHub issues; the ticket template from the tracker port's Jira base URL. The Jira projects it links are the
 projects of the session tickets, the earlier page's projects, the config's `tracker.project` and `tracker.projects`,
 and the round input's `ticket_projects`. The titles are the round input's `ticket_titles` over the earlier page's
-titles. Nothing here reads the network.
+titles, and the requirement ids of the ticket's spec folder (`requirement_titles`), read fresh at each build: they
+need no URL template. Nothing here reads the network.
 A source that is missing leaves its kinds out; with no source the answer is None and the page links nothing.
 """
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from pathlib import Path
 import sys
 import urllib.parse
 
@@ -25,6 +27,11 @@ JIRA_KEY = re.compile(r"([A-Z][A-Z0-9_]+)-\d+")
 PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]+")
 REFERENCE_KEY = re.compile(r"[A-Z][A-Z0-9_]+-\d+|[#!]\d+")
 TITLE_LIMIT = 300
+REQUIREMENT_ID = r"[A-Z][A-Z0-9]*-\d+"
+DEFINED = (re.compile(rf"\s*[-*]\s+(?:\[[ xX]\]\s+)?({REQUIREMENT_ID})(?![\w-])[\s:.—-]*(.+)"),
+           re.compile(rf"#+\s+({REQUIREMENT_ID})(?![\w-])[\s:.—-]*(.+)"))
+ROW = re.compile(rf"\|\s*({REQUIREMENT_ID})\s*\|(.+)\|\s*$")
+ADR_FILE = re.compile(r"(\d{4})-.+\.md")
 
 
 def _origin() -> str | None:
@@ -94,6 +101,35 @@ def reference_titles(where: str, value) -> dict:
     return titles
 
 
+def _short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= TITLE_LIMIT else text[:TITLE_LIMIT - 1] + "…"
+
+
+def requirement_titles(spec_dir) -> dict:
+    """The text of each requirement id of a spec folder: `PRD.md` defines an id where it starts a list item, a
+    heading or a table row; `adr/<tier>/NNNN-*.md` defines `ADR-NNNN` by its first heading. The first definition
+    wins. A missing folder or file gives nothing."""
+    spec, titles = Path(spec_dir), {}
+    prd = spec / "PRD.md"
+    lines = prd.read_text("utf-8", errors="replace").splitlines() if prd.is_file() else []
+    for line in lines:
+        row = ROW.match(line)
+        found = row or next((match for match in (pattern.match(line) for pattern in DEFINED) if match), None)
+        if not found:
+            continue
+        text = " · ".join(cell.strip() for cell in found.group(2).split("|") if cell.strip()) if row             else found.group(2)
+        if text.strip():
+            titles.setdefault(found.group(1), _short(text))
+    for adr in sorted((spec / "adr").glob("*/*.md")):
+        number = ADR_FILE.fullmatch(adr.name)
+        heading = next((line.lstrip("#").strip() for line in adr.read_text("utf-8", errors="replace").splitlines()
+                        if line.startswith("# ")), None)
+        if number and heading:
+            titles.setdefault(f"ADR-{number.group(1)}", _short(heading))
+    return titles
+
+
 def _config_projects(tracker: dict) -> list[str]:
     """The project keys of the config; a value that is no project key links nothing, and the build goes on."""
     listed = tracker.get("projects") if isinstance(tracker.get("projects"), list) else []
@@ -101,10 +137,11 @@ def _config_projects(tracker: dict) -> list[str]:
 
 
 def links_for(ticket_keys: list[str], earlier: dict | None = None, projects: list[str] | None = None,
-              titles: dict | None = None) -> dict | None:
+              titles: dict | None = None, ticket: str | None = None) -> dict | None:
     """`session.links` for this repository. `ticket_keys` are the session ticket and the tickets it links;
     `projects` are the round input's `ticket_projects`; `titles` are its `ticket_titles`, which replace an
-    earlier title of the same key and keep the others."""
+    earlier title of the same key and keep the others. `ticket` names the spec folder whose requirement ids get
+    their text on hover."""
     try:
         config = run_command(CONFIG_READER, ["read", "--no-frontends"], TIMEOUT_S)
     except Refusal:
@@ -125,7 +162,13 @@ def links_for(ticket_keys: list[str], earlier: dict | None = None, projects: lis
                        | set(_config_projects(tracker)) | set(projects or []))
         if base and found:
             links.update(ticket=f"{base}/browse/{{id}}", projects=found)
-    held = {**((earlier or {}).get("titles") or {}), **(titles or {})}
+    spec = config.get("spec_folder")
+    required = requirement_titles(Path(spec) / re.sub(r"[^\w.-]+", "-", ticket).strip("-")) if spec and ticket else {}
+    tickets = set(links.get("projects") or [])
+    required = {key: text for key, text in required.items() if key.rsplit("-", 1)[0] not in tickets}
+    held = {**((earlier or {}).get("titles") or {}), **(titles or {}), **required}
     if links and held:
         links["titles"] = held
+    elif required:
+        links["titles"] = required
     return links or None

@@ -645,10 +645,10 @@ def test_settled_by_note_differs_from_settled_by_mark():
     assert 'type="radio"' not in by_mark + noted and "<textarea" not in by_mark + noted
 
 
-def test_a_blocked_card_takes_no_mark():
-    html = card_html(item("i-b", state="blocked"))
-    assert lacks(html, 'type="radio"', "<textarea") and holds(html, "afkv2-round-chip")
-    assert holds(html, 'data-afkv2-state="blocked"')
+def test_a_blocked_card_takes_a_mark_but_is_not_required():
+    html = card_html(item("i-b", "debate", state="blocked"))
+    assert holds(html, 'type="radio"', "<textarea", "afkv2-round-chip", 'data-afkv2-state="blocked"')
+    assert lacks(html, "data-afkv2-required")
 
 
 def test_a_title_is_the_card_heading_with_the_kind_and_the_id_after_it():
@@ -974,7 +974,7 @@ def test_render_writes_the_page_beside_the_document(repo, capsys):
     path = in_home(repo, two_rounds())
     code, answer = call(capsys, "render", path)
     assert code == 0 and answer == {"ok": True, "verb": "render", "page": str(path.with_suffix(".html").resolve()),
-                                    "diagrams": {"rendered": 0, "cached": 0, "as_text": 0}}
+                                    "diagrams": {"rendered": 0, "cached": 0, "as_text": 0, "out_of_time": 0}}
     assert path.with_suffix(".html").is_file()
     assert sorted(p.name for p in path.parent.iterdir()) == ["grill-s1.html", "grill-s1.json"]
 

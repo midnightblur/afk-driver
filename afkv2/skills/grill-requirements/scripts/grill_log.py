@@ -34,7 +34,8 @@ SECTION = "## Requirements grill"
 KEYED_KINDS = {"Ledger", "Term", "Policy", "Staples", "Spinoff", "Takeover"}
 SINGLE_KINDS = {"Round 0", "Examples", "Devil", "Escape"}
 REQUIRED_KINDS = ("Policy", "Staples", "Examples", "Devil")
-STATUS_ROW = re.compile(r"^.+ → (pending|(verified|refuted) \(.+\)|unverified-external\b.*)$")
+# A pending row may cite what is read so far: the claim is half read, half inferred.
+STATUS_ROW = re.compile(r"^.+ → (pending( \(.+\))?|(verified|refuted) \(.+\)|unverified-external\b.*)$")
 # A takeover row: the round and the time of one entry of `session.takeovers`, as take-over answers them.
 TAKEOVER_ROW = re.compile(r"^R[1-9][0-9]* · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$")
 GATE_PASSED = "- Settled: exit gate passed"
@@ -96,7 +97,7 @@ def write_row(log, kind, text):
         raise Refusal("unknown-kind", f"{kind!r} is not one of {sorted(KEYED_KINDS | SINGLE_KINDS)}")
     value = json.dumps(text, ensure_ascii=False) if kind == "Round 0" else " ".join(text.split())
     if kind in ("Ledger", "Term") and not STATUS_ROW.match(value):
-        raise Refusal("bad-row", f"a {kind} row reads `<text> → pending | verified (<citation>) | "
+        raise Refusal("bad-row", f"a {kind} row reads `<text> → pending [(<citation>)] | verified (<citation>) | "
                                  f"refuted (<citation>) | unverified-external (<who acknowledged>)`: {text!r}")
     if kind == "Takeover" and not TAKEOVER_ROW.match(value):
         raise Refusal("bad-row", f"a Takeover row reads `R<n> · <at>`, the round and the time take-over answers: {text!r}")

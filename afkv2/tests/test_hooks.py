@@ -305,6 +305,10 @@ def test_auto_loaded_instruction_file_holds_no_rule_text(instruction_file):
 
 
 def test_plugin_code_does_not_touch_instruction_files():
+    # practices.py writes only signed practice entries into repository AGENTS.md files, never rule text
+    # (tests/test_practices.py); the rule text still reaches a session only through the hook.
     for path in [*(PLUGIN / "scripts").glob("*.py"), *HOOKS.glob("*.cmd")]:
+        if path.name == "practices.py":
+            continue
         text = path.read_text(encoding="utf-8")
         assert "CLAUDE.md" not in text and "AGENTS.md" not in text, path

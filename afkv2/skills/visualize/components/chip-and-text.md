@@ -8,7 +8,9 @@ optional. A chip also takes a tone of state or certainty (second table). A `text
 paragraphs, `**bold**`, `` `code` ``, `- ` lists, `#` headings as bold lines and
 http(s) links. The engine escapes all HTML first. A `text` also takes `label`
 (at most 60 characters), a small line above its words that names what the words
-are, and `badge` (at most 30 characters), a neutral chip on that line. Tones:
+are, and `badge` (at most 30 characters), a neutral chip on that line. A `text`
+without `markdown` whose words are a JSON object or array of 60 characters or
+more shows them as an indented, coloured block under the label. Tones:
 
 | Tone | Means | Looks |
 |------|-------|-------|
@@ -56,7 +58,7 @@ tip holds no link: write a reference the human must open in a label or a text.
 A reference inside a URL stays text. Plain text, a table cell among it, renders no
 Markdown: write the bare key `ABC-123`, not `[ABC-123](https://...)`, which shows
 its brackets and its URL. A reference in `session.links.titles` shows its title
-on hover.
+on hover; so does a requirement id of the ticket, such as `AC-019` or `ADR-0004`, with no link.
 
 ## Use it when
 

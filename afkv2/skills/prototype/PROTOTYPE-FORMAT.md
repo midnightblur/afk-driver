@@ -33,7 +33,7 @@ The sections come in this order, each a `##` heading with the name in the first 
 |---------|-------|
 | `Screens` | the Screens table |
 | `Coverage` | the Coverage table |
-| `Fidelity` | the anchor used, what was compared, each difference left |
+| `Fidelity` | the anchor used, what was compared, the anchor component of each region, each difference left |
 | `Decisions` | 1 line per screen or interaction decision, with why. A decision that implies data or behaviour, such as an order the user sets, a new state, a rule or a validation, names it after `Implies:` on the same line |
 | `PRD gaps` | each point the PRD cannot answer, or `none` |
 
@@ -55,4 +55,4 @@ At least 1 row. The mockup file of each row exists in `prototype/`, and `prototy
 
 ## Checks at settle
 
-Settle checks every file in `prototype/` for `afkv2-runtime`, `network-call` and `page-leave`, and scans `PROTOTYPE.md` and every file in `prototype/` for secrets (`secrets`, with file, line and shape). A file over 2 MiB (2 097 152 bytes), past what the scan reads, refuses `bad-prototype`. Only after every check passes does settle set the `INDEX.md` Prototype row to `chosen <YYYY-MM-DD>`.
+Settle checks every file in `prototype/` for `afkv2-runtime`, `network-call` and `page-leave`, checks the HTML file for the key of the reviewer-note style (`no-note-key`), and scans `PROTOTYPE.md` and every file in `prototype/` for secrets (`secrets`, with file, line and shape). A file over 2 MiB (2 097 152 bytes), past what the scan reads, refuses `bad-prototype`. Only after every check passes does settle set the `INDEX.md` Prototype row to `chosen <YYYY-MM-DD>`.

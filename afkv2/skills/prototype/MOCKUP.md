@@ -1,6 +1,6 @@
 # Mockup rules
 
-A mockup is 1 self-contained HTML file in the `prototype/` folder of the spec folder, and it holds every screen. It looks like the app, and the developer can use it: clicks move between screens, forms check their input, and actions change the in-file state. `prototype_files.py check` enforces the rules of "The file" and "Screens and routes"; the other rules are yours.
+A mockup is 1 self-contained HTML file in the `prototype/` folder of the spec folder, and it holds every screen. It looks like the app, and the developer can use it: clicks move between screens, forms check their input, and actions change the in-file state. `prototype_files.py check` enforces the rules of "The file" and "Screens and routes", and the key of "Help text and notes to the reviewer"; the other rules are yours.
 
 ## The file
 
@@ -24,11 +24,25 @@ lavish annotates only the file that it opened, and it refuses a load of that fil
 - The mockup is clickable from the entry screen: the developer reaches each new screen by a click from the screen where a story starts, never by a direct open of the new screen.
 - Each neighbour screen that the shell or the new screen links to is a stub inside the app shell: its layout, a static content block, and no link deeper than 1 level. A link past the stubs does nothing.
 
+## Components of the anchor
+
+The standard components of the app change over time, so their look is read at run time from the anchor, never from a rule in this skill.
+
+- Draw each table, list, form field, dialog, button, tab and status mark from the component of the anchor for that shape: its catalog card, else the source component that step 2 read. Copy it with every part of it, such as the filter row and the sticky header of a table, its row style and its footer with paging, and with its sizes, type and colours.
+- Never draw your own variant of a shape that the anchor has a component for. A different part is a decision: the developer asks for it, or the PRD needs it. Record it in the Decisions section, with why.
+- A shape that the anchor has no component for: build it from the tokens of the anchor, and name it in the Decisions section.
+
 ## Behaviour
 
 - Each action of a story works against the in-file data: a row is added, a filter narrows the list, a form shows its errors.
 - Show each state that a story implies: empty, loading, error and success, and each permission variant.
 - A capability the developer cannot reach by a click is not shown. Build the interaction, not a caption that describes it.
+
+## Help text and notes to the reviewer
+
+- Always visible stay only labels, values, states, error messages and empty states. Put each other product text, such as additional information, an instruction or an explanation, in a contextual tooltip: an info icon beside its label or heading. The tooltip opens on hover and on keyboard focus, closes on Esc, and stays inside the viewport. Draw it from the tooltip of the anchor; with none, build it from the tokens of the anchor and name it in the Decisions section.
+- A text that is for the reviewer and is not in the product is a note to the reviewer, such as "New in this release", "as today", "made-up data" or why a screen does not change. Give each note the class `mockup-note`, and 1 style that no product text uses, such as a dashed border in a colour the app does not use, a tinted background and the prefix "Mockup note: ". Never mix a note into a product text.
+- Show the key of that style on every screen: 1 element with the class `mockup-note` and the attribute `data-mockup-note-key`, such as in a top bar, that says that a text in this style is a note for the reviewer and is not in the product. `prototype_files.py check` refuses a mockup with no key (`no-note-key`).
 
 ## Made-up data
 

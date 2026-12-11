@@ -33,6 +33,11 @@ Inherited.
 
 One table.
 
+```mermaid
+erDiagram
+  ORDER ||--o{ EXPORT_ROW : writes
+```
+
 ## §5 L4 — Cross-Cutting & Quality Attributes
 
 Inherited.
@@ -83,3 +88,9 @@ Scheduled exports.
 | Seam | Existing contract | Planned change | Impacted flows | Conventions | Verdict |
 |------|-------------------|----------------|----------------|-------------|---------|
 | none | — | — | — | — | fits |
+
+## §15 Requirements Trace
+
+| Requirement | Solution | Where | Fit |
+|-------------|----------|-------|-----|
+| AC-001 | One export row per order | §4 | One table to keep; a new field is 1 column; no new module |

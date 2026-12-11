@@ -427,14 +427,16 @@ def _compare_read_back(block, text, media_ids):
                                             "old pictures stay", differs=differs)
 
 
-def _remove_unused(tracker, key, keep_ids):
-    """Delete only afkv2 and v1 pictures, each named in full, that the new block does not use."""
+def _remove_unused(tracker, key, keep_ids, issue):
+    """Delete only afkv2 and v1 pictures, each named in full, that the new block does not use and the description no
+    longer shows, such as a picture a `{{keep}}` line kept. A picture with no known media id stays."""
     deleted, not_deleted = [], []
-    for item in tracker("attachment-list", {"key": key}).get("attachments") or []:
+    shown = {str(media) for media in (issue.get("whole") or {}).get("media_ids") or []}
+    for item in tracker("attachment-list", {"key": key, "media": True}).get("attachments") or []:
         name = item.get("filename") or ""
         if not (PICTURE_NAME.fullmatch(name) or to_prd_v1_facts.PICTURE_NAME.fullmatch(name)):
             continue
-        if str(item.get("id")) in keep_ids:
+        if str(item.get("id")) in keep_ids or not item.get("media_id") or str(item["media_id"]) in shown:
             continue
         try:
             tracker("attachment-delete", {"id": item.get("id")})
@@ -530,7 +532,7 @@ def publish_after_yes(preview_path, receipt, log_path, tracker=call_tracker, now
     if _already_published(issue.get("block"), preview, attachments, _uploads(run_dir, receipt)):
         uploads = _uploads(run_dir, receipt)
         keep_ids = {str(uploads[name]["attachment_id"]) for name in preview["pictures"]}
-        deleted, not_deleted = _remove_unused(tracker, key, keep_ids)
+        deleted, not_deleted = _remove_unused(tracker, key, keep_ids, issue)
         problem = _record(log_path, key, receipt, now, only_if_new=True)
         _note_published(preview, now)
         return _publish_answer(preview, published=False, already_published=True, deleted=deleted,
@@ -554,7 +556,7 @@ def publish_after_yes(preview_path, receipt, log_path, tracker=call_tracker, now
     problem = _record(log_path, key, receipt, now, only_if_new=False)
     _note_published(preview, now)
     keep_ids = {str(uploads[name]["attachment_id"]) for name in names}
-    deleted, not_deleted = _remove_unused(tracker, key, keep_ids)
+    deleted, not_deleted = _remove_unused(tracker, key, keep_ids, back)
     return _publish_answer(preview, published=True, already_published=False, replaced=put.get("replaced"),
                            uploaded=uploaded, deleted=deleted, not_deleted=not_deleted, log_problem=problem)
 
@@ -574,6 +576,36 @@ TEXT_HOLDERS = {"codeBlock"}
 def over_jira_limit(nodes):
     """Jira refuses a description by its text length, not by its JSON length (CONTRACT: CONTENT_LIMIT_EXCEEDED)."""
     return len(_visible_text(nodes)) > JIRA_TEXT_LIMIT
+
+
+def _uploaded_media(run_dir):
+    """The media ids of the pictures that a publish from this run folder uploaded, whatever its receipt."""
+    path = Path(run_dir) / "uploads.json"
+    if not path.is_file():
+        return set()
+    return {str(item.get("media_id")) for item in (read_json(path).get("pictures") or {}).values()
+            if isinstance(item, dict) and item.get("media_id")}
+
+
+def _ticket_picture_media(ticket, tracker):
+    """The media ids of the ticket's attachments with an afkv2 or a v1 picture name: any publish uploaded them."""
+    attachments = tracker("attachment-list", {"key": ticket, "media": True}).get("attachments") or []
+    return {str(item["media_id"]) for item in attachments if item.get("media_id")}
+
+
+def _afkv2_picture(node, uploaded):
+    """True when each picture of the node is afkv2's own: uploaded by a publish of this run folder, or its alt is a PICTURE_NAME."""
+    media = _media_nodes(node)
+    return bool(media) and all(str(attrs.get("id")) in uploaded or PICTURE_NAME.fullmatch(str(attrs.get("alt") or ""))
+                               for attrs in media)
+
+
+def _media_nodes(node):
+    found = [node.get("attrs") or {}] if node.get("type") == "media" else []
+    for child in node.get("content") or []:
+        if isinstance(child, dict):
+            found.extend(_media_nodes(child))
+    return found
 
 
 def _media_in(node):
@@ -846,8 +878,11 @@ def build_ticket_preview(ticket, prd, ticket_file, run_dir, projects, tracker=ca
     body, sources = extract_mermaid(markdown, token)
     segments = split_ticket(body)
     kept = _kept_indexes(segments, live, block)
-    dropped_media = [index for index, node in enumerate(live) if index not in kept and index not in block
-                     and _media_in(node)]
+    dropped = [index for index, node in enumerate(live) if index not in kept and index not in block and _media_in(node)]
+    ours = _uploaded_media(run_dir)
+    if any(not _afkv2_picture(live[index], ours) for index in dropped):
+        ours |= _ticket_picture_media(ticket, tracker)
+    dropped_media = [index for index in dropped if not _afkv2_picture(live[index], ours)]
     if dropped_media:
         raise Refusal("drops-media", f"nodes {dropped_media} hold the owner's pictures: keep each one",
                       nodes=dropped_media)
@@ -917,7 +952,7 @@ def _publish_whole(preview, preview_path, run_dir, log_path, tracker, now):
     if _whole_published(issue, preview, attachments, _uploads(run_dir, receipt)):
         uploads = _uploads(run_dir, receipt)
         deleted, not_deleted = _remove_unused(tracker, key, {str(uploads[name]["attachment_id"])
-                                                              for name in preview["pictures"]})
+                                                              for name in preview["pictures"]}, issue)
         problem = _record(log_path, key, receipt, now, only_if_new=True)
         _note_published(preview, now)
         return _publish_answer(preview, published=False, already_published=True, deleted=deleted,
@@ -944,7 +979,7 @@ def _publish_whole(preview, preview_path, run_dir, log_path, tracker, now):
                                             "old pictures stay", differs=differs)
     problem = _record(log_path, key, receipt, now, only_if_new=False)
     _note_published(preview, now)
-    deleted, not_deleted = _remove_unused(tracker, key, {str(uploads[name]["attachment_id"]) for name in names})
+    deleted, not_deleted = _remove_unused(tracker, key, {str(uploads[name]["attachment_id"]) for name in names}, back)
     return _publish_answer(preview, published=True, already_published=False, replaced=put.get("replaced"),
                            uploaded=uploaded, deleted=deleted, not_deleted=not_deleted, log_problem=problem)
 

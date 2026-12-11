@@ -870,6 +870,16 @@ def test_ledger_row_overwrites_in_place_and_refuses_a_bad_status(world):
     world.run("row", expect=1, log=log, kind="Nonsense", text="x")
 
 
+def test_a_half_read_ledger_row_is_pending_with_its_citation_and_its_verdict_replaces_it(world):
+    started = world.run("start", ticket_key="PROJ-1")
+    log = started["log"]
+    world.run("row", log=log, kind="Ledger", text="orders have totals → pending (src/o.py:4 read, sum inferred)")
+    assert "orders have totals → pending (src/o.py:4 read, sum inferred)" in Path(log).read_text("utf-8")
+    world.run("row", log=log, kind="Ledger", text="orders have totals → verified (src/o.py:9)")
+    body = Path(log).read_text("utf-8")
+    assert "→ pending" not in body and body.count("orders have totals") == 1
+
+
 def test_a_takeover_row_is_one_row_per_takeover_and_its_grammar_is_stated(world):
     started = world.run("start", ticket_key="PROJ-1")
     log = started["log"]
@@ -1264,10 +1274,74 @@ def test_round_input_titles_that_are_no_map_of_reference_to_title_are_refused(va
 def test_the_round_build_passes_ticket_titles_to_the_links_and_not_to_the_document(tmp_path, monkeypatch):
     import round_document as rd
     seen = {}
-    monkeypatch.setattr(rd, "links_for", lambda keys, earlier, extra, titles: seen.update(titles=titles) or None)
+    monkeypatch.setattr(rd, "links_for", lambda keys, earlier, extra, titles, ticket=None: seen.update(titles=titles, ticket=ticket) or None)
     monkeypatch.setattr(rd, "build_round_document", lambda doc, session, round_input, *rest: seen.update(sent=round_input))
     round_input = tmp_path / "round.json"
     round_input.write_text(json.dumps({"banner": {}, "items": [], "ticket_titles": {"OPS-1": "A title"}}), "utf-8")
     rd.main(["build", "--doc", str(tmp_path / "pages" / "use-lavish-s-1.json"), "--session", "s-1",
              "--round-input", str(round_input)])
     assert seen["titles"] == {"OPS-1": "A title"} and "ticket_titles" not in seen["sent"]
+
+
+PRD_TEXT = """# PRD
+
+## Acceptance criteria
+
+- [ ] AC-001 Several workflows may be active at once.
+- AC-002 A document no workflow claims goes to the default.
+Text that names AC-001 again is no definition.
+
+| ID | When | Refused case |
+|----|------|--------------|
+| VAL-10 | activation | a scope that overlaps |
+
+### WE-07 — edge: amount at the threshold
+
+Body.
+"""
+
+
+def test_the_requirement_titles_come_from_the_prd_and_the_adr_folders(tmp_path):
+    import page_links
+    spec = tmp_path / "PROJ-1"
+    (spec / "adr" / "requirements").mkdir(parents=True)
+    (spec / "adr" / "design").mkdir()
+    (spec / "PRD.md").write_text(PRD_TEXT, "utf-8")
+    (spec / "adr" / "requirements" / "0004-one-approval.md").write_text("# One approval per user\n\nBody.\n", "utf-8")
+    (spec / "adr" / "design" / "0001-store.md").write_text("# Store runs in a table\n", "utf-8")
+    titles = page_links.requirement_titles(spec)
+    assert titles == {"AC-001": "Several workflows may be active at once.",
+                      "AC-002": "A document no workflow claims goes to the default.",
+                      "VAL-10": "activation · a scope that overlaps",
+                      "WE-07": "edge: amount at the threshold",
+                      "ADR-0004": "One approval per user", "ADR-0001": "Store runs in a table"}
+    assert page_links.requirement_titles(tmp_path / "missing") == {}
+
+
+def test_the_links_hold_the_requirement_titles_of_the_ticket_even_with_no_template(monkeypatch, tmp_path):
+    import page_links
+    spec = tmp_path / "specs" / "PROJ-1"
+    spec.mkdir(parents=True)
+    (spec / "PRD.md").write_text(PRD_TEXT, "utf-8")
+    monkeypatch.setattr(page_links, "run_command",
+                        lambda *_: {"ok": True, "spec_folder": str(tmp_path / "specs"), "tracker": {"kind": "jira"}})
+    monkeypatch.setattr(page_links, "_origin", lambda: None)
+    monkeypatch.setattr(page_links, "_jira_base", lambda: None)
+    links = page_links.links_for(["PROJ-1"], {"titles": {"AC-001": "stale"}}, [], None, ticket="PROJ-1")
+    assert links == {"titles": {"AC-001": "Several workflows may be active at once.",
+                                "AC-002": "A document no workflow claims goes to the default.",
+                                "VAL-10": "activation · a scope that overlaps",
+                                "WE-07": "edge: amount at the threshold"}}
+
+
+def test_a_ticket_key_the_prd_starts_a_line_with_keeps_its_ticket_title(monkeypatch, tmp_path):
+    import page_links
+    spec = tmp_path / "specs" / "PROJ-1"
+    spec.mkdir(parents=True)
+    (spec / "PRD.md").write_text("- PROJ-9 holds the price list.\n- AC-001 The basket shows the total.\n", "utf-8")
+    monkeypatch.setattr(page_links, "run_command", lambda *_: {
+        "ok": True, "spec_folder": str(tmp_path / "specs"), "tracker": {"kind": "jira", "project": "PROJ"}})
+    monkeypatch.setattr(page_links, "_origin", lambda: None)
+    monkeypatch.setattr(page_links, "_jira_base", lambda: "https://acme.atlassian.net")
+    links = page_links.links_for(["PROJ-1"], None, [], {"PROJ-9": "Price list"}, ticket="PROJ-1")
+    assert links["titles"] == {"PROJ-9": "Price list", "AC-001": "The basket shows the total."}

@@ -174,6 +174,30 @@ def test_the_page_inlines_the_diagram_styling():
     assert STYLES in page.build(document(component("map", id="m-1")))
 
 
+VIEWER_JS = (ENGINE_DIR / "shell" / "zoom.js").read_text(encoding="utf-8")
+VIEWER_CSS = (ENGINE_DIR / "shell" / "zoom.css").read_text(encoding="utf-8")
+VIEWER_TARGET = "figure.afkv2-diagram"
+FIGURE_OPEN = '<figure class="afkv2-diagram"'
+VIEWER_CONTROLS = ("Zoom out", "Zoom in", "Full screen", "Escape")
+
+
+def test_the_page_inlines_the_diagram_viewer_for_every_diagram_figure():
+    html = page.build(document(component("map", id="m-1")))
+    assert VIEWER_JS in html and VIEWER_CSS in html
+    assert VIEWER_TARGET in VIEWER_JS and all(control in VIEWER_JS for control in VIEWER_CONTROLS)
+    assert all(draw(name).startswith(FIGURE_OPEN) for name in NAMES)
+
+
+READABLE_RULE = re.compile(r"READABLE = 0[.]6(?!\d)")
+NATURAL_READ = "getPropertyValue('--afkv2-diagram-width')"
+READABLE_TEST = "shown / natural >= READABLE"
+
+
+def test_a_picture_too_small_to_read_opens_at_its_natural_width():
+    assert READABLE_RULE.search(VIEWER_JS)
+    assert VIEWER_JS.count(NATURAL_READ) == 1 and VIEWER_JS.count(READABLE_TEST) == 1
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_text_is_escaped_in_every_diagram(name):
     props = copy.deepcopy(EXAMPLES[name])

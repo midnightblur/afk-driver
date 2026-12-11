@@ -418,7 +418,8 @@ def test_start_launches_both_tools_each_in_its_own_worktree_and_pane(runner, doc
     assert all(split[split.index("--pane") + 1] == SESSION_PANE and "right" in split for split in splits)
     starts = runner.commands("agent", "start")
     assert [(s[s.index("--kind") + 1], s[s.index("--") + 1:]) for s in starts] == [
-        ("claude", ["--dangerously-skip-permissions"]), ("codex", ["--yolo"])]
+        ("claude", ["--dangerously-skip-permissions"]),
+        ("codex", ["--yolo", "-c", "features.hooks=false", "-c", "check_for_update_on_startup=false"])]
     prompts = runner.commands("agent", "prompt")
     assert len(prompts) == 2 and all("BRIEF.md" in p[3] and "DRAFT.md" in p[3] for p in prompts)
     assert all(p[4:6] == ["--wait", "--until"] and p[6] == "working" for p in prompts)

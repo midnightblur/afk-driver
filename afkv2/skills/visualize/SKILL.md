@@ -35,7 +35,7 @@ Field constraints: the engine's schema file `engine/schema/page-v1.schema.json`
 
 - `session.skill` is `grill`, `propose-solution` or `propose-verification`; `started` is ISO-8601 UTC.
 - `session.step` and `session.short_title` come from the round input's `step` and `short_title`; the build writes the short title in round 1 only.
-- `session.links` (optional) holds the URL templates that link references in the page text: `issue`, `change`, `commit`, `ticket`, each with `{id}` for the reference, and `projects`, the Jira project keys that `ticket` links. The skill's build writes it: `projects` holds the projects of the session ticket and its links, the config's `tracker.project` and `tracker.projects`, and the round input's `ticket_projects`, a list such as `["ABC"]` for the other projects the page names. `titles` maps a reference as the text writes it (`ABC-123`, `#123`, `!123`) to its title, which the link shows on hover; the build writes it from the round input's `ticket_titles` over the earlier rounds' titles. The forms: `components/chip-and-text.md`.
+- `session.links` (optional) holds the URL templates that link references in the page text: `issue`, `change`, `commit`, `ticket`, each with `{id}` for the reference, and `projects`, the Jira project keys that `ticket` links. The skill's build writes it: `projects` holds the projects of the session ticket and its links, the config's `tracker.project` and `tracker.projects`, and the round input's `ticket_projects`, a list such as `["ABC"]` for the other projects the page names. `titles` maps a reference as the text writes it (`ABC-123`, `#123`, `!123`) to its title, which the link shows on hover; the build writes it from the round input's `ticket_titles` over the earlier rounds' titles, and adds the text of each requirement id that the ticket's `PRD.md` and `adr/` folder define, such as `AC-019`, `VAL-10` or `ADR-0004`: it shows on hover, with no link. The forms: `components/chip-and-text.md`.
 - `maps` holds the session's maps; you update their nodes in place.
 - `rounds`: exactly one round is `current`. A new round appends with the next `n`. A `settled` round is never rewritten.
 - An item is one card. Its `body` is one component; every component can hold more components in `children`.
@@ -98,6 +98,11 @@ Every component also takes `tip` (format 1), a hover text of 1 to 300 characters
 Every component also takes `fold`, a label: the page shows the component closed
 under that label, and the human opens it.
 Give a folded component an `id`: only then does an open fold stay open through a reload.
+Show structured data formatted, on several lines, never as 1 line of text: JSON, XML, YAML, SQL, a stack trace,
+log lines. Put it in a `code` block with its `language`, also inside a table cell. The engine indents a JSON
+object or array of 60 characters or more by itself: in a table cell, in a `text` without `markdown`, and in a
+1-line `json` code block with no `path`. A string value in it that holds JSON shows expanded,
+after the comment `/* JSON in a string */`. Format every other structured text yourself.
 Give each item a `title` (at most 90 characters): the card heading shows it.
 The card body starts with that heading, so do not repeat the title as the first text of the body.
 One document that uses every component: `examples/all-components.json`.
@@ -142,7 +147,8 @@ Before a card that asks a critical-aspect question, show the current state as a
 picture, in that card's body above the question:
 
 - a code area: a `graph` with grouped boxes (modules, files, the calls between them);
-- data: a `table` of the current entities, fields or sample rows;
+- data: a `table` of sample rows; entities, fields, keys and relations as the
+  diagrams of `../propose-solution/DRAFT.md` "Data shapes";
 - a flow: a `sequence` diagram or a `run-strip` of today's run.
 
 Mark what the question would change with chips (`kept`, `removed`, `new`, `proposed`).

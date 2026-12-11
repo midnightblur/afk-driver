@@ -31,3 +31,9 @@
 }
 .afkv2-diff-line--added .afkv2-diff-sign { color: var(--settled); }
 .afkv2-diff-line--note .afkv2-diff-text { color: var(--fg-dim); font-style: italic; }
+/* JSON in a table cell or a text: an indented block (`components/text_structured.py`). */
+.afkv2-data {
+  margin: .25rem 0; padding: .4rem .55rem; max-width: 100%; overflow-x: auto; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface-2); font: .82rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.afkv2-data-text { font: inherit; white-space: pre; color: var(--fg); background: none; }

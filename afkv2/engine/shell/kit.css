@@ -151,7 +151,7 @@ a { color: var(--accent); }
 .afkv2-grid caption { text-align: left; color: var(--fg-dim); padding-bottom: .3rem; }
 .afkv2-grid th, .afkv2-grid td {
   border: 1px solid var(--line); padding: .4rem .55rem; text-align: left;
-  vertical-align: top;
+  vertical-align: top; white-space: pre-wrap;
 }
 .afkv2-grid thead th { background: var(--surface); }
 .afkv2-rec { color: var(--accent); font-weight: 600; font-size: .75rem; }
@@ -224,6 +224,20 @@ a { color: var(--accent); }
 .afkv2-changed {
   display: inline-block; padding: 0 .45rem; border: 1px solid var(--open); border-radius: 999px;
   font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--open);
+}
+
+/* --- what changed in a card that carries an earlier card (shell/card_diff.py) --- */
+
+.afkv2-diff-line { margin: 0 0 .5rem; font-size: .85rem; color: var(--fg-dim); }
+mark.afkv2-new {
+  background: color-mix(in srgb, var(--open) 24%, transparent); color: inherit;
+  border-radius: 2px; padding: 0 .1em;
+  /* A note on the text lands on its holder: the mark adds no level to the note's element. */
+  pointer-events: none;
+}
+mark.afkv2-new * { pointer-events: auto; }
+[data-afkv2-new="1"] {
+  outline: 2px solid color-mix(in srgb, var(--open) 60%, transparent); outline-offset: 2px;
 }
 
 /* --- back after a jump: the rail holds the button; without a rail it floats at the top left --- */

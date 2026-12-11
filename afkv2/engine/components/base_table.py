@@ -7,6 +7,7 @@ within 5 elements, and a cell's table id is further away than that; `row_targets
 
 from html import escape
 
+from components.text_structured import data_block
 from registry import register_component, render_component
 
 ROW_ID = "afkv2-tr-{}-{}"
@@ -26,7 +27,10 @@ def check_rows(props):
 
 
 def _cell(cell):
-    return escape(cell) if isinstance(cell, str) else render_component(cell)
+    """A text cell that holds JSON shows as an indented block (`text_structured`)."""
+    if not isinstance(cell, str):
+        return render_component(cell)
+    return data_block(cell) or escape(cell)
 
 
 def _row_ids(props):

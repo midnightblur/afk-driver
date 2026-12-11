@@ -15,8 +15,8 @@
 `design_files.py gate --doc FILE --spec-dir DIR`: the mechanical part of the design gate; lists every failure.
   A pass answers `stale`, the plan of the run branch when it exists, and `changed`, the points changed since the
   session's last passed gate; each list is empty when nothing applies. It writes the gate row and the `Last pass` row.
-  Failures include `question-open` per open question for others, `section-missing` per absent whole-system, patterns
-  or performance section, and `pane-open` per proposer pane or worktree that the proposers state file holds open.
+  Failures include `question-open` per open question for others, `section-missing` per absent whole-system,
+  transactions, patterns, performance or trace section, and `pane-open` per proposer pane or worktree that the proposers state file holds open.
 """
 
 from __future__ import annotations
@@ -62,10 +62,13 @@ ADR_SECTIONS = ("Driven by", "Decision", "Alternatives Considered")
 SDD_NAME = "SDD.md"
 PROTOTYPE_NAME = "PROTOTYPE.md"
 # The section kinds of the catalog in DRAFT.md that every design page holds (PRD P-01, P-04, P-05).
-REQUIRED_KINDS = ("system", "patterns", "performance")
+REQUIRED_KINDS = ("system", "transactions", "patterns", "performance", "trace")
 # The later documents of a design are only the plan of the run branch: no later writer has a file in the spec folder.
 LATER_WRITERS = ()
 OPEN_QUESTIONS = "§13 Open Questions"
+TRACE = "§15 Requirements Trace"
+DATA = "§4 L3 — Data Architecture"
+MERMAID_DATA = re.compile(r"^```mermaid[ \t]*\n\s*(?:classDiagram|erDiagram)(?!\w)", re.M)
 REGISTER = "§0 Binding Contract"
 
 
@@ -177,7 +180,7 @@ def row(argv):
         raise Refusal("unknown-kind", f"{args.kind!r} is not one of {sorted(KINDS)}")
     value = " ".join(args.text.split())
     if args.kind == "Premise" and not grill_log.STATUS_ROW.match(value):
-        raise Refusal("bad-row", f"a Premise row reads `<claim> → pending | verified (<citation>) | refuted (<citation>) | "
+        raise Refusal("bad-row", f"a Premise row reads `<claim> → pending [(<citation>)] | verified (<citation>) | refuted (<citation>) | "
                                  f"unverified-external (human acknowledged)`: {args.text!r}")
     if args.kind == "Takeover" and not grill_log.TAKEOVER_ROW.match(value):
         raise Refusal("bad-row", f"a Takeover row reads `R<n> · <at>`, the round and the time take-over answers: {args.text!r}")
@@ -276,13 +279,48 @@ def _register_problems(markdown, doc):
     return problems
 
 
+def live_criteria(spec_dir):
+    """The acceptance criterion ids of the PRD that are not retired."""
+    prd = Path(spec_dir) / "PRD.md"
+    markdown = prd.read_text("utf-8").replace("\r\n", "\n") if prd.is_file() else ""
+    return [identifier for identifier, text in prd_files.definitions(markdown)
+            if identifier and identifier.startswith("AC-") and "retired:" not in text]
+
+
+def _trace_problems(doc, markdown, criteria):
+    """Each live criterion with no row in the page trace or in SDD §15, and each §15 row with no Fit."""
+    page = set()
+    for entry in section_rules._active(doc.get("sections") or []):
+        if entry["id"] == "sec-trace":
+            page |= section_rules.trace_ids(entry.get("body"))
+    sdd, empty_fit = set(), []
+    for line in (prd_files._section(markdown, TRACE) or "").splitlines():
+        cells = _cells(line) if line.startswith("|") else []
+        ids = section_rules.CRITERION_ID.findall(cells[0]) if cells else []
+        sdd |= set(ids)
+        if ids and (len(cells) < 4 or cells[3] in EMPTY_CELLS):
+            empty_fit.append(cells[0])
+    no_page, no_sdd = [key for key in criteria if key not in page], [key for key in criteria if key not in sdd]
+    return ([f"trace-missing: the page trace has no row for {', '.join(no_page)}"] if no_page else []) \
+        + ([f"trace-missing: {TRACE} has no row for {', '.join(no_sdd)}"] if no_sdd else []) \
+        + [f"{TRACE}: the row of {row} has no Fit" for row in empty_fit]
+
+
+def _data_problems(markdown):
+    body = (prd_files._section(markdown, DATA) or "").strip()
+    if body in ("Inherited", "Inherited.", "None", "None.") or MERMAID_DATA.search(body):
+        return []
+    return [f"{DATA}: no Mermaid classDiagram or erDiagram of the data shapes"]
+
+
 def _sdd_problems(path, doc):
     if not path.is_file():
         return [f"no {SDD_NAME}: write it by SDD-FORMAT.md"]
     markdown = path.read_text("utf-8").replace("\r\n", "\n")
     problems = [f"no section `## {heading}`" for heading in sdd_headings()
                 if prd_files._section(markdown, heading) is None]
-    return problems + blocker_problems(markdown) + _open_question_problems(markdown) + _register_problems(markdown, doc)
+    return (problems + blocker_problems(markdown) + _open_question_problems(markdown) + _register_problems(markdown, doc)
+            + _data_problems(markdown) + _trace_problems(doc, markdown, live_criteria(path.parent)))
 
 
 def _adr_problems(paths):

@@ -6,6 +6,7 @@ throwaway plugin tree. Once the S1 engine exists, the built document also goes t
 `engine check`.
 """
 
+import copy
 import json
 import os
 import re
@@ -29,6 +30,7 @@ sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
 import design_files  # noqa: E402
 import design_round as dr  # noqa: E402
+from conftest import LIVING, living_design  # noqa: E402
 import fork_cards  # noqa: E402
 from grill_common import Refusal  # noqa: E402
 
@@ -52,9 +54,15 @@ def section_entry(sid, body):
 SECTIONS = [
     section_entry("sec-system", {"type": "graph", "props": {"nodes": [{"id": "n1", "label": "Orders"}]},
                                  "children": [{"type": "text", "props": {"text": "what passes", "label": "What to see"}}]}),
+    section_entry("sec-transactions", {"type": "text", "props": {"text": "the feature writes nothing",
+                                                                 "label": "No write flow"}}),
     section_entry("sec-patterns", {"type": "text", "props": {"text": "no pattern applied"}}),
     section_entry("sec-performance", {"type": "text", "props": {"text": "the design reads 1 file of under 1 KB",
                                                                 "label": "No performance risk"}}),
+    section_entry("sec-trace", {"type": "table", "props": {
+        "columns": ["Requirement", "Solution", "Where", "Fit"],
+        "rows": [["AC-001", "One row per order", "L3 Data Architecture", "One table to keep; a new field is 1 column"]]},
+        "children": [{"type": "text", "props": {"text": "each criterion and its answer", "label": "What to see"}}]}),
 ]
 
 
@@ -62,8 +70,12 @@ def skill_steps():
     return dict(STEP.findall(SKILL_MD.read_text("utf-8")))
 
 
+DATA_SHAPE = {"type": "diagram", "props": {"caption": "the order shape", "text": "erDiagram\n  ORDER { int id PK }"}}
+
+
 def picture(item_id):
-    return {"type": "table", "id": f"{item_id}-now", "props": {"columns": ["Entity"], "rows": [["order"]]}}
+    return {"type": "table", "id": f"{item_id}-now", "props": {"columns": ["Now", "Proposed"],
+                                                              "rows": [[DATA_SHAPE, DATA_SHAPE]]}}
 
 
 def aspect_card(key, item_id=None, **extra):
@@ -140,6 +152,8 @@ class World:
         return json.loads((self.repo / started["doc"]).read_text("utf-8"))
 
     def build(self, started, content, **kwargs):
+        replace = "--replace" in " ".join(kwargs.get("swap") or ())
+        content = living_design(self.repo / started["doc"], content, replace)
         return self.run("build", doc=started["doc"], session=started["session"], ticket_key=started["ticket"],
                         round_input=self.file("round.json", content), **kwargs)
 
@@ -239,6 +253,57 @@ def test_a_layer_card_waits_for_every_aspect(tmp_path):
     with pytest.raises(Refusal) as refused:
         dr.build_design_round(tmp_path / "d.json", SESSION, round_of(aspect_card("entities"), layer_card("L1")))
     assert refused.value.code == "aspects-first"
+
+
+# The living design (DRAFT.md "Sections"): the page shows the design as it stands from round 1.
+
+def raw_build(path, round_input):
+    return dr.build_design_round.original(path, SESSION, round_input)
+
+
+def test_round_one_with_no_system_section_is_refused_before_any_write(tmp_path):
+    with pytest.raises(Refusal) as refused:
+        raw_build(tmp_path / "d.json", round_of({"id": "q-1", "kind": "confirm", "body": {
+            "type": "text", "id": "q-1-text", "props": {"text": "A question."}}}))
+    assert refused.value.code == "design-missing" and "sec-system" in refused.value.reason
+    assert not (tmp_path / "d.json").exists()
+
+
+def test_a_data_aspect_needs_the_data_section_on_the_page(tmp_path):
+    with pytest.raises(Refusal) as refused:
+        raw_build(tmp_path / "d.json", {**round_of(aspect_card("entities")), "sections": [LIVING["sec-system"]]})
+    assert refused.value.code == "design-missing" and "sec-l3" in refused.value.reason
+    assert "sec-system" not in refused.value.reason
+
+
+def test_an_aspect_round_takes_the_living_sections(tmp_path):
+    answer = raw_build(tmp_path / "d.json", {**round_of(aspect_card("entities")),
+                                             "sections": [LIVING["sec-system"], LIVING["sec-l3"]]})
+    assert answer["section_order"] == ["sec-system", "sec-l3"]
+
+
+def test_a_later_aspect_round_updates_a_section_with_its_change_line(world):
+    started = world.run("start", ticket_key="PROJ-1")
+    world.build(started, round_of(aspect_card("entities")))
+    world.run("present", doc=started["doc"], log=started["log"])
+    world.answer(started, "a-entities: accept")
+    changed = copy.deepcopy(LIVING["sec-l3"])
+    changed["body"]["props"]["rows"][0][3] = "changed: the order gains a field"
+    changed["change"] = {"cause": "answer", "text": "the order gains a field", "card": "a-entities"}
+    world.build(started, {**round_of(aspect_card("relations")), "sections": [changed]})
+    section = next(entry for entry in world.doc(started)["sections"] if entry["id"] == "sec-l3")
+    assert [line["round"] for line in section["changes"]] == [1, 2]
+
+
+def test_a_version_1_page_needs_no_living_section(tmp_path):
+    path = tmp_path / "d.json"
+    raw_build(path, {**round_of(aspect_card("entities")), "sections": [LIVING["sec-system"], LIVING["sec-l3"]]})
+    doc = json.loads(path.read_text("utf-8"))
+    doc["schema"] = "afkv2.page/1"
+    doc.pop("sections")
+    path.write_text(json.dumps(doc), "utf-8")
+    answer = dr.build_design_round.original(path, SESSION, round_of(aspect_card("entities")), replace=True)
+    assert answer["items"] == ["a-entities"] and answer["section_order"] == []
 
 
 def test_next_counts_the_phases(world):
@@ -495,6 +560,14 @@ def test_a_row_of_another_kind_or_shape_is_refused(world):
     assert world.run("row", expect=1, log=started["log"], kind="Premise", text="no arrow")["error"]["code"] == "bad-row"
 
 
+def test_a_half_read_premise_is_pending_with_its_citation(world):
+    started = world.run("start", ticket_key="PROJ-1")
+    world.run("row", log=started["log"], kind="Premise", text="a run keeps its creator → pending (Base.java:12 read)")
+    text = (world.spec / "GRILL-LOG.md").read_text("utf-8")
+    assert "- Premise: a run keeps its creator → pending (Base.java:12 read)" in text
+    assert design_files.PREMISE.findall(text) == [("a run keeps its creator", "pending")]
+
+
 def test_a_takeover_row_is_one_row_per_takeover(world):
     started = world.run("start", ticket_key="PROJ-1")
     for text in ("R2 · 2026-11-04T10:00:00Z", "R2 · 2026-11-04T10:00:00Z", "R5 · 2026-11-05T09:30:00Z"):
@@ -717,7 +790,7 @@ def test_every_format_placeholder_would_fail_the_gate():
 def test_the_template_is_the_home_of_the_section_list():
     headings = design_files.sdd_headings()
     assert headings[0] == "§0 Binding Contract" and "§9b External Seams & Failure Affordance" in headings
-    assert headings[-1] == "§14 L9 — Implementation Seams & Change Impact"
+    assert headings[-1] == "§15 Requirements Trace"
     for layer, label in dr.group_rows("layer"):
         assert any(heading.endswith(f"{layer} — {label}") for heading in headings), layer
 
