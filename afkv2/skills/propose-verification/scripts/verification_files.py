@@ -551,7 +551,7 @@ def _render(ticket, app_line, rows, exempt, boundaries, walked=None, examples=()
     criteria, walked_examples = walked or ([], [])
     return "\n".join([
         f"# Verification plan — {ticket}", "", "> Parent PRD: PRD.md", "> Parent SDD: SDD.md", f"> App: {app_line}",
-        f"> Last updated: {today}", "", f"## {COVERAGE_HEADING}", "", _coverage_line(criteria, walked_examples), "",
+        "> Proofs: 1", f"> Last updated: {today}", "", f"## {COVERAGE_HEADING}", "", _coverage_line(criteria, walked_examples), "",
         _table(COVERAGE_COLUMNS, _coverage_lines(criteria)), "", f"## {EXAMPLES_HEADING}", "",
         _table(EXAMPLE_COLUMNS, [[entry["example"], entry["rows"], entry["gap"], entry["alternative"]]
                                  for entry in examples]), "", f"## {ALGORITHMS_HEADING}", "",

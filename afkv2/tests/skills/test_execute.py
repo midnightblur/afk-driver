@@ -784,3 +784,93 @@ def test_a_test_first_unit_test_names_no_plan_row_only_beside_a_unit_row_that_re
               "no_test": []}
     assert walk._row_failures("0001-a", contract, record) == []
     assert row_codes(record) == [("test-no-row", "—")]
+
+
+# --- the proofs and the test report ---------------------------------------------------------------------------------
+
+sys.path.insert(0, str(AFKV2 / "scripts"))
+import proof_rule  # noqa: E402
+
+
+@pytest.mark.parametrize("level, files, expected", [
+    ("api", ["req.json", "res.json"], None),
+    ("api", [], "0 proof files"),
+    ("integration", ["rows.csv"], None),
+    ("ui-e2e", ["1.png", "2.png"], None),
+    ("acceptance", ["1.png", "out.json"], "1 picture"),
+    ("ui-e2e", ["1.png", "2.png", "3.png", "4.png"], "4 proof files"),
+    ("unit", [], None),
+    ("static", [], None),
+])
+def test_a_planned_test_writes_1_to_3_proofs_by_its_level(level, files, expected):
+    found = proof_rule.problem(level, files)
+    assert (found is None) if expected is None else (expected in found), found
+
+
+def test_the_proofs_rule_holds_only_on_a_plan_that_says_so():
+    assert proof_rule.required("# V\n\n> App: config\n> Proofs: 1\n")
+    assert not proof_rule.required("# V\n\n> App: config\n")
+
+
+import subtask_report  # noqa: E402
+
+PY_CMD = f'"{sys.executable}"'
+REPORT_CHECKS = {
+    "ok.py": "print('ok')\n",
+    "rows.py": "import os, pathlib\npathlib.Path(os.environ['AFKV2_EVIDENCE'], 'rows.csv').write_text('id,total\\n1,1250\\n')\n",
+}
+
+
+def report_run(tmp_path, monkeypatch, proofs=True, second="ok.py"):
+    rows = (f"| static | — | `git --version` | it builds |\n| unit | — | `{PY_CMD} checks/ok.py` | the rule |\n"
+            f"| integration | VR-001 | `{PY_CMD} checks/rows.py` | the store keeps it |\n"
+            f"| integration | VR-002 | `{PY_CMD} checks/{second}` | the store reads it |\n"
+            f"| api | VR-003 | `{PY_CMD} checks/ok.py` | the answer |")
+    built = plan_fixture.build(tmp_path, {"0001-a": rows_contract("0001-a", rows)}, header_extra="> Rules: 2")
+    files = {f"checks/{name}": text for name, text in REPORT_CHECKS.items()}
+    files["docs/VERIFICATION.md"] = "# Verification plan\n\n> App: config\n" + ("> Proofs: 1\n" if proofs else "")
+    for name, text in files.items():
+        (built.work / name).parent.mkdir(parents=True, exist_ok=True)
+        (built.work / name).write_text(text, encoding="utf-8")
+    git(built.work, "add", "-A")
+    git(built.work, "commit", "-qm", "checks")
+    monkeypatch.chdir(built.work)
+    return built
+
+
+def report(built):
+    try:
+        return subtask_report.VERBS["run"]({"plan": str(built.plan), "subtask": "0001-a"})
+    except Refusal as refusal:
+        return envelope.fail(refusal.code, refusal.reason, **refusal.extra)
+
+
+def test_the_report_runs_each_low_row_and_refuses_a_planned_pass_with_no_proof(tmp_path, monkeypatch):
+    built = report_run(tmp_path, monkeypatch)
+    answer = report(built)
+    assert code_of(answer) == "report-failed"
+    assert [(item["row"], item["code"]) for item in answer["error"]["failures"]] == [("VR-002", "proof")]
+    stored = json.loads((built.plan / "review" / "0001-a.report.json").read_text(encoding="utf-8"))
+    assert stored["head"] == git(built.work, "rev-parse", "HEAD") and stored["proofs"] is True
+    assert [(row["tier"], row["plan_rows"], row["result"]) for row in stored["rows"]] == [
+        ("static", [], "pass"), ("unit", [], "pass"), ("integration", ["VR-001"], "pass"),
+        ("integration", ["VR-002"], "fail"), ("api", ["VR-003"], "end gate")]
+    proof = stored["rows"][2]["evidence"][0]
+    assert proof["path"].endswith("rows.csv") and len(proof["sha256"]) == 64
+    text = (built.plan / "review" / "0001-a.report.md").read_text(encoding="utf-8")
+    assert "| integration | VR-001 | pass |" in text and "rows.csv" in text and "| api | VR-003 | end gate |" in text
+    assert [item["code"] for item in subtask_report.done_failures(built.plan, "0001-a")] == ["test-report-failed"]
+
+
+def test_a_passed_report_at_head_lets_the_subtask_finish(tmp_path, monkeypatch):
+    built = report_run(tmp_path, monkeypatch, second="rows.py")
+    assert report(built)["ok"]
+    assert subtask_report.done_failures(built.plan, "0001-a") == []
+    built.commit_code("src/later.py", "x = 1\n", "[0001-a] later")
+    assert [item["code"] for item in subtask_report.done_failures(built.plan, "0001-a")] == ["test-report-stale"]
+
+
+def test_a_plan_with_no_proofs_line_needs_no_report_and_no_proof(tmp_path, monkeypatch):
+    built = report_run(tmp_path, monkeypatch, proofs=False)
+    assert subtask_report.done_failures(built.plan, "0001-a") == []
+    assert report(built)["ok"]

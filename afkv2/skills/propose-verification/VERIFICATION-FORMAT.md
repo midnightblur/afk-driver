@@ -52,6 +52,7 @@ The level of a row is its highest-value level ([LEVELS.md](LEVELS.md)). A row th
 > Parent PRD: PRD.md
 > Parent SDD: SDD.md
 > App: config · proven at <proven_head> on <proven_at>
+> Proofs: 1
 > Last updated: <date>
 
 ## Coverage
@@ -87,7 +88,7 @@ The level of a row is its highest-value level ([LEVELS.md](LEVELS.md)). A row th
 |----------|---------------|------|--------|
 ```
 
-`write` derives the Coverage section: 1 row per active criterion, with its live rows and their levels; `Proof` is `covered`, `accepted lower level: <the lower: status>` or `no user-visible outcome: <why>`. A file written before a section existed reads that section as empty. `> App: none · <card id>` replaces the config line when the build has no live app. An empty cell holds `—`. A `|` inside a cell is `\|`. Readers read the columns by header name, so a new column goes at the right end.
+`> Proofs: 1`: each test of a plan row writes 1 to 3 proof files by [../execute/PROOFS.md](../execute/PROOFS.md); a file with no such line keeps the log as its only proof. `write` derives the Coverage section: 1 row per active criterion, with its live rows and their levels; `Proof` is `covered`, `accepted lower level: <the lower: status>` or `no user-visible outcome: <why>`. A file written before a section existed reads that section as empty. `> App: none · <card id>` replaces the config line when the build has no live app. An empty cell holds `—`. A `|` inside a cell is `\|`. Readers read the columns by header name, so a new column goes at the right end.
 
 ## Refusals of write
 

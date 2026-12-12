@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "execute" / "script
 
 import start_gate  # noqa: E402
 import tdd_log  # noqa: E402
+import subtask_report  # noqa: E402
 from plan_contract import PLUGIN, dependents, plan_file, read_contract, read_text, read_tracker, rules_of, write_atomic, write_status  # noqa: E402
 from start_gate import RUN_SUFFIX, git_line, run_branch_of  # noqa: E402
 from tracker import envelope  # noqa: E402
@@ -458,6 +459,7 @@ def _finish_failures(plan, subtask, record, change):
     failures.extend(tdd_log.verdict(plan, subtask, base))
     if rules_of(read_text(plan_file(plan))) == 2:
         failures.extend(_row_failures(subtask, read_contract(plan, subtask), tdd_log.record(plan, subtask)))
+        failures.extend(subtask_report.done_failures(plan, subtask))
     branch = _git(".", "rev-parse", "--abbrev-ref", "HEAD")
     if git_line(".", "rev-parse", f"origin/{branch}") != _git(".", "rev-parse", "HEAD"):
         failures.append({"code": "not-pushed", "reason": f"HEAD is not the head of origin/{branch}"})

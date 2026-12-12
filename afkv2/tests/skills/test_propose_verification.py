@@ -771,3 +771,10 @@ def test_the_coverage_proof_names_a_criterion_proven_only_at_an_accepted_lower_l
     text = (repo / "docs" / TICKET / "VERIFICATION.md").read_text(encoding="utf-8")
     assert "| AC-001 | VR-001 | integration | accepted lower level: lower: ui-e2e to integration · c-low |" in text
     assert "| AC-002 | VR-002 | api | covered |" in text
+
+
+def test_the_written_file_switches_the_proofs_rule_on(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    write(repo, plan())
+    head = (repo / "docs" / TICKET / "VERIFICATION.md").read_text(encoding="utf-8").split("## ", 1)[0]
+    assert "\n> Proofs: 1\n" in head

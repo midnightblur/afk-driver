@@ -9,7 +9,7 @@ The rules for each draft, each critique and the reconciled plan. The row fields 
 - Give each user-visible acceptance criterion at least 1 active high-level row. List each criterion with no user-visible outcome under `internal`, with why.
 - Map each active worked example of the PRD to the rows that run its data. An example no row can run is a gap: name why, and the best alternative proof.
 - Give each row its highest-value level ([LEVELS.md](LEVELS.md)). Never pick a higher level for comfort, and never a lower level that cannot see the outcome.
-- Name the data and the environment of each row. `then` is what you should see, so a judge can compare to it.
+- Name the data and the environment of each row. `then` is what you should see, so a judge can compare to it, and what its proofs show ([../execute/PROOFS.md](../execute/PROOFS.md)).
 - List each service boundary that the change crosses. The repository has a contract test there: add or update an active `contract` row. It has none: propose a ticket to set one up, and keep an active `api` row or higher as the floor.
 
 ## Critical algorithms
