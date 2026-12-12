@@ -774,3 +774,13 @@ UNCHANGED = "['/api/orders', '--path=/v1/x']"
 def test_a_tdd_command_gets_its_posix_path_arguments_unchanged():
     code, tail = tdd_log._run(PROBE)
     assert code == 0 and UNCHANGED in tail
+
+
+def test_a_test_first_unit_test_names_no_plan_row_only_beside_a_unit_row_that_reads_none():
+    """A unit test of test-first work has no plan row: VERIFICATION.md plans no unit row outside a critical algorithm."""
+    rows = PLAN_ROWS + "\n| unit | — | `git status --short` | test-first work |"
+    contract = plan_contract.Contract("0001-a", plan_contract.sections_of(rows_contract("0001-a", rows)))
+    record = {"cycles": [cycle("VR-001"), cycle("VR-002"), cycle("VR-003"), cycle("VR-004", level="high"), cycle("—")],
+              "no_test": []}
+    assert walk._row_failures("0001-a", contract, record) == []
+    assert row_codes(record) == [("test-no-row", "—")]

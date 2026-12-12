@@ -426,8 +426,10 @@ def _own_commits(subtask, base):
 
 def _row_failures(subtask, contract, record):
     """The done row checks of a `> Rules: 2` plan: each plan row of the contract has a test or a no-test entry of
-    its own, each low row a green, and each test a plan row of the contract (PRD AC-008, AC-023; SDD §6 I-5)."""
+    its own, each low row a green, and each test a plan row of the contract (PRD AC-008, AC-023; SDD §6 I-5). A test
+    of test-first work names `—`, beside a `unit` row of the contract that names no plan row."""
     rows, cycles = tdd_log.plan_rows(contract), record["cycles"]
+    test_first = tdd_log.has_test_first_row(contract)
     covered = {entry.get("row") for entry in record["no_test"]}
     failures = []
     for row, level in rows.items():
@@ -439,7 +441,7 @@ def _row_failures(subtask, contract, record):
         elif level == "low" and not any(cycle["green"] for cycle in own):
             failures.append({"code": "row-not-green", "row": row, "reason": f"low-level plan row {row} has no green test"})
     for cycle in cycles:
-        if cycle.get("row") not in rows:
+        if cycle.get("row") not in rows and not (test_first and str(cycle.get("row") or "").lower() in tdd_log.NO_ROW):
             failures.append({"code": "test-no-row", "row": cycle.get("row"),
                              "reason": f"VC-5: the test of {cycle['behavior']} names {cycle.get('row') or 'no plan row'}, which is no plan row of {subtask}"})
     return failures

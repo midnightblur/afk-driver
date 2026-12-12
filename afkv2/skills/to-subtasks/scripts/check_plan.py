@@ -101,7 +101,7 @@ TRACKER_HEADING = "## Progress tracker"
 TIER_COLUMN, PLAN_ROW_COLUMN, CHECK_COLUMN, PROVES_COLUMN = "Tier", "Plan row", "Check", "Proves"
 VERIFICATION = "VERIFICATION.md"
 VERIFY = "/afkv2:propose-verification"
-NO_PLAN_ROW_TIERS = {"static"}
+NO_PLAN_ROW_TIERS = {"static", "unit"}  # the build gate and test-first work; VERIFICATION.md plans neither
 TIER_ALIASES = {"e2e": "ui-e2e", "browser": "ui-e2e", "e2e/browser": "ui-e2e"}
 
 

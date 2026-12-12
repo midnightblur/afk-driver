@@ -4,11 +4,23 @@ The rules for each draft, each critique and the reconciled plan. The row fields 
 
 ## The draft
 
-- Go from high to low. Per story: its user journeys (`ui-e2e`), its API scenarios (`api`), then the low-level rows.
+- Go from high to low. Per story: each agreed acceptance criterion, then its user journeys (`ui-e2e`), its API scenarios (`api`), then its `integration` and `contract` rows.
+- Plan no `unit` row and no `static` row, except for a critical algorithm ([LEVELS.md](LEVELS.md)).
 - Give each user-visible acceptance criterion at least 1 active high-level row. List each criterion with no user-visible outcome under `internal`, with why.
+- Map each active worked example of the PRD to the rows that run its data. An example no row can run is a gap: name why, and the best alternative proof.
 - Give each row its highest-value level ([LEVELS.md](LEVELS.md)). Never pick a higher level for comfort, and never a lower level that cannot see the outcome.
 - Name the data and the environment of each row. `then` is what you should see, so a judge can compare to it.
 - List each service boundary that the change crosses. The repository has a contract test there: add or update an active `contract` row. It has none: propose a ticket to set one up, and keep an active `api` row or higher as the floor.
+
+## Critical algorithms
+
+Read the SDD for each algorithm whose result a reader cannot check by eye, or whose inputs are too many for a few examples: an ordering, a layout, a derivation, a walk of a graph, a calculation of money or time. For each, give:
+
+- the SDD section that designs it, and why it is critical;
+- reference cases: inputs with a known answer, worked by hand;
+- generated inputs, when the input space is large: their range and their shape;
+- the invariants that hold on every input;
+- its rows: a `unit` row for the reference cases and the invariants, and a row at the level where its result shows.
 
 ## The critique
 
@@ -16,7 +28,9 @@ Write what you would change in the other plan, and why, 1 point each. Flag at le
 
 - a row whose level is not its highest-value level;
 - a test that repeats a cheaper test just as faithfully;
-- a user-visible criterion with no high-level row;
+- a user-visible criterion with no high-level row, or a worked example with no row and no named gap;
+- a critical algorithm the plan misses, or one with no invariants or no reference cases;
+- a `unit` or `static` row that no critical algorithm needs;
 - a boundary with no contract row, or with no ticket and no API floor;
 - a row with no data, no environment, or a `then` a judge cannot compare to.
 

@@ -1,6 +1,6 @@
 ---
 name: propose-verification
-description: /afkv2:propose-verification — turns a settled PRD and SDD into a verification plan. Claude and Codex each draft and critique a plan, the developer steers it on the page, the live build is proven, and the skill writes VERIFICATION.md. Use when the design is settled and the feature needs a verification plan, or to change one.
+description: /afkv2:propose-verification — turns a settled PRD and SDD into a verification plan from the integration level up to acceptance. Claude and Codex each draft and critique a plan, the page walks the developer through each agreed criterion, worked example and critical algorithm with its tests and levels and a coverage proof, the developer signs it section by section, the live build is proven, and the skill writes VERIFICATION.md. Use when the design is settled and the feature needs a verification plan, or to change one.
 ---
 
 # /afkv2:propose-verification
@@ -32,9 +32,9 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/scripts/verification_files.py" start --ticket "<ticket key>" [--target "<target branch>"]
    ```
 
-   Pass `--target` when the feature merges into a branch other than the default branch. `missing-input`: stop and show `missing` and `writer`. The answer holds `spec_dir`, `prd`, `sdd`, `log`, `requirement_adrs`, `design_adrs`, `verification`, `verification_exists`, `prototype`, `prototype_exists`, `doc`, `session`, `resume`, `raw_file` and `live`. `resume` true and no file at `doc`: the session stopped in step 3; go to step 3, and continue by the stage of its state file. `resume` true with a file at `doc`: take the page over by `/afkv2:use-lavish` "Take over a page" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)), read `doc`, honour every steer in it, and continue at step 4. `verification_exists` true: this session changes a plan; read `verification`, keep every row id, and retire a row in place, never drop it.
+   Pass `--target` when the feature merges into a branch other than the default branch. `missing-input`: stop and show `missing` and `writer`. The answer holds `spec_dir`, `prd`, `sdd`, `log`, `requirement_adrs`, `design_adrs`, `verification`, `verification_exists`, `prototype`, `prototype_exists`, `doc`, `session`, `resume`, `raw_file` and `live`. `resume` true and no file at `doc`: the session stopped in step 3; go to step 3, and continue by the stage of its state file. `resume` true with a file at `doc`: take the page over by `/afkv2:use-lavish` "Take over a page" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)), read `doc`, honour every steer in it, and continue at step 4. `verification_exists` true: this session changes a plan; read `verification`, keep every row id, and retire a row in place, never drop it. Retire each live `unit` and `static` row with `retired: <why>` by [LEVELS.md](LEVELS.md), unless a critical algorithm keeps a unit row.
 
-2. **Read the input and the code.** Read `prd`, `sdd`, both ADR folders, `log` and the page documents in `<spec_dir>/pages/`. `prototype_exists` true: read `prototype`, and derive `ui-e2e` and `acceptance` rows from each `reachable` row of its Coverage table; each row traces its screen path by the existing `story` and `criteria` columns, with no new column. Start the code reading in background subagents: the tests that exist per level, the contract tests per service boundary that the change crosses, and how the app starts, where it answers and how it stops. Done when each acceptance criterion and each boundary has the facts its rows need.
+2. **Read the input and the code.** Read `prd`, `sdd`, both ADR folders, `log` and the page documents in `<spec_dir>/pages/`. `prototype_exists` true: read `prototype`, and derive `ui-e2e` and `acceptance` rows from each `reachable` row of its Coverage table; each row traces its screen path by the existing `story` and `criteria` columns, with no new column. Start the code reading in background subagents: the tests that exist per level, the contract tests per service boundary that the change crosses, and how the app starts, where it answers and how it stops. List the worked examples of the PRD and the critical algorithms of the SDD by [DRAFT.md](DRAFT.md) "Critical algorithms". Done when each acceptance criterion, each worked example, each critical algorithm and each boundary has the facts its rows need.
 
 3. **Draft by 2 proposers.** Run `plan`. It starts nothing.
 
@@ -71,7 +71,22 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    A refusal coded `no-herdr`, `worktree-failed`, `herdr-failed`, `not-submitted`, `pane-gone` or `no-draft` is a proposer failure: run `cleanup`, and draft alone. `cleanup-failed` lists each pane and worktree in `left`: close or delete each by the playbook, then run `cleanup` again. On a resume, read `stage` in `<doc stem>.proposers.json` beside `doc`, and run the next verb: `planned` `start`, `drafting` `wait`, `drafted` `critique`, `critiquing` `wait`, `critiqued` R-4, `failed` `cleanup`.
 
-4. **Work one round.** Load the page rules of `/afkv2:use-lavish` ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)) and the page guide `/afkv2:visualize` ([../visualize/SKILL.md](../visualize/SKILL.md)). The page shows the whole plan from high to low: per story, its user journeys and API scenarios, then the low-level rows; each row with its level, its data and its environment. A fork card holds each point still in dispute. The live build card of step 5 joins the first round that needs it. Write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps` and `replies` when they change. You never write page HTML. Done when every item carries a decision, or names why you could not take it.
+4. **Work one round.** Load the page rules of `/afkv2:use-lavish` ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)) and the page guide `/afkv2:visualize` ([../visualize/SKILL.md](../visualize/SKILL.md)). Write the draft plan file by [VERIFICATION-FORMAT.md](VERIFICATION-FORMAT.md) "The plan file", then run `coverage`. It refuses no gap: it answers each active criterion with its text, its live rows and its state, each active worked example with its rows or its gap, and `gaps`.
+
+   ```sh step=coverage
+   <python> "<this skill's folder>/scripts/verification_files.py" coverage --spec-dir "<spec dir>" --plan "<plan file>"
+   ```
+
+   The page shows the whole plan from its answer, top down, in this order:
+
+   | Card | Kind | Holds |
+   |------|------|-------|
+   | Coverage proof | `info` | the counts of criteria and worked examples with rows; each id of `gaps`, and each named gap with why and the best alternative proof |
+   | 1 per story | `signoff` | each agreed criterion of the story with its text, then each row that tests it: level, given, when, then, data and environment; then the worked examples of the story with their rows |
+   | Critical algorithms | `signoff` | per algorithm: its design section, why it is critical, its reference cases, generated inputs and invariants, and its rows |
+   | Boundaries and the rest | `signoff` | each boundary with its contract row or its ticket and floor, each criterion with no user-visible outcome and why, and the levels out of the plan by [LEVELS.md](LEVELS.md) |
+
+   A `debate` card holds each point still in dispute. A `signoff` card settles only by the developer's `sign` mark; a note returns it, and the next round carries it with a new card. The live build card of step 5 joins the first round that needs it. Write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps` and `replies` when they change. You never write page HTML. Done when every item carries a decision, or names why you could not take it.
 
 5. **Prove the live build.** By `live` of step 1:
 
@@ -125,7 +140,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/scripts/verification_files.py" sync --doc "<doc>" --log "<log>"
    ```
 
-10. **Write the plan.** Write the plan file by [VERIFICATION-FORMAT.md](VERIFICATION-FORMAT.md) "The plan file", from the page document and the input of step 2 only; ask no new question. Then run `write`. Each refusal of [VERIFICATION-FORMAT.md](VERIFICATION-FORMAT.md) "Refusals of write" is 1 more round or 1 fix of the plan file. Done when the answer is ok.
+10. **Write the plan.** Write the plan file by [VERIFICATION-FORMAT.md](VERIFICATION-FORMAT.md) "The plan file", from the page document and the input of step 2 only; ask no new question. Then run `write`. Each refusal of [VERIFICATION-FORMAT.md](VERIFICATION-FORMAT.md) "Refusals of write" is 1 more round or 1 fix of the plan file; `section-unsigned` is always 1 more round. Done when the answer is ok.
 
     ```sh step=write
     <python> "<this skill's folder>/scripts/verification_files.py" write --spec-dir "<spec dir>" --plan "<plan file>" --doc "<doc>" [--target "<target branch>"]
