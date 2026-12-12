@@ -125,6 +125,12 @@ def test_a_pass_answers_stale_with_the_plan_of_the_run_branch(world, monkeypatch
     assert gate_failures(world, started, expect=0)["stale"] == ["feat-x-run:plan/PLAN.md"]
 
 
+def test_a_pass_answers_stale_with_the_verification_plan_when_it_exists(world):
+    started = walked(world)
+    (world.spec / "VERIFICATION.md").write_text("# Verification\n", "utf-8")
+    assert gate_failures(world, started, expect=0)["stale"] == [(world.spec / "VERIFICATION.md").as_posix()]
+
+
 def test_start_names_no_takeover_for_a_new_or_open_session(world):
     first = world.run("start", ticket_key="PROJ-1")
     assert first["takeover"] is None

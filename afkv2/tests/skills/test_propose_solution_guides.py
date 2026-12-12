@@ -230,6 +230,13 @@ def test_the_finish_names_propose_verification_as_the_next_skill():
     assert (named, verification) == (["propose-verification"], ["to-subtasks"])
 
 
+def test_the_gate_step_tells_each_stale_document_with_the_skill_that_writes_it_again():
+    gate = _step(10)
+    assert "`stale`" in gate and "`changed`" in gate and "each list that is not empty" in gate
+    for document, skill in (("`VERIFICATION.md`", "propose-verification"), ("`plan/PLAN.md`", "to-subtasks")):
+        assert document in gate and f"/afkv2:{skill}" in gate, document
+
+
 def test_the_glossary_chain_puts_propose_verification_between_the_design_and_the_plan():
     glossary = (SKILLS.parent / "GLOSSARY.md").read_text("utf-8")
     chain = re.search(r"^The fixed order of skills that takes a ticket to a merged change: (.*?)\.", glossary, re.M).group(1)

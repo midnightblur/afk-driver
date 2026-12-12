@@ -41,7 +41,7 @@ TAKEOVER_ROW = re.compile(r"^R[1-9][0-9]* · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2
 GATE_PASSED = "- Settled: exit gate passed"
 EXAMPLE_KINDS = ("frequent", "edge", "risky")
 # The documents a later skill writes, as (file, record folder) pairs of the spec folder (decision D-25).
-LATER_WRITERS = (("PRD.md", "adr/requirements"), ("SDD.md", "adr/design"))
+LATER_WRITERS = (("PRD.md", "adr/requirements"), ("SDD.md", "adr/design"), ("VERIFICATION.md", None))
 GENERATED = re.compile(r"^- (Session|Steer): |^- (Settled|Open|Carried|Info): .* · card \S+$")
 
 

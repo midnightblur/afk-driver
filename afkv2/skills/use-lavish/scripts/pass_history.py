@@ -129,13 +129,13 @@ def run_plan(spec_dir):
 
 def stale(spec_dir, writers):
     """Each later document of the ticket that exists. `writers` holds (file name, record folder) pairs, both relative
-    to `spec_dir`. An entry is a file path, or the git spec `<run branch>:plan/PLAN.md` (read it with `git show`), with
+    to `spec_dir`; the folder is None for a document with no records. An entry is a file path, or the git spec `<run branch>:plan/PLAN.md` (read it with `git show`), with
     ` (not checked: <reason>)` when git did not answer."""
     spec_dir = Path(spec_dir)
     found = []
     for name, folder in writers:
         found += [path for path in [spec_dir / name] if path.is_file()]
-        found += sorted((spec_dir / folder).glob("*.md"))
+        found += sorted((spec_dir / folder).glob("*.md")) if folder else []
     plan = run_plan(spec_dir)
     return [path.as_posix() for path in found] + ([plan] if plan else [])
 
