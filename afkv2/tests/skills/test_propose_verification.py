@@ -93,7 +93,8 @@ def row(rid, criteria, level, **extra):
 def plan(**extra):
     base = {"ticket": TICKET, "app": "config",
             "rows": [row("VR-001", ["AC-001"], "ui-e2e"), row("VR-002", ["AC-002"], "api"),
-                     row("VR-003", ["AC-004"], "unit"), row("VR-004", [], "static")],
+                     row("VR-003", ["AC-004"], "integration"),
+                     row("VR-004", [], "static", status="retired: the build gate of each subtask runs it")],
             "internal": [{"criterion": "AC-004", "why": "a storage detail no user sees"}],
             "boundaries": []}
     return {**base, **extra}
@@ -244,7 +245,8 @@ def test_a_lower_level_needs_the_developers_mark(repo):
 
 def test_a_lower_level_below_high_still_covers_its_criterion(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
-    rows = [row("VR-001", ["AC-001"], "unit", status="lower: ui-e2e to unit · c-low"), row("VR-002", ["AC-002"], "api")]
+    rows = [row("VR-001", ["AC-001"], "integration", status="lower: ui-e2e to integration · c-low"),
+            row("VR-002", ["AC-002"], "api")]
     write(repo, plan(rows=rows), doc_with("c-low"))
 
 
@@ -471,7 +473,8 @@ def test_a_retired_row_covers_no_boundary(repo):
 
 def test_a_lower_row_from_a_low_level_covers_no_criterion(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
-    rows = [row("VR-001", ["AC-001"], "unit", status="lower: integration to unit · c-low"), row("VR-002", ["AC-002"], "api")]
+    rows = [row("VR-001", ["AC-001"], "integration", status="lower: contract to integration · c-low"),
+            row("VR-002", ["AC-002"], "api")]
     refused("ac-no-high-row", repo, plan(rows=rows), doc_with("c-low"))
 
 
@@ -483,7 +486,7 @@ def test_a_lower_row_holds_its_to_level():
 
 def test_a_retired_row_may_name_a_retired_criterion(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
-    rows = [*plan()["rows"], row("VR-005", ["AC-003"], "unit", status="retired: merged into AC-001")]
+    rows = [*plan()["rows"], row("VR-005", ["AC-003"], "integration", status="retired: merged into AC-001")]
     write(repo, plan(rows=rows))
 
 
@@ -602,3 +605,176 @@ def test_the_written_file_has_the_fixed_header_and_app_line(repo):
     text = Path(write(repo, plan())["verification"]).read_text(encoding="utf-8")
     assert "| Id | Criteria | Story | Given | When | Then | Level | Tier | Data | Environment | Status |" in text
     assert f"> App: config · proven at {proven} on 2026-11-11" in text
+
+
+# --- the plan levels: unit tests come with test-first work, static checks with the build gate ---------------------
+
+EXAMPLES = """
+## Worked examples
+
+### WE-01 — frequent: an order of 2 lines
+
+### WE-02 — edge: an empty order
+
+### WE-03 — retired: merged into WE-01
+"""
+
+
+def algorithm(**extra):
+    base = {"name": "Order total rounding", "design": "SDD section 5", "why": "a wrong cent loses money",
+            "reference": "3 orders with known totals", "generated": "random line lists of 0 to 50 lines",
+            "invariants": "the total is the sum of the lines, in cents", "rows": ["VR-003"]}
+    return {**base, **extra}
+
+
+def with_examples(repo):
+    prd = repo / "docs" / TICKET / "PRD.md"
+    prd.write_text(prd.read_text(encoding="utf-8") + EXAMPLES, encoding="utf-8")
+
+
+@pytest.mark.parametrize("level, status", [("unit", "active"), ("static", "active"),
+                                           ("unit", "lower: integration to unit · c-low")])
+def test_a_live_row_below_the_plan_levels_refuses_level_not_planned(repo, level, status):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    rows = [*plan()["rows"][:2], row("VR-003", ["AC-004"], level, status=status)]
+    assert "retire" in refused("level-not-planned", repo, plan(rows=rows), doc_with("c-low")).reason
+
+
+def test_a_retired_unit_or_static_row_keeps_its_id(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    rows = [*plan()["rows"], row("VR-005", ["AC-004"], "unit", status="retired: unit tests come with test-first work")]
+    write(repo, plan(rows=rows))
+    assert vf.PLAN_LEVELS == ("integration", "contract", "api", "ui-e2e", "acceptance")
+
+
+def test_a_unit_row_is_planned_only_for_a_critical_algorithm(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    rows = [*plan()["rows"], row("VR-005", ["AC-004"], "unit")]
+    refused("level-not-planned", repo, plan(rows=rows))
+    write(repo, plan(rows=rows, algorithms=[algorithm(rows=["VR-005"])]))
+    static = [*plan()["rows"], row("VR-005", [], "static")]
+    refused("level-not-planned", repo, plan(rows=static, algorithms=[algorithm(rows=["VR-005"])]))
+
+
+# --- the worked examples of the PRD ----------------------------------------------------------------------------
+
+def test_each_active_worked_example_maps_to_a_live_row_or_a_named_gap(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    with_examples(repo)
+    assert "WE-01" in refused("example-uncovered", repo, plan()).reason
+    one = [{"example": "WE-01", "rows": ["VR-001"]}]
+    assert "WE-02" in refused("example-uncovered", repo, plan(examples=one)).reason
+    gap = {"example": "WE-02", "gap": "an empty order cannot be saved", "alternative": "VR-002 proves the refusal"}
+    write(repo, plan(examples=[*one, gap]))
+    read = vf.read_verification(repo / "docs" / TICKET / "VERIFICATION.md")
+    assert read["examples"] == [{"example": "WE-01", "rows": ["VR-001"], "gap": None, "alternative": None},
+                                {"example": "WE-02", "rows": [], "gap": gap["gap"], "alternative": gap["alternative"]}]
+
+
+@pytest.mark.parametrize("entry, code", [
+    ({"example": "WE-09", "rows": ["VR-001"]}, "example-unknown"),
+    ({"example": "WE-02", "rows": ["VR-004"]}, "example-uncovered"),
+    ({"example": "WE-02", "rows": ["VR-099"]}, "example-uncovered"),
+    ({"example": "WE-02", "gap": "no way to test it"}, "bad-payload"),
+    ({"example": "WE-02", "rows": ["VR-001"], "gap": "x", "alternative": "y"}, "bad-payload"),
+])
+def test_a_bad_example_entry_refuses(repo, entry, code):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    with_examples(repo)
+    refused(code, repo, plan(examples=[{"example": "WE-01", "rows": ["VR-001"]}, entry]))
+
+
+def test_a_prd_with_no_worked_examples_needs_no_example_entry(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    write(repo, plan())
+
+
+# --- the critical algorithms ----------------------------------------------------------------------------------
+
+def test_each_critical_algorithm_needs_a_live_row_and_its_strategy(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    refused("algorithm-uncovered", repo, plan(algorithms=[algorithm(rows=["VR-004"])]))
+    refused("algorithm-uncovered", repo, plan(algorithms=[algorithm(rows=[])]))
+    refused("bad-payload", repo, plan(algorithms=[algorithm(invariants=" ")]))
+    refused("bad-payload", repo, plan(algorithms=[{**algorithm(), "owner": "x"}]))
+    write(repo, plan(algorithms=[algorithm(generated=None)]))
+    read = vf.read_verification(repo / "docs" / TICKET / "VERIFICATION.md")
+    assert read["algorithms"] == [algorithm(generated=None)]
+
+
+# --- the coverage proof ---------------------------------------------------------------------------------------
+
+def test_the_written_file_proves_the_coverage_of_each_criterion_and_example(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    with_examples(repo)
+    examples = [{"example": "WE-01", "rows": ["VR-001", "VR-002"]},
+                {"example": "WE-02", "gap": "an empty order cannot be saved", "alternative": "VR-002"}]
+    write(repo, plan(examples=examples))
+    text = (repo / "docs" / TICKET / "VERIFICATION.md").read_text(encoding="utf-8")
+    assert "> Coverage: 2 of 2 user-visible criteria have a live high-level row; 1 has no user-visible outcome; " \
+           "1 of 2 worked examples has rows, 1 is a named gap" in text
+    assert "| AC-001 | VR-001 | ui-e2e | covered |" in text
+    assert "| AC-004 | VR-003 | integration | no user-visible outcome: a storage detail no user sees |" in text
+    assert "AC-003" not in text.split("## Coverage", 1)[1].split("## ", 1)[0]
+
+
+def test_coverage_answers_the_walk_and_each_gap_without_refusing(repo):
+    with_examples(repo)
+    rows = [row("VR-001", ["AC-001"], "ui-e2e"), row("VR-002", ["AC-002"], "integration")]
+    answer = vf.coverage(repo / "docs" / TICKET, plan(rows=rows, examples=[{"example": "WE-01", "rows": ["VR-001"]}]))
+    by_id = {entry["criterion"]: entry for entry in answer["criteria"]}
+    assert by_id["AC-001"]["state"] == "covered" and by_id["AC-001"]["rows"][0]["id"] == "VR-001"
+    assert by_id["AC-001"]["text"] == "The list page → shows each order with its total."
+    assert by_id["AC-002"]["state"] == "gap" and by_id["AC-004"]["state"] == "internal"
+    assert "AC-003" not in by_id
+    assert [entry["example"] for entry in answer["examples"]] == ["WE-01", "WE-02"]
+    assert answer["examples"][1]["state"] == "gap"
+    assert answer["gaps"] == ["AC-002", "WE-02"]
+
+
+# --- the sign-off of each section -----------------------------------------------------------------------------
+
+def signoff_doc(*cards):
+    items = [{"id": "c-none", "kind": "confirm", "state": "settled_by_mark", "title": "t",
+              "settled": {"by": "mark", "round": 1, "signal": "accept"}}]
+    for card_id, signed, carries in cards:
+        item = {"id": card_id, "kind": "signoff", "state": "settled_by_mark" if signed else "open", "title": "t",
+                "carries": carries}
+        if signed:
+            item["settled"] = {"by": "mark", "round": 1, "signal": "sign"}
+        items.append(item)
+    return {"schema": "afkv2.page/2", "notes": [], "rounds": [{"n": 1, "items": items}]}
+
+
+def test_each_section_card_needs_the_developers_sign_mark(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    assert "s-story-1" in refused("section-unsigned", repo, plan(), signoff_doc(("s-story-1", False, []))).reason
+    write(repo, plan(), signoff_doc(("s-story-1", False, []), ("s-story-1b", True, ["s-story-1"])))
+
+
+def test_the_round_walks_the_whole_plan_and_asks_a_sign_per_section():
+    skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    walk = skill.split("4. **Work one round.**", 1)[1].split("5. **Prove the live build.**", 1)[0]
+    assert "verification_files.py\" coverage --spec-dir" in walk
+    for card in ("| Coverage proof | `info` |", "| 1 per story | `signoff` |", "| Critical algorithms | `signoff` |"):
+        assert card in walk, card
+    assert "settles only by the developer's `sign` mark" in walk
+    levels = (SKILL_DIR / "LEVELS.md").read_text(encoding="utf-8")
+    assert "Never plan a `static` row" in levels and "Plan a `unit` row only for a critical algorithm" in levels
+
+
+def test_the_coverage_proof_names_a_criterion_proven_only_at_an_accepted_lower_level(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    rows = [row("VR-001", ["AC-001"], "integration", status="lower: ui-e2e to integration · c-low"),
+            row("VR-002", ["AC-002"], "api")]
+    write(repo, plan(rows=rows), doc_with("c-low"))
+    text = (repo / "docs" / TICKET / "VERIFICATION.md").read_text(encoding="utf-8")
+    assert "| AC-001 | VR-001 | integration | accepted lower level: lower: ui-e2e to integration · c-low |" in text
+    assert "| AC-002 | VR-002 | api | covered |" in text
+
+
+def test_the_written_file_switches_the_proofs_rule_on(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    write(repo, plan())
+    head = (repo / "docs" / TICKET / "VERIFICATION.md").read_text(encoding="utf-8").split("## ", 1)[0]
+    assert "\n> Proofs: 1\n" in head

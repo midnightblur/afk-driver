@@ -33,6 +33,7 @@ import afkv2_config  # noqa: E402
 import gate_record  # noqa: E402
 import live_build  # noqa: E402
 import other_provider  # noqa: E402
+import proof_rule  # noqa: E402
 
 GATE_FOLDER = "gate"
 RECORD_FILE = "record.json"
@@ -158,7 +159,7 @@ def _app(plan_text, repo, needed):
             pass  # stop_live kills the process tree in any case
 
 
-def _run_once(row, folder, repo, n):
+def _run_once(row, folder, repo, n, proofs=False):
     name = f"{row['id']}-{n}"
     evidence, log = folder / name, folder / f"{name}.log"
     shutil.rmtree(evidence, ignore_errors=True)
@@ -170,7 +171,9 @@ def _run_once(row, folder, repo, n):
     files = sorted(str(path) for path in evidence.rglob("*") if path.is_file())
     if not files:
         shutil.rmtree(evidence, ignore_errors=True)
-    return {"exit": code, "started": started, "seconds": round(time.monotonic() - clock, 3), "log": str(log), "evidence": files}
+    proof = proof_rule.problem(row["level"], files) if proofs and code == 0 else None
+    return {"exit": code, "started": started, "seconds": round(time.monotonic() - clock, 3), "log": str(log), "evidence": files,
+            **({"proof": proof} if proof else {})}
 
 
 def _argv(command):
@@ -201,9 +204,10 @@ def _run_command(command, repo, output, evidence):
         return -1
 
 
-def _runs(row, folder, repo):
-    first = _run_once(row, folder, repo, 1)
-    return [first] if first["exit"] == 0 else [first, _run_once(row, folder, repo, 2)]
+def _runs(row, folder, repo, proofs=False):
+    """1 run, or 2 when the first failed or passed with proofs that break the rule (skills/execute/PROOFS.md)."""
+    first = _run_once(row, folder, repo, 1, proofs)
+    return [first] if first["exit"] == 0 and not first.get("proof") else [first, _run_once(row, folder, repo, 2, proofs)]
 
 
 def _gate_run(rows, path, head, verification, plan_text, repo):
@@ -211,6 +215,7 @@ def _gate_run(rows, path, head, verification, plan_text, repo):
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, exist_ok=True)
     driver = _driver_proven()
+    proofs = proof_rule.required(Path(verification).read_text(encoding="utf-8"))
     waiting = {row["id"]: _own_waiting(row, driver) for row in rows}
     entries, deadline = [], time.monotonic() + GATE_LIMIT
     with _app(plan_text, repo, needed=not all(waiting.values())) as unreachable:
@@ -219,7 +224,7 @@ def _gate_run(rows, path, head, verification, plan_text, repo):
             reason = waiting[row["id"]] or unreachable or late
             entry = {"row": row["id"], "behavior": row["behavior"], "level": row["level"],
                      "ran": row["command"] or row["check"] or "nothing ran", "lower": row["lower"]}
-            entries.append({**entry, "waiting": reason, "runs": []} if reason else {**entry, "runs": _runs(row, folder, repo)})
+            entries.append({**entry, "waiting": reason, "runs": []} if reason else {**entry, "runs": _runs(row, folder, repo, proofs)})
     try:
         gate_record.write_run(path, lane="medium", head=head, verification=verification, rows=entries)
     except afkv2_config.Refusal as error:
@@ -296,6 +301,9 @@ def _judge_input(plan, record, rows, path, repo, folder):
 
 
 def _why_failed(stored):
+    proof = (stored["runs"][-1] if stored["runs"] else {}).get("proof")
+    if stored["result"] in gate_record.FAILED and proof:
+        return f"its proofs break skills/execute/PROOFS.md: {proof}"
     if stored["result"] == "fail":
         return "it failed twice"
     if stored["result"] == "flaky":

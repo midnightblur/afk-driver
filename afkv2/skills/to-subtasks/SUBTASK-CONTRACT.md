@@ -42,7 +42,8 @@
 | Tier | Plan row | Check | Proves |
 |------|----------|-------|--------|
 | static | — | `<compile or lint command>`; grep each `## Produces` anchor | the code builds; the declared symbols exist |
-| unit | VR-NNN | `<test command>` | <behavior> |
+| unit | — | `<test command>` | <behavior> |
+| integration | VR-NNN | `<test command>` | <behavior across a real boundary> |
 | api | VR-NNN | `<test command>` | <what the user sees> |
 
 ## Context excerpts
@@ -71,7 +72,7 @@ If a binding decision in the SDD or an ADR is wrong, cannot be built or contradi
 | `Produces`, `Consumes` | A `Consumes` line names a `Produces` bullet of a subtask with a lower number, word for word. Two subtasks never produce one anchor. | `check_plan.py` (a) |
 | grep anchor | At least 12 characters, not a bare keyword, and at most 1 match in its file. | `check_plan.py` (b) |
 | `Verification` columns | Readers read the columns by header name: `Tier`, `Plan row`, `Check`, `Proves`. A plan with no `> Rules: 2` line may keep the old table without `Plan row`. | `check_plan.py`; `plan_contract.py` of `/afkv2:autopilot` |
-| `Plan row` cell | The `VR-NNN` ids of VERIFICATION.md that the row tests, separated by `,`. Only a `static` row may read `—`. The tier is the level of the row; a lower tier needs a `lower:` row of VERIFICATION.md, which only the developer accepts. | `check_plan.py` on a `> Rules: 2` plan |
+| `Plan row` cell | The `VR-NNN` ids of VERIFICATION.md that the row tests, separated by `,`. Only a `static` or `unit` row may read `—`: the build gate runs static checks, and test-first work writes unit tests. A `unit` row names a `VR-NNN` only when VERIFICATION.md plans it for a critical algorithm. The tier is the level of the row; a lower tier needs a `lower:` row of VERIFICATION.md, which only the developer accepts. | `check_plan.py` on a `> Rules: 2` plan |
 | plan row owner | Each live low-level row (`static`, `unit`, `integration`, `contract`) has 1 subtask. Each live high-level row (`api`, `ui-e2e`, `acceptance`) has 1 test-writing subtask, which names no low-level row. Each user-visible criterion of the PRD has a live high-level row. | `check_plan.py` on a `> Rules: 2` plan |
 | `Verification` check cell | A command in a code span, a method, or `not applicable: <reason>`. A command is POSIX shell syntax: it runs in `/bin/sh`, and in Git Bash on Windows. | `check_plan.py` |
 | a gate the repository cannot run | Write its check cell as `not applicable: <reason>`, with these exact words and a reason. `/afkv2:execute` does not run that row. A live tier (`api`, `e2e`, `browser`, `e2e/browser`, `ui-e2e`, `acceptance`) cannot run when the `> App:` line of PLAN.md reads `none`; `none · <card id>` lets it run ([PLAN-FORMAT.md](PLAN-FORMAT.md)). On a `> Rules: 2` plan a live tier never reads `not applicable:`. A command cannot run when its program is not on the PATH. | `check_plan.py`; lockstep copy of `NOT_APPLICABLE` and `LIVE_TIERS` in `start_gate.py` of `/afkv2:autopilot` |

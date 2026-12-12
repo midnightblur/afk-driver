@@ -6,6 +6,9 @@
   `prototype_exists` is true only when the INDEX.md `Prototype` row says `chosen`; an unsettled file counts as absent.
   The newest session with a page document and no `written` row resumes.
 `verification_files.py sync --doc FILE --log FILE`: copies each new note of the page into this skill's log section.
+`verification_files.py coverage --spec-dir DIR --plan FILE`: the walk of a draft plan for the page, refusing no gap:
+  each active criterion with its text, its live rows and its state (covered, internal or gap), each active worked
+  example with its rows or its named gap, the critical algorithms, and `gaps`: each id with no proof yet.
 `verification_files.py write --spec-dir DIR --plan FILE --doc FILE [--target REF]`: writes VERIFICATION.md.
   Format and refusal codes: VERIFICATION-FORMAT.md. On a pass it writes the INDEX.md row and, for a page with a
   session, the `written` row of the log.
@@ -36,7 +39,7 @@ import afkv2_config  # noqa: E402
 import prd_files  # noqa: E402
 from grill_common import Parser, Refusal, page_documents, read_json, serve, write_text  # noqa: E402
 from page_home import ticket_slug  # noqa: E402
-from round_document import session_notes  # noqa: E402
+from round_document import holds_sign_mark, session_notes  # noqa: E402
 
 SKILL_NAME = "propose-verification"
 DOC_PREFIX = f"{SKILL_NAME}-"
@@ -53,6 +56,19 @@ GIT_SECONDS = 60
 
 LEVELS = ("static", "unit", "integration", "contract", "api", "ui-e2e", "acceptance")
 HIGH = frozenset({"api", "ui-e2e", "acceptance"})
+# The levels a live row may hold. A retired row keeps any level of LEVELS, so an older plan retires its rows in place.
+PLAN_LEVELS = ("integration", "contract", "api", "ui-e2e", "acceptance")
+OUT_OF_PLAN = {"unit": "unit tests come with test-first work; only a critical algorithm plans a unit row",
+               "static": "the build gate of each subtask runs the static checks"}
+ALGORITHM_LEVELS = frozenset({"unit"})
+EXAMPLE_ID = re.compile(r"WE-\d{2,}")
+RETIRED_TEXT = re.compile(r"^(?:—\s*)?retired:")
+PLAN_FIELDS = ("ticket", "app", "rows", "internal", "boundaries", "examples", "algorithms")
+ALGORITHM_FIELDS = ("name", "design", "why", "reference", "generated", "invariants", "rows")
+ALGORITHM_COLUMNS = ("Algorithm", "Design", "Why", "Reference cases", "Generated inputs", "Invariants", "Rows")
+ALGORITHM_TEXT = ("name", "design", "why", "reference", "invariants")
+EXAMPLE_COLUMNS = ("Example", "Rows", "Gap", "Alternative")
+COVERAGE_COLUMNS = ("Criterion", "Rows", "Levels", "Proof")
 ROW_ID = re.compile(r"VR-\d{3}")
 CRITERION_ID = re.compile(r"AC-\d{3,}")
 RETIRED = re.compile(r"retired: \S.*")
@@ -60,6 +76,7 @@ LOWER = re.compile(rf"lower: ({'|'.join(LEVELS)}) to ({'|'.join(LEVELS)}) · (\S
 EMPTY = "—"
 
 ROWS_HEADING, INTERNAL_HEADING, BOUNDARIES_HEADING = "Plan rows", "Criteria with no user-visible outcome", "Boundaries"
+COVERAGE_HEADING, EXAMPLES_HEADING, ALGORITHMS_HEADING = "Coverage", "Worked examples", "Critical algorithms"
 COLUMNS = ("Id", "Criteria", "Story", "Given", "When", "Then", "Level", "Tier", "Data", "Environment", "Status")
 FIELDS = ("id", "criteria", "story", "given", "when", "then", "level", "tier", "data", "environment", "status")
 TEXT_FIELDS = ("given", "when", "then")
@@ -298,13 +315,134 @@ def _covers_high(entry):
     return bool(lower) and lower.group(1) in HIGH
 
 
+def _definitions(prd, prefix):
+    """{id: text} of the active ids and the set of retired ids of one PRD family, `AC-` or `WE-`, in file order."""
+    active, retired = {}, set()
+    for identifier, text in prd_files.definitions(Path(prd).read_text("utf-8")):
+        if identifier and identifier.startswith(prefix):
+            if RETIRED_TEXT.match(text.strip()):
+                retired.add(identifier)
+            else:
+                active[identifier] = text.strip().lstrip("—").strip()
+    return active, retired
+
+
 def _criteria(prd):
     """(active ids, retired ids) of the PRD's acceptance criteria."""
-    active, retired = [], set()
-    for identifier, text in prd_files.definitions(Path(prd).read_text("utf-8")):
-        if identifier and identifier.startswith("AC-"):
-            (retired.add(identifier) if text.strip().startswith("retired:") else active.append(identifier))
-    return active, retired
+    active, retired = _definitions(prd, "AC-")
+    return list(active), retired
+
+
+def _check_levels(rows, algorithms):
+    """Refuse a live row below the plan levels; a unit row stays live only when a critical algorithm names it."""
+    named = {rid for entry in algorithms for rid in entry["rows"]}
+    for entry in rows:
+        if not _live(entry) or entry["level"] in PLAN_LEVELS:
+            continue
+        if entry["level"] in ALGORITHM_LEVELS and entry["id"] in named:
+            continue
+        raise Refusal("level-not-planned", f"row {entry['id']}: a live {entry['level']} row is out of the plan: "
+                                           f"{OUT_OF_PLAN[entry['level']]}. Retire it in place with `retired: <why>`")
+
+
+def _check_algorithms(algorithms, rows):
+    if not isinstance(algorithms, list):
+        raise Refusal("bad-payload", f"algorithms is a list of {{{', '.join(ALGORITHM_FIELDS)}}}")
+    by_id = {entry["id"]: entry for entry in rows}
+    checked = []
+    for entry in algorithms:
+        if (not isinstance(entry, dict) or set(entry) != set(ALGORITHM_FIELDS)
+                or not all(_text(entry.get(field)) for field in ALGORITHM_TEXT)
+                or not (entry.get("generated") is None or _text(entry["generated"]))
+                or not isinstance(entry.get("rows"), list) or not all(isinstance(rid, str) for rid in entry["rows"])):
+            raise Refusal("bad-payload", f"algorithm {entry!r}: {{{', '.join(ALGORITHM_FIELDS)}}}, each text, "
+                                         f"`generated` text or null, `rows` a list of row ids")
+        if not any(rid in by_id and _live(by_id[rid]) for rid in entry["rows"]):
+            raise Refusal("algorithm-uncovered", f"algorithm {entry['name'].strip()}: it names no live row")
+        checked.append({**{field: entry[field].strip() for field in ALGORITHM_TEXT},
+                        "generated": entry["generated"].strip() if entry["generated"] else None,
+                        "rows": list(entry["rows"])})
+    return [{field: entry[field] for field in ALGORITHM_FIELDS} for entry in checked]
+
+
+def _check_examples(examples, rows, active, retired):
+    """Each active worked example of the PRD maps to a live row, or names its gap and the best alternative."""
+    if not isinstance(examples, list):
+        raise Refusal("bad-payload", "examples is a list of {example, rows} or {example, gap, alternative}")
+    by_id = {entry["id"]: entry for entry in rows}
+    checked, seen = [], set()
+    for entry in examples:
+        mapped = isinstance(entry, dict) and set(entry) == {"example", "rows"} and isinstance(entry.get("rows"), list)
+        gap = (isinstance(entry, dict) and set(entry) == {"example", "gap", "alternative"}
+               and _text(entry.get("gap")) and _text(entry.get("alternative")))
+        if not (mapped or gap) or not isinstance(entry.get("example"), str) or entry["example"] in seen:
+            raise Refusal("bad-payload", f"example {entry!r}: {{example, rows}} or {{example, gap, alternative}}, "
+                                         f"once per example")
+        seen.add(entry["example"])
+        if entry["example"] not in active and entry["example"] not in retired:
+            raise Refusal("example-unknown", f"{entry['example']} is not a worked example of the PRD")
+        if mapped and not any(isinstance(rid, str) and rid in by_id and _live(by_id[rid]) for rid in entry["rows"]):
+            raise Refusal("example-uncovered", f"{entry['example']}: its rows {entry['rows']} hold no live row")
+        checked.append({"example": entry["example"], "rows": list(entry["rows"]) if mapped else [],
+                        "gap": entry["gap"].strip() if gap else None,
+                        "alternative": entry["alternative"].strip() if gap else None})
+    missing = [example for example in active if example not in seen]
+    if missing:
+        raise Refusal("example-uncovered", f"{', '.join(missing)}: each active worked example maps to a live row, or "
+                                           f"names its gap and the best alternative")
+    return checked
+
+
+def _unsigned(doc):
+    """The `signoff` cards of the page that no later card carries and that hold no `sign` mark of the developer."""
+    items = [item for rnd in (doc or {}).get("rounds") or [] for item in rnd.get("items") or []]
+    carried = {card for item in items for card in item.get("carries") or []}
+    return [item.get("id") for item in items if item.get("kind") == "signoff" and item.get("id") not in carried
+            and not holds_sign_mark({"state": item.get("state"), "settled": item.get("settled")})]
+
+
+def _walk(spec_dir, rows, internal, examples):
+    """The coverage of each active criterion and each active worked example, by the live rows."""
+    criteria, _ = _definitions(Path(spec_dir) / "PRD.md", "AC-")
+    found, _ = _definitions(Path(spec_dir) / "PRD.md", "WE-")
+    live = [entry for entry in rows if _live(entry)]
+    walked = []
+    for criterion, text in criteria.items():
+        named = [entry for entry in live if criterion in entry["criteria"]]
+        state = ("internal" if criterion in internal else
+                 "covered" if any(_covers_high(entry) for entry in named) else "gap")
+        walked.append({"criterion": criterion, "text": text, "state": state, "why": internal.get(criterion),
+                       "rows": named})
+    listed = {entry["example"]: entry for entry in examples}
+    walked_examples = []
+    for example, text in found.items():
+        entry = listed.get(example) or {"rows": [], "gap": None, "alternative": None}
+        named = [row for row in live if row["id"] in entry.get("rows", [])]
+        state = "covered" if named else "named-gap" if entry.get("gap") else "gap"
+        walked_examples.append({"example": example, "text": text, "state": state, "rows": named,
+                                "gap": entry.get("gap"), "alternative": entry.get("alternative")})
+    return walked, walked_examples
+
+
+def _draft_row(raw):
+    """A draft row for the walk, with the defaults `write` would give; no refusal."""
+    level = raw.get("level")
+    return {**raw, "criteria": [c for c in raw.get("criteria") or [] if isinstance(c, str)],
+            "status": raw.get("status", "active"), "tier": tier_of(level)}
+
+
+def coverage(spec_dir, plan):
+    """The walk of a draft plan: every active criterion and worked example with its live rows and its state."""
+    if not isinstance(plan, dict):
+        raise Refusal("bad-payload", "the plan is one object")
+    rows = [_draft_row(raw) for raw in plan.get("rows") or [] if isinstance(raw, dict) and isinstance(raw.get("id"), str)]
+    internal = {entry["criterion"]: entry.get("why") for entry in plan.get("internal") or []
+                if isinstance(entry, dict) and isinstance(entry.get("criterion"), str)}
+    examples = [entry for entry in plan.get("examples") or [] if isinstance(entry, dict) and "example" in entry]
+    criteria, walked_examples = _walk(spec_dir, rows, internal, examples)
+    return {"ok": True, "criteria": criteria, "examples": walked_examples, "algorithms": plan.get("algorithms") or [],
+            "gaps": [entry["criterion"] for entry in criteria if entry["state"] == "gap"]
+            + [entry["example"] for entry in walked_examples if entry["state"] == "gap"]}
 
 
 def _check_internal(internal, known):
@@ -376,11 +514,49 @@ def _table(header, lines):
     return "\n".join([*rows, *(f"| {' | '.join(_cell(value) for value in line)} |" for line in lines)])
 
 
-def _render(ticket, app_line, rows, exempt, boundaries):
+def _count(number, one, many):
+    return f"{number} {one if number == 1 else many}"
+
+
+def _coverage_line(criteria, examples):
+    visible = [entry for entry in criteria if entry["state"] != "internal"]
+    covered = sum(entry["state"] == "covered" for entry in visible)
+    internal = len(criteria) - len(visible)
+    line = (f"> Coverage: {covered} of {len(visible)} user-visible criteria have a live high-level row; "
+            f"{_count(internal, 'has', 'have')} no user-visible outcome; ")
+    if not examples:
+        return line + "the PRD has no active worked example"
+    mapped = sum(entry["state"] == "covered" for entry in examples)
+    gaps = sum(entry["state"] == "named-gap" for entry in examples)
+    return (line + f"{mapped} of {len(examples)} worked examples {'has' if mapped == 1 else 'have'} rows, "
+            f"{_count(gaps, 'is', 'are')} a named gap")
+
+
+def _coverage_lines(criteria):
+    lines = []
+    for entry in criteria:
+        ids = [row["id"] for row in entry["rows"]]
+        levels = list(dict.fromkeys(row["level"] for row in entry["rows"]))
+        lowered = [row["status"] for row in entry["rows"] if LOWER.fullmatch(row["status"]) and _covers_high(row)]
+        proof = (f"no user-visible outcome: {entry['why']}" if entry["state"] == "internal" else
+                 f"accepted lower level: {', '.join(lowered)}"
+                 if entry["state"] == "covered" and not any(row["status"] == "active" and row["tier"] == "high"
+                                                            for row in entry["rows"]) else entry["state"])
+        lines.append([entry["criterion"], ids, levels, proof])
+    return lines
+
+
+def _render(ticket, app_line, rows, exempt, boundaries, walked=None, examples=(), algorithms=()):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    criteria, walked_examples = walked or ([], [])
     return "\n".join([
         f"# Verification plan — {ticket}", "", "> Parent PRD: PRD.md", "> Parent SDD: SDD.md", f"> App: {app_line}",
-        f"> Last updated: {today}", "", f"## {ROWS_HEADING}", "",
+        "> Proofs: 1", f"> Last updated: {today}", "", f"## {COVERAGE_HEADING}", "", _coverage_line(criteria, walked_examples), "",
+        _table(COVERAGE_COLUMNS, _coverage_lines(criteria)), "", f"## {EXAMPLES_HEADING}", "",
+        _table(EXAMPLE_COLUMNS, [[entry["example"], entry["rows"], entry["gap"], entry["alternative"]]
+                                 for entry in examples]), "", f"## {ALGORITHMS_HEADING}", "",
+        _table(ALGORITHM_COLUMNS, [[entry[field] for field in ALGORITHM_FIELDS] for entry in algorithms]), "",
+        f"## {ROWS_HEADING}", "",
         _table(COLUMNS, [[row[field] for field in FIELDS] for row in rows]), "", f"## {INTERNAL_HEADING}", "",
         _table(("Criterion", "Why"), list(exempt.items())), "", f"## {BOUNDARIES_HEADING}", "",
         _table(("Boundary", "Contract test", "Rows", "Ticket"),
@@ -392,8 +568,8 @@ def write_verification(spec_dir, plan, doc, *, repo_root=None, target=None, sess
     """Check the plan, then write `<spec_dir>/VERIFICATION.md`; write nothing on a refusal (SDD §6 I-2, I-13)."""
     spec_dir = Path(spec_dir)
     if not isinstance(plan, dict) or not _text(plan.get("ticket")) or not isinstance(plan.get("rows"), list):
-        raise Refusal("bad-payload", "the plan is one object with ticket, app, rows, internal and boundaries")
-    unknown = sorted(set(plan) - {"ticket", "app", "rows", "internal", "boundaries"})
+        raise Refusal("bad-payload", f"the plan is one object with {', '.join(PLAN_FIELDS)}")
+    unknown = sorted(set(plan) - set(PLAN_FIELDS))
     if unknown:
         raise Refusal("bad-payload", f"unknown plan fields {unknown}")
     rows = [_check_row(raw, doc) for raw in plan["rows"]]
@@ -413,6 +589,8 @@ def write_verification(spec_dir, plan, doc, *, repo_root=None, target=None, sess
         stale = [c for c in row["criteria"] if c in retired]
         if stale and not row["status"].startswith("retired:"):
             raise Refusal("criterion-retired", f"row {row['id']}: {', '.join(stale)} is retired in the PRD")
+    algorithms = _check_algorithms(plan.get("algorithms", []), rows)
+    _check_levels(rows, algorithms)
     exempt = _check_internal(plan.get("internal", []), set(active) | retired)
     covered = {c for row in rows if _covers_high(row) for c in row["criteria"]}
     missing = [c for c in active if c not in exempt and c not in covered]
@@ -420,12 +598,18 @@ def write_verification(spec_dir, plan, doc, *, repo_root=None, target=None, sess
         raise Refusal("ac-no-high-row", f"{', '.join(missing)} has a user-visible outcome and no active high-level row",
                       criteria=missing)
     boundaries = _check_boundaries(plan.get("boundaries", []), rows)
+    examples = _check_examples(plan.get("examples", []), rows, *_definitions(spec_dir / "PRD.md", "WE-"))
+    unsigned = _unsigned(doc)
+    if unsigned:
+        raise Refusal("section-unsigned", f"{', '.join(unsigned)}: a section card settles only by the developer's "
+                                          f"`sign` mark")
+    walked = _walk(spec_dir, rows, exempt, examples)
     root = Path(repo_root) if repo_root else Path(_config(spec_dir)["repo_root"])
     app_line = _app_line(plan.get("app"), doc, root, target)
     index = spec_dir / "INDEX.md"
     if index.is_file() and not any(line.startswith("|") for line in index.read_text("utf-8").splitlines()):
         raise Refusal("bad-index", f"{index} has no artifact table")
-    write_text(path, _render(plan["ticket"].strip(), app_line, rows, exempt, boundaries))
+    write_text(path, _render(plan["ticket"].strip(), app_line, rows, exempt, boundaries, walked, examples, algorithms))
     if index.is_file():
         prd_files.set_row(index, INDEX_ROW, FILE_NAME, "draft")
     session = session or ((doc or {}).get("session") or {}).get("id")
@@ -465,8 +649,8 @@ def _optional_table(markdown, heading, columns):
 
 
 def read_verification(path):
-    """Every part of VERIFICATION.md: {rows, internal, boundaries, app}, in the shapes of the plan file, and `app` as
-    the text after `> App: `, or None."""
+    """Every part of VERIFICATION.md: {rows, internal, boundaries, examples, algorithms, app}, in the shapes of the
+    plan file, and `app` as the text after `> App: `, or None. A file written before a section existed reads it as []."""
     path = Path(path)
     try:
         markdown = path.read_text("utf-8").replace("\r\n", "\n")
@@ -478,9 +662,19 @@ def read_verification(path):
                    "rows": [rid.strip() for rid in (entry["Rows"] or "").split(",") if rid.strip()],
                    "ticket": entry["Ticket"]}
                   for entry in _optional_table(markdown, BOUNDARIES_HEADING, ("Boundary", "Contract test", "Rows", "Ticket"))]
+    examples = [{"example": entry["Example"], "rows": _ids(entry["Rows"]), "gap": entry["Gap"],
+                 "alternative": entry["Alternative"]}
+                for entry in _optional_table(markdown, EXAMPLES_HEADING, EXAMPLE_COLUMNS)]
+    algorithms = [{**{field: entry[column] for field, column in zip(ALGORITHM_FIELDS, ALGORITHM_COLUMNS)},
+                   "rows": _ids(entry["Rows"])}
+                  for entry in _optional_table(markdown, ALGORITHMS_HEADING, ALGORITHM_COLUMNS)]
     app = re.search(r"^> App: (.+)$", markdown, re.M)
     return {"rows": _read_rows(path, markdown), "internal": internal, "boundaries": boundaries,
-            "app": app.group(1).strip() if app else None}
+            "examples": examples, "algorithms": algorithms, "app": app.group(1).strip() if app else None}
+
+
+def _ids(cell):
+    return [rid.strip() for rid in (cell or "").split(",") if rid.strip()]
 
 
 def read_rows(path):
@@ -515,7 +709,15 @@ def write(argv):
     return write_verification(args.spec_dir, read_json(args.plan), read_json(args.doc), target=args.target)
 
 
-VERBS = {"start": start, "sync": sync, "write": write}
+def coverage_verb(argv):
+    parser = Parser(add_help=False)
+    for name in ("--spec-dir", "--plan"):
+        parser.add_argument(name, required=True)
+    args = parser.parse_args(argv)
+    return coverage(args.spec_dir, read_json(args.plan))
+
+
+VERBS = {"start": start, "sync": sync, "coverage": coverage_verb, "write": write}
 
 
 def main(argv):

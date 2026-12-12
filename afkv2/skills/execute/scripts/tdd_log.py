@@ -58,6 +58,14 @@ def plan_rows(contract):
     return rows
 
 
+def has_test_first_row(contract):
+    """True when the contract holds a running `unit` row that names no plan row: test-first work, whose tests give
+    `row` `—`, because VERIFICATION.md plans no unit row outside a critical algorithm."""
+    return any(row.tier.strip("` ").lower() == "unit" and not row.check.lower().startswith("not applicable")
+               and all(part.strip().strip("`").lower() in NO_ROW for part in (row.plan_row or "").split(","))
+               for row in contract.rows)
+
+
 def _row_of(payload, rules):
     """The plan row of a cycle or a no-test entry: `row` (VR-NNN), `test` (file::name), `level`. A `> Rules: 2` plan
     needs `row`, and the level of a row of the contract is the level of its tier."""
