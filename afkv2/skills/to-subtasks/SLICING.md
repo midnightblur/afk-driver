@@ -12,12 +12,12 @@
 
 ## The gates
 
-Give each plan row of VERIFICATION.md its subtask. A low-level row (`static`, `unit`, `integration`, `contract`) goes in the subtask that builds its code. A high-level row (`api`, `ui-e2e`, `acceptance`) goes in a test-writing subtask of its own, which owns no low-level row. Each contract row names its rows in the `Plan row` column, at the level of the row.
+Give each plan row of VERIFICATION.md its subtask. A low-level row (`static`, `unit`, `integration`, `contract`) goes in the subtask that builds its code. A high-level row (`api`, `ui-e2e`, `acceptance`) goes in a test-writing subtask of its own, which owns no low-level row. Each contract row names its rows in the `Plan row` column, at the level of the row. Each critical algorithm of VERIFICATION.md goes to the subtask that builds it: that subtask owns its rows, and its `## Context excerpts` quote the reference cases, the generated inputs and the invariants of the algorithm word for word.
 
 | Tier | When |
 |------|------|
 | `static` | always: the compile or lint command, and a grep of each `## Produces` anchor; `Plan row` `—` |
-| `unit` | behavior worth a test on its own |
+| `unit` | behavior worth a test on its own, written test first; `Plan row` `—`, or the `VR-NNN` of a unit row that VERIFICATION.md plans for a critical algorithm |
 | `integration` | wiring across modules, persistence, a framework that picks the code up; the test of a seam this subtask implements, on the real output of the framework |
 | `contract` | a service boundary that the repository covers with contract tests |
 | `api` | an endpoint a caller reaches directly: the real answer, success and error, and the access guard |

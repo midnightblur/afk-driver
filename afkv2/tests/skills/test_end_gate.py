@@ -35,6 +35,8 @@ SCRIPTS = {
     "flaky.py": ("import pathlib, sys\ncount = pathlib.Path(__file__).with_suffix('.count')\n"
                  "n = int(count.read_text()) if count.exists() else 0\ncount.write_text(str(n + 1))\nsys.exit(1 if n % 2 == 0 else 0)\n"),
     "fetch.py": "import sys, urllib.request\nurllib.request.urlopen(sys.argv[1], timeout=5).close()\n",
+    "shots.py": ("import os, pathlib\nfor name in ('1-input.png', '2-outcome.png'):\n"
+                 "    pathlib.Path(os.environ['AFKV2_EVIDENCE'], name).write_bytes(b'png')\n"),
 }
 VERDICT = {"provider": "codex", "model": "m", "effort": "medium", "seen": ["The answer file shows status 200."],
            "compare": ["It matches the row."], "checks": [{"check": "VC-4", "result": "pass", "why": "it asserts the body"}],
@@ -45,8 +47,9 @@ def contract(subtask, rows, blocked=()):
     return plan_fixture.contract_text(subtask, blocked=blocked, rows=rows).replace(OLD_HEADER, NEW_HEADER)
 
 
-def verification_text(rows):
-    lines = ["# Verification plan — T-1", "", "> Parent PRD: PRD.md", "> App: config", "", "## Plan rows", "",
+def verification_text(rows, proofs=False):
+    lines = ["# Verification plan — T-1", "", "> Parent PRD: PRD.md", "> App: config", *(["> Proofs: 1"] if proofs else []),
+             "", "## Plan rows", "",
              "| Id | Criteria | Story | Given | When | Then | Level | Tier | Data | Environment | Status |",
              "|----|----------|-------|-------|------|------|-------|------|------|-------------|--------|"]
     for row, spec in rows.items():
@@ -95,7 +98,7 @@ class FakeJudge:
         return {"ok": True, "provider": "codex", "model": "m", "effort": "medium", "verdicts": verdicts}
 
 
-def make_gate(tmp_path, monkeypatch, rows, app="none", live=None, rules=2, status="done", extra_files=None):
+def make_gate(tmp_path, monkeypatch, rows, app="none", live=None, rules=2, status="done", extra_files=None, proofs=False):
     """`rows`: VR id -> {owner, level, check}; each owner gets a contract naming its rows in the Plan row column."""
     owners = {}
     for row, spec in rows.items():
@@ -105,7 +108,7 @@ def make_gate(tmp_path, monkeypatch, rows, app="none", live=None, rules=2, statu
     header = (f"> Rules: {rules}\n" if rules == 2 else "") + f"> App: {app}"
     built = plan_fixture.build(tmp_path, contracts, header_extra=header)
     config = {"spec_folder": "docs", **({"live": live} if live else {})}
-    files = {".afkv2/config.json": json.dumps(config), "docs/VERIFICATION.md": verification_text(rows),
+    files = {".afkv2/config.json": json.dumps(config), "docs/VERIFICATION.md": verification_text(rows, proofs),
              **{f"checks/{name}": text for name, text in SCRIPTS.items()}, **(extra_files or {})}
     for name, text in files.items():
         path = built.work / name
@@ -583,3 +586,28 @@ def test_a_row_command_gets_its_posix_path_arguments_unchanged(tmp_path):
     with out.open("wb") as output:
         assert end_gate._run_command(PROBE, tmp_path, output, tmp_path) == 0
     assert UNCHANGED in out.read_text(encoding="utf-8")
+
+
+# --- the proofs of a run (skills/execute/PROOFS.md) ------------------------------------------------------------------
+
+PROOF_ROWS = {
+    "VR-001": {"owner": "0001-a", "level": "api", "check": check("pass.py")},
+    "VR-002": {"owner": "0002-b", "level": "acceptance", "tier": "acceptance", "check": check("pass.py")},
+    "VR-003": {"owner": "0003-c", "level": "acceptance", "tier": "acceptance", "check": check("shots.py")},
+}
+
+
+def test_a_passed_row_whose_proofs_break_the_rule_fails_with_why(tmp_path, monkeypatch):
+    gate = make_gate(tmp_path, monkeypatch, PROOF_ROWS, proofs=True)
+    answer = gate.run()
+    record = gate.record()
+    assert results(record) == {"VR-001": "pass", "VR-002": "fail", "VR-003": "pass"}
+    assert len(record["rows"][1]["runs"]) == 2 and "pictures" in record["rows"][1]["runs"][0]["proof"]
+    [failed] = answer["failed"]
+    assert failed["row"] == "VR-002" and "PROOFS.md" in failed["why"] and "the context or input" in failed["why"]
+
+
+def test_a_plan_with_no_proofs_line_keeps_the_old_rule(tmp_path, monkeypatch):
+    gate = make_gate(tmp_path, monkeypatch, PROOF_ROWS)
+    gate.run()
+    assert results(gate.record()) == {"VR-001": "pass", "VR-002": "pass", "VR-003": "pass"}

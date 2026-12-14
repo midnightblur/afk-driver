@@ -269,7 +269,7 @@ def test_a_pass_after_a_take_over_names_stale_and_changed():
         assert fact in back, fact
     for document, skill in (("`PRD.md`", "to-prd"), ("`adr/requirements/`", "to-prd"),
                             ("`SDD.md`", "propose-solution"), ("`adr/design/`", "propose-solution"),
-                            ("`plan/PLAN.md`", "to-subtasks")):
+                            ("`VERIFICATION.md`", "propose-verification"), ("`plan/PLAN.md`", "to-subtasks")):
         assert document in back and f"/afkv2:{skill}" in back, document
         assert (SKILLS / skill / "SKILL.md").is_file(), skill
     gate = (HOME / "scripts" / "grill_log.py").read_text("utf-8")

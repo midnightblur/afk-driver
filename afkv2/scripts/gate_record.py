@@ -125,7 +125,7 @@ def _rows(rows, folder: Path) -> list[dict]:
         runs, waiting = row.get("runs") or [], row.get("waiting") or None
         stored.append({"row": name, "behavior": row["behavior"], "level": row["level"], "ran": row["ran"],
                        "runs": [_run(name, n, run, folder) for n, run in enumerate(runs, 1)],
-                       "result": _result(name, [run.get("exit") for run in runs], waiting),
+                       "result": _result(name, [1 if run.get("proof") else run.get("exit") for run in runs], waiting),
                        "waiting": waiting, "lower": lower, "verdict": None})
     return stored
 
@@ -149,8 +149,10 @@ def _run(name, n, run, folder: Path) -> dict:
     if not isinstance(evidence, list):
         raise Refusal("bad-payload", f"row {name}, run {n}: `evidence` is a list of paths")
     log = run.get("log")
+    proof = run.get("proof")
     return {"n": n, "exit": run["exit"], "started": run["started"], "seconds": run["seconds"],
-            "log": _file(name, log, folder) if log else None, "evidence": [_file(name, item, folder) for item in evidence]}
+            "log": _file(name, log, folder) if log else None, "evidence": [_file(name, item, folder) for item in evidence],
+            **({"proof": str(proof)} if proof else {})}
 
 
 def _file(name, given, folder: Path) -> dict:

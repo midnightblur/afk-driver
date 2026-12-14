@@ -176,10 +176,12 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
     It lists every failure in `error.failures`. Each failure is one more round or one change to the design files. On a pass it writes the gate row and the `SDD` and `Design ADRs` rows of `INDEX.md`; `index_missing` true means the spec folder has no `INDEX.md`, so tell the human to run `/afkv2:to-prd`.
 
+    Every pass answers `stale` and `changed`. A list is empty when it has nothing. Tell the human each list that is not empty: each `stale` document as possibly out of date, with the skill that writes it again (`VERIFICATION.md` by `/afkv2:propose-verification`, the plan `plan/PLAN.md` on the run branch by `/afkv2:to-subtasks`), and each `changed` point by its `text`.
+
 11. **Finish.** End the page session, so the page says that the session ended and stops showing 'Working...':
 
    ```sh step=end
    <python> "<this skill's folder>/../use-lavish/scripts/page_round.py" end --doc "<doc>"
    ```
 
-   Run the check in the guide's "Freestyle is the marked escape" section and report candidate components. Commit the spec folder on the feature branch. Tell the human the next skill is `/afkv2:to-subtasks`. Done when the gate answered ok and the commit exists.
+   Run the check in the guide's "Freestyle is the marked escape" section and report candidate components. Commit the spec folder on the feature branch. Tell the human the next skill is `/afkv2:propose-verification`. Done when the gate answered ok and the commit exists.

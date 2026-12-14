@@ -1466,8 +1466,16 @@ def test_a_rules_2_contract_with_no_plan_row_column_is_refused(tmp_path):
 
 
 def test_a_test_row_that_names_no_plan_row_is_refused(tmp_path):
-    plan = rules_2_plan(**{"0001-a": rules_2_contract("0001-a", [("unit", "VR-001", "`python -m pytest t -q`"), ("unit", "—", "`python -m pytest u -q`")])})
+    plan = rules_2_plan(**{"0001-a": rules_2_contract("0001-a", [("unit", "VR-001", "`python -m pytest t -q`"), ("integration", "—", "`python -m pytest u -q`")])})
     assert codes_of(rules_2_check(tmp_path, plan)) == ["contract-row-missing"]
+
+
+def test_a_unit_row_of_test_first_work_names_no_plan_row(tmp_path):
+    rows = (("VR-001", "AC-001", "integration", "active"), WORLD_ROWS[1])
+    plan = rules_2_plan(**{"0001-a": rules_2_contract("0001-a", [("static", "—", "`git --version`"), ("unit", "—", "`python -m pytest u -q`"),
+                                                                 ("integration", "VR-001", "`python -m pytest i -q`")])})
+    answer = rules_2_check(tmp_path, plan, rows=rows)
+    assert answer["ok"], failures_of(answer)
 
 
 def test_a_contract_tier_below_the_row_level_needs_the_developers_mark(tmp_path):

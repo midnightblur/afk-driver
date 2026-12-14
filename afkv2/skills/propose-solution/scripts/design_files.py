@@ -13,8 +13,9 @@
   A `Note` row reads `- Note: <note id> · R<round> · on <element id>: <the human's words as one JSON string>`;
   a note id already in the section is skipped, so a row keeps the words it was first copied with.
 `design_files.py gate --doc FILE --spec-dir DIR`: the mechanical part of the design gate; lists every failure.
-  A pass answers `stale`, the plan of the run branch when it exists, and `changed`, the points changed since the
-  session's last passed gate; each list is empty when nothing applies. It writes the gate row and the `Last pass` row.
+  A pass answers `stale`, VERIFICATION.md and the plan of the run branch when each exists, and `changed`, the
+  points changed since the session's last passed gate; each list is empty when nothing applies.
+  It writes the gate row and the `Last pass` row.
   Failures include `question-open` per open question for others, `section-missing` per absent whole-system,
   transactions, patterns, performance or trace section, and `pane-open` per proposer pane or worktree that the proposers state file holds open.
 """
@@ -64,7 +65,7 @@ PROTOTYPE_NAME = "PROTOTYPE.md"
 # The section kinds of the catalog in DRAFT.md that every design page holds (PRD P-01, P-04, P-05).
 REQUIRED_KINDS = ("system", "transactions", "patterns", "performance", "trace")
 # The later documents of a design are only the plan of the run branch: no later writer has a file in the spec folder.
-LATER_WRITERS = ()
+LATER_WRITERS = (("VERIFICATION.md", None),)
 OPEN_QUESTIONS = "§13 Open Questions"
 TRACE = "§15 Requirements Trace"
 DATA = "§4 L3 — Data Architecture"

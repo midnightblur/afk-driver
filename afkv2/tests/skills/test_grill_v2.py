@@ -261,7 +261,7 @@ def test_a_page_with_no_questions_stories_or_examples_passes_as_before(repo):
 # ---- a pass after a take-over lists stale later documents and changed settled points (PRD AC-050, AC-051)
 
 
-LATER = ("PRD.md", "SDD.md", "adr/requirements/0001-a.md", "adr/design/0001-b.md")
+LATER = ("PRD.md", "SDD.md", "adr/requirements/0001-a.md", "adr/design/0001-b.md", "VERIFICATION.md")
 
 
 def later_documents(spec_dir, names=LATER):
@@ -290,7 +290,7 @@ def test_a_grill_that_came_back_ends_only_after_its_end_check_passes_again(repo)
     passed = grill_log.gate(taken["doc"], taken["log"])
     spec = taken["spec_dir"]
     assert passed["stale"] == [f"{spec}/PRD.md", f"{spec}/adr/requirements/0001-a.md", f"{spec}/SDD.md",
-                               f"{spec}/adr/design/0001-b.md"]
+                               f"{spec}/adr/design/0001-b.md", f"{spec}/VERIFICATION.md"]
     assert passed["changed"] == [{"id": "i-a", "kind": "card", "text": "Point i-a"}]
     assert grill_log.exit_gate_passed(taken["log"], taken["session"])
 
@@ -302,7 +302,7 @@ def test_a_pass_with_no_take_over_entry_still_names_each_later_document(repo):
     build(done, card("i-b"))
     answer(done, "[round R-2]\ni-b accept")
     passed = grill_log.gate(done["doc"], done["log"])
-    assert len(passed["stale"]) == 4 and passed["changed"] == []
+    assert len(passed["stale"]) == 5 and passed["changed"] == []
 
 
 @pytest.mark.parametrize("names", [("PRD.md",), ()])
@@ -426,7 +426,7 @@ def test_stale_names_the_plan_as_not_checked_when_git_does_not_answer(repo, monk
     def no_git(*args, **kwargs):
         raise FileNotFoundError("git")
     stale = passed_after_came_back(monkeypatch, no_git)["stale"]
-    assert stale[-1].startswith("<feature branch>-run:plan/PLAN.md (not checked: ") and len(stale) == 5
+    assert stale[-1].startswith("<feature branch>-run:plan/PLAN.md (not checked: ") and len(stale) == 6
 
 
 def test_the_git_calls_of_the_plan_check_share_one_time_limit(repo, monkeypatch):

@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "execute" / "script
 
 import start_gate  # noqa: E402
 import tdd_log  # noqa: E402
+import subtask_report  # noqa: E402
 from plan_contract import PLUGIN, dependents, plan_file, read_contract, read_text, read_tracker, rules_of, write_atomic, write_status  # noqa: E402
 from start_gate import RUN_SUFFIX, git_line, run_branch_of  # noqa: E402
 from tracker import envelope  # noqa: E402
@@ -426,8 +427,10 @@ def _own_commits(subtask, base):
 
 def _row_failures(subtask, contract, record):
     """The done row checks of a `> Rules: 2` plan: each plan row of the contract has a test or a no-test entry of
-    its own, each low row a green, and each test a plan row of the contract (PRD AC-008, AC-023; SDD §6 I-5)."""
+    its own, each low row a green, and each test a plan row of the contract (PRD AC-008, AC-023; SDD §6 I-5). A test
+    of test-first work names `—`, beside a `unit` row of the contract that names no plan row."""
     rows, cycles = tdd_log.plan_rows(contract), record["cycles"]
+    test_first = tdd_log.has_test_first_row(contract)
     covered = {entry.get("row") for entry in record["no_test"]}
     failures = []
     for row, level in rows.items():
@@ -439,7 +442,7 @@ def _row_failures(subtask, contract, record):
         elif level == "low" and not any(cycle["green"] for cycle in own):
             failures.append({"code": "row-not-green", "row": row, "reason": f"low-level plan row {row} has no green test"})
     for cycle in cycles:
-        if cycle.get("row") not in rows:
+        if cycle.get("row") not in rows and not (test_first and str(cycle.get("row") or "").lower() in tdd_log.NO_ROW):
             failures.append({"code": "test-no-row", "row": cycle.get("row"),
                              "reason": f"VC-5: the test of {cycle['behavior']} names {cycle.get('row') or 'no plan row'}, which is no plan row of {subtask}"})
     return failures
@@ -456,6 +459,7 @@ def _finish_failures(plan, subtask, record, change):
     failures.extend(tdd_log.verdict(plan, subtask, base))
     if rules_of(read_text(plan_file(plan))) == 2:
         failures.extend(_row_failures(subtask, read_contract(plan, subtask), tdd_log.record(plan, subtask)))
+        failures.extend(subtask_report.done_failures(plan, subtask))
     branch = _git(".", "rev-parse", "--abbrev-ref", "HEAD")
     if git_line(".", "rev-parse", f"origin/{branch}") != _git(".", "rev-parse", "HEAD"):
         failures.append({"code": "not-pushed", "reason": f"HEAD is not the head of origin/{branch}"})
