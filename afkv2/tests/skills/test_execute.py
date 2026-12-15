@@ -176,7 +176,8 @@ def test_green_needs_a_red_and_a_passing_test(run):
 
 @pytest.mark.parametrize("name, expected", [
     ("tests/test_a.py", True), ("src/a_test.go", True), ("src/a.test.ts", True), ("src/FooTest.java", True),
-    ("afkv2/tests/autopilot/fakes/f.py", True), ("src/a.py", False), ("src/latest.py", False), ("README.md", False)])
+    ("afkv2/tests/autopilot/fakes/f.py", True), ("src/a.py", False), ("src/latest.py", False), ("README.md", False),
+    ("e2e/features/orders.feature", True), ("src/features/orders/list.tsx", False)])
 def test_what_counts_as_a_test_file(name, expected):
     assert tdd_log.is_test_file(name) is expected
 
@@ -874,3 +875,91 @@ def test_a_plan_with_no_proofs_line_needs_no_report_and_no_proof(tmp_path, monke
     built = report_run(tmp_path, monkeypatch, proofs=False)
     assert subtask_report.done_failures(built.plan, "0001-a") == []
     assert report(built)["ok"]
+
+
+# --- a test-writing subtask: its own Scope is test material (to-subtasks SLICING.md)
+
+LIVE_ROWS = "| ui-e2e | VR-010 | `git --version` | the screen |\n| api | VR-011 | `git --version` | the answer |"
+
+
+def scoped_run(tmp_path, monkeypatch, rows):
+    contract = rows_contract("0001-a", rows=rows).replace("## Scope\n- src/**\n", "## Scope\n- e2e/**\n")
+    built = plan_fixture.build(tmp_path, {"0001-a": contract}, header_extra="> Rules: 2")
+    monkeypatch.chdir(built.work)
+    monkeypatch.setattr(walk, "ci_state", lambda change: "watching")
+    return built
+
+
+def test_a_test_writing_subtask_counts_the_files_of_its_scope_as_test_material(tmp_path, monkeypatch):
+    built = scoped_run(tmp_path, monkeypatch, LIVE_ROWS)
+    base = git(built.work, "rev-parse", "HEAD")
+    built.commit_code("e2e/package.json", '{"scripts": {"test:orders": "run"}}\n', "[0001-a] the test script")
+    (built.work / "e2e" / "helpers.js").write_text("// support\n", encoding="utf-8")
+    assert log("red", plan=str(built.plan), subtask="0001-a", behavior="h", command=FAIL, row="VR-010", level="high")["ok"]
+    assert "code-before-red" not in verdict_codes(built, base)
+
+
+def test_a_test_writing_subtask_still_flags_code_outside_its_scope(tmp_path, monkeypatch):
+    built = scoped_run(tmp_path, monkeypatch, LIVE_ROWS)
+    base = git(built.work, "rev-parse", "HEAD")
+    built.commit_code("src/app.py", "x = 1\n", "[0001-a] product code")
+    assert log("red", plan=str(built.plan), subtask="0001-a", behavior="h", command=FAIL, row="VR-010", level="high")["ok"]
+    early = [item for item in tdd_log.verdict(built.plan, "0001-a", base) if item["code"] == "code-before-red"]
+    assert early and "src/app.py" in early[0]["reason"]
+
+
+def test_a_subtask_with_a_low_row_keeps_its_scope_as_code(tmp_path, monkeypatch):
+    built = scoped_run(tmp_path, monkeypatch, LIVE_ROWS + "\n| unit | VR-001 | `git --version` | the rule |")
+    base = git(built.work, "rev-parse", "HEAD")
+    built.commit_code("e2e/package.json", "{}\n", "[0001-a] the test script")
+    assert log("red", plan=str(built.plan), subtask="0001-a", behavior="b", command=FAIL, row="VR-001")["ok"]
+    assert "code-before-red" in verdict_codes(built, base)
+
+
+# --- an after-merge subtask: its rows run after merge, so the walk closes it with no helper (SUBTASK-CONTRACT.md)
+
+AFTER_ROWS = ("| static | — | not applicable: this subtask writes no file | — |\n"
+              "| ui-e2e | VR-040 | Method: after merge, on the environment of the merged build, run the scenario | the bell |")
+
+
+def after_merge_contract(subtask, blocked=()):
+    text = rows_contract(subtask, rows=AFTER_ROWS).replace("## Scope\n- src/**\n", "## Scope\n(none)\n")
+    text = re.sub(r"## Produces\n(?:- .*\n)+", "## Produces\n(none)\n", text)
+    blockers = "\n".join(f"- {item}" for item in blocked) or "(none)"
+    text = re.sub(r"## Blocked by\n(?:.*\n)*?(?=\n## |\Z)", f"## Blocked by\n{blockers}\n", text)
+    return text.replace("## Design refs\n", "## After merge\nthe environment of the merged build, after merge\n\n## Design refs\n", 1)
+
+
+@pytest.fixture
+def merge_run(tmp_path, monkeypatch):
+    built = plan_fixture.build(tmp_path, {"0001-a": rows_contract("0001-a"),
+                                          "0002-m": after_merge_contract("0002-m", blocked=["0001-a"])},
+                               header_extra="> Rules: 2")
+    monkeypatch.chdir(built.work)
+    monkeypatch.setattr(walk, "ci_state", lambda change: "watching")
+    return built
+
+
+def test_the_walk_closes_an_after_merge_subtask_with_no_helper_commits_or_row_entries(merge_run):
+    assert plan_contract.read_contract(merge_run.plan, "0002-m").after_merge == "the environment of the merged build, after merge"
+    assert call("next", plan=str(merge_run.plan))["subtask"] == "0001-a"
+    plan_contract.write_status(merge_run.plan, "0001-a", "done")
+    answer = call("next", plan=str(merge_run.plan))
+    assert answer["finished"] is True and answer["after_merge"] == ["0002-m"] and "0002-m" in answer["done"]
+    assert dict(plan_contract.read_tracker(merge_run.plan))["0002-m"] == "done"
+    journal = (merge_run.plan / "JOURNAL.md").read_text(encoding="utf-8")
+    assert "after merge" in journal and "0002-m" in journal
+
+
+def test_start_refuses_an_after_merge_subtask(tmp_path, monkeypatch):
+    built = plan_fixture.build(tmp_path, {"0001-m": after_merge_contract("0001-m")}, header_extra="> Rules: 2")
+    monkeypatch.chdir(built.work)
+    assert code_of(call("start", plan=str(built.plan), subtask="0001-m")) == "after-merge"
+
+
+def test_the_report_labels_the_rows_of_an_after_merge_subtask_after_merge(tmp_path, monkeypatch):
+    built = plan_fixture.build(tmp_path, {"0001-a": after_merge_contract("0001-a")}, header_extra="> Rules: 2")
+    monkeypatch.chdir(built.work)
+    assert report(built)["ok"]
+    stored = json.loads((built.plan / "review" / "0001-a.report.json").read_text(encoding="utf-8"))
+    assert [(row["tier"], row["result"]) for row in stored["rows"]] == [("static", "not run"), ("ui-e2e", "after merge")]

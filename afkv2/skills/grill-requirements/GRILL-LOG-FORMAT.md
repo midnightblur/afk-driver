@@ -12,10 +12,10 @@ The checkpoint of a grill, in the spec folder. A row is overwritten as its state
 | Ledger | `row` | `- Ledger: <claim> → pending [(<citation>)] \| verified (<citation>) \| refuted (<citation>) \| unverified-external (human acknowledged)` |
 | Term | `term` | `- Term: <term> → pending \| verified (<glossary path>)` |
 | Policy | `row` | `- Policy: <actor or story> → permitted <roles>; denied <roles>; scope <slice or unscoped>; validation <rules>` |
-| Staples | `row` | `- Staples: none`, or `- Staples: <staple> → in \| out, <reason>` |
+| Staples | `row` | `- Staples: none`, `- Staples: <staple> → in \| out, <reason>` (1 row per staple, `<staple>` its exact `###` heading), or `- Staples: candidate <name> → <why>` |
 | Examples | `row` | `- Examples: <id, case and data of each worked example>` |
 | Spinoff | `row` | `- Spinoff: <summary> → <pain>; <why it is out>` |
-| Devil | `row` | `- Devil: pass ran; <each finding and how it resolved>` |
+| Devil | `row` | `- Devil: pass ran by <provider>/<model> of each pass; <each finding and how it resolved>` |
 | Escape | `row` | `- Escape: taken R<n>` |
 | Takeover | `row` | `- Takeover: R<n> · <at>`: a new session took the page over in round `<n>`; `<n>` and `<at>` are the entry that `take-over` added |
 | Session | `sync` | `- Session: <id> · page document pages/grill-<id>.json` |
@@ -38,6 +38,7 @@ A `sync` overwrites the rows it writes, and removes an exit gate row, because th
 
 - every `Ledger` row is `verified` or `unverified-external`; no `Term` row is `pending`;
 - `Policy`, `Staples`, `Examples` and `Devil` rows exist;
+- each active staple of each `--staples` file has a `Staples` row (`staple-unresolved`);
 - the current round has an answer; no asking card of it is `open`, `blocked` or `needs_reading`; no returned card waits for a new card.
 - on a version 2 page: no question for others is open (`question-open`), and each dropped question has a reason (`drop-no-reason`); with a story or a worked example on the page, every story has a worked example (`story-without-example`), and frequent, edge and risky each have one (`kind-missing`).
 

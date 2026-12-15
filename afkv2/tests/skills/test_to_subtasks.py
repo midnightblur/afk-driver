@@ -233,7 +233,7 @@ def test_the_format_file_states_the_frozen_sections():
     required, optional = cp.contract_sections()
     assert required == ("Goal", "Complexity", "Design refs", "Scope", "Seams", "Acceptance", "Produces", "Verification",
                         "Context excerpts", "Parent PRD", "Parent SDD", "Blocked by", "Conflict procedure")
-    assert optional == ("Review", "Consumes")
+    assert optional == ("Review", "After merge", "Consumes")
 
 
 def test_the_format_file_holds_the_conflict_anchor_once():
@@ -1681,3 +1681,37 @@ def test_the_index_format_names_the_spec_file_of_spec_files():
     assert plan_files.VERIFICATION == "VERIFICATION.md" and plan_files.VERIFICATION in plan_files.SPEC_FILES
     assert f"| Verification plan | {plan_files.VERIFICATION} |" in index_format
     assert "VERIFICATION-PLAN.md" not in index_format
+
+
+# An after-merge subtask: its rows run after merge, so it builds nothing and nothing waits on it.
+
+AFTER_MERGE_ROW = "| ui-e2e | Method: after merge, on the environment of the merged build, run the scenario | the bell |"
+
+
+def after_merge(subtask, scope="(none)", produces="(none)", blocked=()):
+    text = contract(subtask, scope=[], rows=AFTER_MERGE_ROW, produces=[], blocked=blocked)
+    text = text.replace("## Scope\n\n", f"## Scope\n{scope}\n\n").replace("## Produces\n\n", f"## Produces\n{produces}\n\n")
+    return text.replace("## Design refs\n", "## After merge\nthe environment of the merged build, after merge\n\n## Design refs\n", 1)
+
+
+def test_an_after_merge_subtask_passes_with_no_scope_no_produces_and_no_app(tmp_path):
+    answer = check(tmp_path, {"0001-a": contract("0001-a"), "0002-m": after_merge("0002-m", blocked=["0001-a"])})
+    assert answer["ok"], failures_of(answer)
+
+
+def test_an_after_merge_subtask_that_builds_or_blocks_is_refused(tmp_path):
+    answer = check(tmp_path, {"0001-m": after_merge("0001-m", scope="- src/**", produces="- src/m.py#def build_merge_part( — x"),
+                              "0002-b": contract("0002-b", blocked=["0001-m"])})
+    reasons = [item["reason"] for item in failures_of(answer) if item["code"] == "after-merge-shape"]
+    assert any("Scope" in reason for reason in reasons)
+    assert any("Produces" in reason for reason in reasons)
+    assert any("0002-b" in reason for reason in reasons)
+    low = check(tmp_path / "low", {"0001-m": after_merge("0001-m").replace(AFTER_MERGE_ROW, AFTER_MERGE_ROW + "\n" + STATIC_ROW)})
+    assert any("static" in item["reason"] for item in failures_of(low) if item["code"] == "after-merge-shape")
+
+
+def test_slicing_and_the_walk_name_the_after_merge_subtask():
+    slicing = (SKILL_DIR / "SLICING.md").read_text("utf-8")
+    assert "after-merge subtask" in slicing and "`## After merge`" in slicing
+    walk_guide = (SKILL_DIR.parent / "autopilot" / "SKILL.md").read_text("utf-8")
+    assert "`after_merge`" in walk_guide

@@ -611,3 +611,65 @@ def test_a_plan_with_no_proofs_line_keeps_the_old_rule(tmp_path, monkeypatch):
     gate = make_gate(tmp_path, monkeypatch, PROOF_ROWS)
     gate.run()
     assert results(gate.record()) == {"VR-001": "pass", "VR-002": "pass", "VR-003": "pass"}
+
+
+# --- the rows of an after-merge subtask wait at the end gate with their reason
+
+def test_a_row_of_an_after_merge_subtask_waits_at_the_end_gate_with_its_reason(tmp_path, monkeypatch):
+    rows = {"VR-001": {"owner": "0001-a", "level": "api", "check": check("pass.py")},
+            "VR-002": {"owner": "0002-m", "level": "acceptance", "check": "Method: after merge, run the scenario"}}
+    gate = make_gate(tmp_path, monkeypatch, rows)
+    path = gate.plan / "0002-m.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("## Design refs\n", "## After merge\nthe environment of the merged build\n\n## Design refs\n", 1),
+                    encoding="utf-8")
+    git(gate.built.run, "commit", "-qam", "after merge")
+    answer = gate.run()
+    stored = {row["row"]: row for row in gate.record()["rows"]}
+    assert stored["VR-002"]["result"] == "waiting"
+    assert stored["VR-002"]["waiting"] == "after merge: the environment of the merged build"
+    waits = {item["row"]: item["why"] for item in answer["waiting"]}
+    assert waits["VR-002"] == "after merge: the environment of the merged build"
+
+
+# --- a large plan: the gate resumes at the same head ----------------------------------------------------------------
+
+
+class _Clock:
+    """A monotonic clock that jumps past the gate deadline after the first row ran."""
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+
+def test_a_deadline_cut_resumes_at_the_same_head_and_keeps_each_passed_row(tmp_path, monkeypatch):
+    gate = make_gate(tmp_path, monkeypatch, PASSING)
+    clock, runs, original = _Clock(), [], end_gate._runs
+
+    def first_row_then_late(row, *args, **kwargs):
+        runs.append(row["id"])
+        answer = original(row, *args, **kwargs)
+        clock.now += end_gate.GATE_LIMIT + 1
+        return answer
+
+    monkeypatch.setattr(end_gate, "time", clock)
+    monkeypatch.setattr(end_gate, "_runs", first_row_then_late)
+    first = gate.run()
+    assert results(gate.record()) == {"VR-001": "pass", "VR-002": "waiting"}
+    assert first["result"] == "waiting" and first["more"] is True
+    kept = gate.record()["rows"][0]["runs"]
+    second = gate.run()
+    assert runs == ["VR-001", "VR-002"] and second["result"] == "passed" and second["more"] is False
+    assert gate.record()["rows"][0]["runs"] == kept and gate.record()["failed_runs"] == 0
+
+
+def test_a_gate_with_no_deadline_cut_has_no_more():
+    assert end_gate.more_rows([{"why": "browser driver: no proof"}]) is False
+    assert end_gate.more_rows([{"why": end_gate.DEADLINE_CUT.format(limit=1)}]) is True
+
+
+def test_the_autopilot_skill_runs_the_gate_again_while_more():
+    text = (AFKV2 / "skills" / "autopilot" / "SKILL.md").read_text("utf-8")
+    assert "`more: true`" in text

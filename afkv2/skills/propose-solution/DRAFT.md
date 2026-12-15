@@ -81,6 +81,24 @@ The `sec-trace` section proves that the design answers the PRD. It holds 1 table
 
 Write each Fit cell from the facts of the design: name the module, the seam or the pattern that gives the quality. A Fit cell that only repeats the quality words proves nothing.
 
+### External read columns
+
+An external read is a read from a system that the feature does not own, such as another service, an ERP (enterprise resource planning) system or a partner API. The design states the read scope of each, in `sec-l4` and in SDD §5 after the line `**External reads.**`, as 1 table with these columns, 1 row per read. A design that reads no external system writes the line `**External reads.** None.`
+
+| Column | Holds |
+|--------|-------|
+| Read | the system and the data, such as the currency list of the finance system |
+| Changes | how often the data changes: rarely, daily, or on each change of a user or a role |
+| Batched | how many calls read the records: `1 call for N ids` (1 call per read scope with the id list of all records of 1 kind that the run needs), `1 call, all` (1 call returns the whole set), `single (<why>)` (the run needs 1 record), or `1 call per record` (a loop or a batch calls it for each record) |
+| Scope | `per run`: read at most once per run (1 request, 1 job run or 1 import page), nothing kept after the run; `shared, <time limit>`: kept across runs for at most the time limit; `live each call` |
+| Why | why the scope fits how often the data changes, and what a stale value costs |
+
+- Data that rarely changes is read `per run` by default. Data that must be live is `live each call`, or `per run` at most: never `shared`.
+- A batch, a job or a page that needs records of 1 kind for many items reads them all in 1 call per read scope, by an id list, and reuses them: `1 call for N ids`. 1 call per record gains nothing.
+- When the other module offers no read by an id list, the design adds one, in the consumer by preference (such as 1 query by the id list), and names it: `1 call for N ids (adds <the read> in <the module>)`.
+- Keep `1 call per record` only when the human accepts it: the Why cell then starts `accepted:` with the human's words and the round.
+- The design gate refuses a §5 with no `**External reads.**` line, a missing column, a Batched or Scope value outside these, an empty Why, and an unaccepted `1 call per record` (`external-read`).
+
 ### Transaction columns
 
 The `sec-transactions` section designs the transaction boundaries of each write flow: each flow that writes state, calls out or publishes. Its body root is 1 table with these columns, 1 row per failure or exception of each transaction; a transaction with no failure you can name still gets 1 row that says why. Its children are the caption, then 1 Mermaid `sequenceDiagram` per write flow, in a `diagram`, that boxes each transaction in a `rect` block (colour: [../visualize/components/diagram.md](../visualize/components/diagram.md)) with a `Note` "TX-<n> begins" at its start and "TX-<n> commits" at its end, and marks each failure point with a `break` or `critical` block. A design with no write flow holds 1 `text` labelled "No write flow", of 1 line on why. The design gate refuses a page without this section (`section-missing`).

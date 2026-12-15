@@ -393,3 +393,26 @@ def test_without_a_page_the_open_questions_for_others_are_asked_and_answered_in_
         assert fact in chat, fact
     grammar = (PLUGIN / "engine" / "prompt_lines.py").read_text("utf-8")
     assert "`<question id> tick <option id> <option id> ...`" in grammar
+
+
+# --- the devil pass adds a higher-tier pass of the own provider (scripts/model_tiers.json)
+
+def test_the_devil_pass_gives_the_session_model_and_brings_each_pass_to_the_human():
+    rounds = (PLUGIN / "skills" / "grill-requirements" / "ROUNDS.md").read_text("utf-8")
+    devil = rounds.split("## Devil's-advocate pass", 1)[1]
+    assert "--session-model <model id>" in devil
+    assert "`passes`" in devil and "`higher`" in devil and "`by`" in devil
+    row = next(line for line in (PLUGIN / "skills" / "grill-requirements" / "GRILL-LOG-FORMAT.md").read_text("utf-8")
+               .splitlines() if line.startswith("| Devil |"))
+    assert "<provider>/<model> of each pass" in row
+
+
+# --- every active staple gets a call, and the end check takes the staples files
+
+def test_the_grill_calls_every_active_staple_and_passes_its_staples_files_to_the_end_check():
+    rounds = (PLUGIN / "skills" / "grill-requirements" / "ROUNDS.md").read_text("utf-8")
+    assert "every active staple gets a call" in rounds and "trigger does not match" in rounds and "`candidate`" in rounds
+    skill = (PLUGIN / "skills" / "grill-requirements" / "SKILL.md").read_text("utf-8")
+    assert '--staples "<STAPLES.md>"' in skill
+    log_format = (PLUGIN / "skills" / "grill-requirements" / "GRILL-LOG-FORMAT.md").read_text("utf-8")
+    assert "`staple-unresolved`" in log_format and "candidate <name>" in log_format

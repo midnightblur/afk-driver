@@ -71,6 +71,12 @@ TRACE = "§15 Requirements Trace"
 DATA = "§4 L3 — Data Architecture"
 MERMAID_DATA = re.compile(r"^```mermaid[ \t]*\n\s*(?:classDiagram|erDiagram)(?!\w)", re.M)
 REGISTER = "§0 Binding Contract"
+CROSS_CUTTING = "§5 L4 — Cross-Cutting & Quality Attributes"
+EXTERNAL_READS = "**External reads.**"
+READ_COLUMNS = "External read columns"
+READ_SCOPE = re.compile(r"per run|shared, \S.*|live each call")
+READ_BATCHED = re.compile(r"1 call for N ids(?: \(adds \S.*\))?|1 call, all|single \(\S.*\)|1 call per record")
+PER_RECORD = "1 call per record"
 
 
 def _new_session(pages):
@@ -314,6 +320,42 @@ def _data_problems(markdown):
     return [f"{DATA}: no Mermaid classDiagram or erDiagram of the data shapes"]
 
 
+def _external_read_problems(markdown):
+    """The read scope of each external read in SDD §5, by DRAFT.md "External read columns"."""
+    body = prd_files._section(markdown, CROSS_CUTTING) or ""
+    if EXTERNAL_READS not in body:
+        return [f"{CROSS_CUTTING}: no {EXTERNAL_READS} line: the table of DRAFT.md \"{READ_COLUMNS}\", or None"]
+    rest = body.split(EXTERNAL_READS, 1)[1]
+    if re.match(r"[ \t]*None\.?[ \t]*(?:\n|$)", rest):
+        return []
+    table = []
+    for line in rest.strip().splitlines():
+        if line.startswith("|"):
+            table.append(_cells(line))
+        elif table:
+            break
+    header = table[0] if table else []
+    missing = [column for column, _ in section_rules._table(READ_COLUMNS) if column not in header]
+    if missing:
+        return [f"external-read: the table has no column {', '.join(missing)}; DRAFT.md \"{READ_COLUMNS}\" names them"]
+    problems = []
+    for cells in table[2:]:
+        row = dict(zip(header, cells))
+        read, scope, batched, why = row.get("Read", ""), row.get("Scope", ""), row.get("Batched", ""), row.get("Why", "")
+        if not READ_SCOPE.fullmatch(scope):
+            problems.append(f"external-read: {read}: the scope {scope or 'empty'} is not per run, shared, <time limit> "
+                            "or live each call")
+        if not READ_BATCHED.fullmatch(batched):
+            problems.append(f"external-read: {read}: Batched {batched or 'empty'} is not 1 call for N ids, 1 call, all, "
+                            "single (<why>) or 1 call per record")
+        if why in EMPTY_CELLS:
+            problems.append(f"external-read: {read}: no Why")
+        elif batched == PER_RECORD and not why.startswith("accepted:"):
+            problems.append(f"external-read: {read}: 1 call per record in a loop; read all records of 1 kind in 1 call "
+                            "by an id list, or write the human's words as `accepted: <words>` in Why")
+    return problems
+
+
 def _sdd_problems(path, doc):
     if not path.is_file():
         return [f"no {SDD_NAME}: write it by SDD-FORMAT.md"]
@@ -321,7 +363,7 @@ def _sdd_problems(path, doc):
     problems = [f"no section `## {heading}`" for heading in sdd_headings()
                 if prd_files._section(markdown, heading) is None]
     return (problems + blocker_problems(markdown) + _open_question_problems(markdown) + _register_problems(markdown, doc)
-            + _data_problems(markdown) + _trace_problems(doc, markdown, live_criteria(path.parent)))
+            + _data_problems(markdown) + _external_read_problems(markdown) + _trace_problems(doc, markdown, live_criteria(path.parent)))
 
 
 def _adr_problems(paths):

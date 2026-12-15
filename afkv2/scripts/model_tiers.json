@@ -1,0 +1,12 @@
+{
+ "note": "The tier of each model family, higher is stronger, compared across providers. A model id names its family as 1 part of its name, such as claude-opus-5-5 or gpt-5.6-terra. The owner set terra below opus; the other Codex tiers are a judgment to correct here.",
+ "tiers": {
+  "fable": 4,
+  "opus": 3,
+  "sonnet": 2,
+  "haiku": 1,
+  "astra": 4,
+  "sol": 3,
+  "terra": 2
+ }
+}

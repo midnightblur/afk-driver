@@ -42,6 +42,8 @@ erDiagram
 
 Inherited.
 
+**External reads.** None.
+
 ## §6 L5 — Domain Model
 
 Inherited.

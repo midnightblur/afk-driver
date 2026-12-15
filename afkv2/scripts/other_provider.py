@@ -5,8 +5,10 @@ Codex runs its best model of `CODEX_LADDER` that its model list holds, newest fi
 Claude runs a fresh session with no conversation context, at the recorded judge model, else `FABLE`. A candidate
 with no answer passes the call to the next one: 1 try each, a timeout skips the other models of its provider, and
 the last candidate keeps 1 retry. The answer names the provider and the model that answered, and `tried`.
+`attack --session-model ID` adds a fresh pass on the best model of the own provider when the answering model is
+not of a higher tier than the session's model, or its tier is unknown. `model_tiers.json` holds the tiers.
 
-Command: `other_provider.py which|judge|attack --session claude|codex [--input DIR] [--log PATH]`.
+Command: `other_provider.py which|judge|attack --session claude|codex [--input DIR] [--log PATH] [--session-model ID]`.
 Answers one JSON object. Exit 0 ok, 1 refused, 2 unreadable input.
 """
 
@@ -34,6 +36,7 @@ CLI_DEFAULT = "cli-default"
 FABLE = "claude-fable-5-2"
 CODEX_LADDER = ("astra", "sol", "terra")
 TRIED_CHARS = 300
+TIERS_FILE = Path(__file__).resolve().parent / "model_tiers.json"
 JUDGE_KEY = "judge_{provider}"
 STATUS_SECONDS = 30
 STATUS_COMMAND = {"claude": ["auth", "status"], "codex": ["login", "status"]}
@@ -492,21 +495,63 @@ def _check(value):
 
 # ---------------------------------------------------------------- attack
 
-def attack(log_path, session_provider, *, lookup=None, runner=run_cli) -> dict:
-    """1 devil-pass call on a copy of the grill log alone. Answers the findings."""
+def attack(log_path, session_provider, *, session_model=None, lookup=None, runner=run_cli) -> dict:
+    """The devil pass on a copy of the grill log alone. Answers the findings of each pass, each finding with `by`,
+    the provider and model of its pass. With `session_model`, `passes` holds each pass and `higher` the pass on
+    the best model of the own provider, or why it was skipped."""
     log = Path(log_path)
     try:
         text = log.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise Refusal("bad-input", f"cannot read the grill log at {log}: {error}") from None
     found = candidates(session_provider, lookup=lookup, runner=runner)
+    first = _attack_pass(text, found, runner)
+    passes, higher = [first], None
+    if session_model:
+        higher = _higher_pass(text, first, session_provider, session_model, lookup or shutil.which, runner)
+        if "findings" in higher:
+            passes.append(higher)
+    answer = {"ok": True, **{key: first[key] for key in ("provider", "model", "effort")},
+              "findings": [{**finding, "by": f"{item['provider']}/{item['model']}"}
+                           for item in passes for finding in item["findings"]],
+              "tried": first["tried"]}
+    if session_model:
+        answer.update(passes=passes, higher=higher)
+    return answer
+
+
+def _attack_pass(text, found, runner) -> dict:
     with tempfile.TemporaryDirectory(prefix="afkv2-devil-") as scratch:
         folder = Path(scratch)
         (folder / "GRILL-LOG.md").write_text(text, encoding="utf-8")
         prompt = f"{ATTACK_PROMPT}\n<GRILL-LOG.md>\n{text}\n</GRILL-LOG.md>\n"
         findings, judge_cli, tried = _call_any(found, prompt, folder, FINDINGS_SCHEMA, [], runner, accept=_findings)
-    return {"ok": True, **{key: judge_cli[key] for key in ("provider", "model", "effort")}, "findings": findings,
-            "tried": tried}
+    return {**{key: judge_cli[key] for key in ("provider", "model", "effort")}, "findings": findings, "tried": tried}
+
+
+def tier(model):
+    """The tier of a model by `model_tiers.json`: the tier of the first part of its name that the table holds,
+    else None."""
+    table = json.loads(TIERS_FILE.read_text(encoding="utf-8"))["tiers"]
+    return next((table[part] for part in re.split(r"[-_.]", str(model).lower()) if part in table), None)
+
+
+def _higher_pass(text, first, session_provider, session_model, lookup, runner) -> dict:
+    """The fresh pass on the best model of the own provider, run when the first answer is not of a higher tier
+    than the session's model. Answers the pass, {skipped: why}, or {provider, model, error}."""
+    answered, own = tier(first["model"]), tier(session_model)
+    if answered is not None and own is not None and answered > own:
+        return {"skipped": f"{first['model']} is of a higher tier than {session_model}"}
+    best = _models(session_provider, _judge_models())[0]
+    if own is None or tier(best) is None or tier(best) <= own:
+        return {"skipped": f"{session_provider} has no model of a higher tier than {session_model}"}
+    cli = _executable(lookup(session_provider))
+    if not cli:
+        return {"skipped": f"the {session_provider} CLI is not on the path"}
+    try:
+        return _attack_pass(text, [{"provider": session_provider, "model": best, "effort": EFFORT, "cli": cli}], runner)
+    except Refusal as refusal:
+        return {"provider": session_provider, "model": best, "error": f"{refusal.code}: {refusal.reason[-TRIED_CHARS:]}"}
 
 
 def _findings(answer):
@@ -535,6 +580,7 @@ def main(argv=None) -> int:
     parser.add_argument("--session", required=True, help="the provider of this session: claude or codex")
     parser.add_argument("--input", help="judge: the input folder of rows.json, evidence/ and tests/")
     parser.add_argument("--log", help="attack: the GRILL-LOG.md path")
+    parser.add_argument("--session-model", help="attack: the model id of this session")
     args = parser.parse_args(argv)
     try:
         if args.verb == "which":
@@ -542,7 +588,7 @@ def main(argv=None) -> int:
         elif args.verb == "judge":
             answer = judge(_need(args.input, "--input"), args.session)
         else:
-            answer = attack(_need(args.log, "--log"), args.session)
+            answer = attack(_need(args.log, "--log"), args.session, session_model=args.session_model)
     except Refusal as refusal:
         answer = {"ok": False, "error": {"code": refusal.code, "reason": refusal.reason}}
     print(json.dumps(answer, indent=1))

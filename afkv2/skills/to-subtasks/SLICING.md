@@ -12,7 +12,7 @@
 
 ## The gates
 
-Give each plan row of VERIFICATION.md its subtask. A low-level row (`static`, `unit`, `integration`, `contract`) goes in the subtask that builds its code. A high-level row (`api`, `ui-e2e`, `acceptance`) goes in a test-writing subtask of its own, which owns no low-level row. Each contract row names its rows in the `Plan row` column, at the level of the row. Each critical algorithm of VERIFICATION.md goes to the subtask that builds it: that subtask owns its rows, and its `## Context excerpts` quote the reference cases, the generated inputs and the invariants of the algorithm word for word.
+Give each plan row of VERIFICATION.md its subtask. A low-level row (`static`, `unit`, `integration`, `contract`) goes in the subtask that builds its code. A high-level row (`api`, `ui-e2e`, `acceptance`) goes in a test-writing subtask of its own, which owns no low-level row. A high-level row that can run only after merge, such as on the environment of the merged build, goes in an after-merge subtask: a test-writing subtask with the `## After merge` line of [SUBTASK-CONTRACT.md](SUBTASK-CONTRACT.md), on which no subtask waits. Each contract row names its rows in the `Plan row` column, at the level of the row. Each critical algorithm of VERIFICATION.md goes to the subtask that builds it: that subtask owns its rows, and its `## Context excerpts` quote the reference cases, the generated inputs and the invariants of the algorithm word for word.
 
 | Tier | When |
 |------|------|

@@ -171,7 +171,22 @@ def test_no_guide_names_the_second_provider_script():
 def test_the_large_data_aspect_points_to_the_performance_section():
     row = next(line for line in ASPECTS_MD.read_text("utf-8").splitlines() if "| `large-data` |" in line)
     assert "`sec-performance`" in row
-    assert dr.group_keys("aspect")[-1] == "large-data"
+    assert "large-data" in dr.group_keys("aspect")
+
+
+# --- every design asks the read scope of each external read
+
+def test_the_external_reads_aspect_points_to_its_columns_and_flags_a_read_per_record():
+    row = next(line for line in ASPECTS_MD.read_text("utf-8").splitlines() if "| `external-reads` |" in line)
+    assert '"External read columns"' in row
+    assert "1 call per record" in row
+    draft = (SKILL_DIR / "DRAFT.md").read_text("utf-8")
+    assert "### External read columns" in draft
+    for scope in ("`per run`", "`shared, <time limit>`", "`live each call`"):
+        assert scope in draft
+    sdd = (SKILL_DIR / "SDD-FORMAT.md").read_text("utf-8")
+    assert "**External reads.**" in sdd and "External read scope (§5)" in sdd
+    assert "by an id list" in draft and "`1 call for N ids`" in draft and "in the consumer" in draft
 
 
 # --- the visualize guide: a level section, a critical section, the caption rule (PRD AC-004, AC-006, AC-008)

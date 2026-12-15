@@ -46,6 +46,7 @@ DRIVER_LEVELS = ("ui-e2e",)
 DRIVER_KEY = "browser_driver"
 NO_ROW = {"", "-", "—", "none"}
 SKIPPED = ("method:", "not applicable")
+DEADLINE_CUT = "the gate deadline of {limit} s passed before this row started; the next `run` runs it and keeps each passed row"
 
 
 def record_path(plan):
@@ -96,6 +97,8 @@ def gate_rows(contracts, verification):
         lower = vf.LOWER.fullmatch(row["status"])
         found.append({"id": row["id"], "journey": row["story"], "behavior": row["then"], "level": row["level"], "row": row,
                       "subtasks": list(dict.fromkeys(item.id for item, _ in named)),
+                      "after_merge": next((item.after_merge for item, _ in named if item.after_merge), None)
+                      if named and all(item.after_merge for item, _ in named) else None,
                       "check": named[0][1].check if named else None,
                       "command": next((command for _, gate in named if (command := _command(gate.check))), None),
                       "lower": {"level": lower.group(2), "mark": lower.group(3)} if lower else None})
@@ -114,6 +117,8 @@ def _driver_proven():
 
 def _own_waiting(row, driver):
     """Why this row cannot run, before the app is asked; None when it can."""
+    if row.get("after_merge"):
+        return f"after merge: {row['after_merge']}"
     if not row["command"]:
         return f"no command the gate can run: {row['check'] or 'no contract names ' + row['id']}"
     if row["level"] in DRIVER_LEVELS and not driver:
@@ -210,20 +215,48 @@ def _runs(row, folder, repo, proofs=False):
     return [first] if first["exit"] == 0 and not first.get("proof") else [first, _run_once(row, folder, repo, 2, proofs)]
 
 
-def _gate_run(rows, path, head, verification, plan_text, repo):
+def _passed_before(previous, head, verification):
+    """The rows that passed in the record of this head and VERIFICATION.md digest: a gate run cut by its deadline
+    resumes, and runs only the other rows."""
+    if not previous or previous["head"] != head or previous["verification_digest"] != gate_record.file_digest(verification):
+        return {}
+    return {row["row"]: row for row in previous["rows"] if row["result"] == "pass"}
+
+
+def _stored_runs(stored):
+    """The runs of a stored row, as a new gate run takes them: its files by their paths in the record."""
+    return [{"exit": run["exit"], "started": run["started"], "seconds": run["seconds"],
+             "log": run["log"]["path"] if run.get("log") else None,
+             "evidence": [item["path"] for item in run["evidence"]], **({"proof": run["proof"]} if run.get("proof") else {})}
+            for run in stored["runs"]]
+
+
+def more_rows(waiting):
+    """True when a row waits only because the gate deadline passed: the next `run` runs it."""
+    mark = DEADLINE_CUT.split("{limit}")[1]
+    return any(mark in (item.get("why") or "") for item in waiting)
+
+
+def _gate_run(rows, path, head, verification, plan_text, repo, previous=None):
     folder = path.parent / head[:12]
-    shutil.rmtree(folder, ignore_errors=True)
+    kept = _passed_before(previous, head, verification)
+    if not kept:
+        shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, exist_ok=True)
     driver = _driver_proven()
     proofs = proof_rule.required(Path(verification).read_text(encoding="utf-8"))
     waiting = {row["id"]: _own_waiting(row, driver) for row in rows}
     entries, deadline = [], time.monotonic() + GATE_LIMIT
-    with _app(plan_text, repo, needed=not all(waiting.values())) as unreachable:
+    needed = any(not waiting[row["id"]] and row["id"] not in kept for row in rows)
+    with _app(plan_text, repo, needed=needed) as unreachable:
         for row in rows:
-            late = time.monotonic() >= deadline and f"the gate deadline of {GATE_LIMIT} s passed before this row started"
-            reason = waiting[row["id"]] or unreachable or late
             entry = {"row": row["id"], "behavior": row["behavior"], "level": row["level"],
                      "ran": row["command"] or row["check"] or "nothing ran", "lower": row["lower"]}
+            if row["id"] in kept and not waiting[row["id"]]:
+                entries.append({**entry, "runs": _stored_runs(kept[row["id"]])})
+                continue
+            late = time.monotonic() >= deadline and DEADLINE_CUT.format(limit=GATE_LIMIT)
+            reason = waiting[row["id"]] or unreachable or late
             entries.append({**entry, "waiting": reason, "runs": []} if reason else {**entry, "runs": _runs(row, folder, repo, proofs)})
     try:
         gate_record.write_run(path, lane="medium", head=head, verification=verification, rows=entries)
@@ -382,7 +415,7 @@ def run_gate(plan, *, session, code=".", judge=None):
         if failed_runs >= FAILED_CAP:
             raise Refusal("gate-cap-reached", f"{failed_runs} gate runs of this ship failed: the run waits for the developer",
                           failed_runs=failed_runs)
-        _gate_run(rows, path, head, verification, plan_text, repo)
+        _gate_run(rows, path, head, verification, plan_text, repo, previous=record)
         record = _read_record(path)
     problem = None
     if all(row["result"] == "pass" for row in record["rows"]) and any(row["verdict"] is None for row in record["rows"]):
@@ -397,7 +430,7 @@ def run_gate(plan, *, session, code=".", judge=None):
     failed_runs = record["failed_runs"] + len(judge_failed)
     return _finish(plan, state, ok(
         result=result, path=str(path), head=head, ran=ran, failed=failed, waiting=waiting,
-        failed_runs=failed_runs, cap_reached=result == "failed" and failed_runs >= FAILED_CAP, verdicts=verdicts,
+        failed_runs=failed_runs, more=more_rows(waiting), cap_reached=result == "failed" and failed_runs >= FAILED_CAP, verdicts=verdicts,
         judge={key: judged[key] for key in ("provider", "model", "effort")} if judged else None))
 
 

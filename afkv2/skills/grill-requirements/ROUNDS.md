@@ -21,7 +21,7 @@ A simple ticket folds several groups into one round. An item waits for a later r
 - **Access and validation policy.** For every actor and story: the permitted roles and at least one denied role; which data this actor sees only a slice of, or "unscoped"; the rules on inputs and on workflow moves. Write one `Policy` row each.
 - **Worked examples.** One frequent, one edge and one risky use case, from starting data to result, with sample data when the feature makes data, and at least 1 for every story. Write each as an entry of `examples`, and one `Examples` row.
 - **Terms.** Scan every statement for words 2 people could read differently. Draft your own definition, and put it on a `confirm` card. An item that rests on an unverified term waits.
-- **Staples.** With a `STAPLES.md`: each active staple whose trigger matches gets an in or out call with a reason, on a `confirm` card. With none: write `Staples: none`.
+- **Staples.** With a `STAPLES.md`: every active staple gets a call on a `confirm` card, so none is skipped silently: in or out with a reason when its trigger matches, and `out, trigger does not match: <why>` when it does not. Then ask whether the feature makes a new staple; write each plausible one as a `candidate` row. With none: write `Staples: none`.
 - **Spinoffs.** Real work outside this ticket gets a `Spinoff` row, not a requirement.
 - **Decisions.** A requirement that is hard to reverse, surprising without context and a real trade-off: state it on its card. The next skill records it.
 
@@ -173,10 +173,10 @@ Every pass of `gate` answers `stale` and `changed`. A list is empty when it has 
 
 ## Devil's-advocate pass
 
-When the tree looks exhausted, run the devil pass on the other provider. It reads only `GRILL-LOG.md`, not this conversation, and attacks it. `--session` is the provider of this session, `claude` or `codex`:
+When the tree looks exhausted, run the devil pass on the other provider. It reads only `GRILL-LOG.md`, not this conversation, and attacks it. `--session` is the provider of this session, `claude` or `codex`, and `--session-model` the model id this session runs:
 
 ```sh
-<python> "<this skill's folder>/../../scripts/other_provider.py" attack --log "<log>" --session <provider>
+<python> "<this skill's folder>/../../scripts/other_provider.py" attack --log "<log>" --session <provider> --session-model <model id>
 ```
 
-Show each finding of `findings` as a card of the last round, with its `kind`, `what` and `where`. Write a `Devil` row when each one is resolved or accepted, and name `provider` and `model` of the answer in it. A provider with no answer passes the pass to the next one, down to a fresh session of this provider; `tried` names each one with no answer and its error. A refusal (`no-provider`, `judge-timeout`, `judge-unreadable`): tell the developer its `reason`, and ask whether to run the pass again or to go on without it. Write the answer and the code in a `Devil` row.
+When the model that answered is not of a higher tier than this session's model, or its tier is unknown, the script also runs a fresh pass on a higher-tier model of this session's provider (tiers: `scripts/model_tiers.json`). `passes` holds each pass that answered; `higher` holds that pass, why it was skipped, or its error. Show each finding of `findings` from every pass as a card of the last round, with its `kind`, `what`, `where` and `by`, the pass that found it. Tell the developer a skipped or failed `higher` pass. Write a `Devil` row when each finding is resolved or accepted, and name the `provider`/`model` of each pass in it. A provider with no answer passes the pass to the next one, down to a fresh session of this provider; `tried` names each one with no answer and its error. A refusal (`no-provider`, `judge-timeout`, `judge-unreadable`): tell the developer its `reason`, and ask whether to run the pass again or to go on without it. Write the answer and the code in a `Devil` row.

@@ -309,7 +309,8 @@ def test_attack_runs_1_read_only_call_on_a_copy_of_the_log_alone(tmp_path):
     assert argv[argv.index("-s") + 1] == "read-only"
     assert seen_files == ["GRILL-LOG.md"]
     assert "symptom" in fake.calls[0]["stdin"]
-    assert answer == {"ok": True, "provider": "codex", "model": "cli-default", "effort": "medium", "findings": [FINDING],
+    assert answer == {"ok": True, "provider": "codex", "model": "cli-default", "effort": "medium",
+                      "findings": [{**FINDING, "by": "codex/cli-default"}],
                       "tried": []}
 
 
@@ -567,7 +568,7 @@ def test_the_devil_pass_falls_back_to_claude_too(tmp_path):
     fake = FakeCli((1, ""), (0, '{"type": "result", "modelUsage": {"claude-fable-5-2": {"outputTokens": 9}}, '
                                 '"structured_output": ' + findings + "}"))
     answer = op.attack(grill_log(tmp_path), "claude", lookup=fake.lookup, runner=fake.run)
-    assert (answer["provider"], answer["model"], answer["findings"]) == ("claude", "claude-fable-5-2", [FINDING])
+    assert (answer["provider"], answer["model"], answer["findings"]) == ("claude", "claude-fable-5-2", [{**FINDING, "by": "claude/claude-fable-5-2"}])
     assert [item["provider"] for item in answer["tried"]] == ["codex"]
 
 
@@ -595,3 +596,78 @@ def test_every_provider_without_an_answer_refuses_with_the_last_reason(tmp_path)
         judge(input_folder(tmp_path), fake)
     assert refused.value.code == "judge-unreadable"
     assert len(fake.calls) == 3
+
+
+# ---------------------------------------------------------------- the higher-tier pass of the own provider
+
+OTHER_FINDING = {"kind": "symptom", "what": "R-1 hides the cause", "where": "R-1"}
+
+
+def codex_findings(findings):
+    return (0, json.dumps({"findings": findings}))
+
+
+def claude_findings(findings, model="claude-fable-5-2"):
+    return (0, json.dumps({"type": "result", "result": "", "structured_output": {"findings": findings},
+                           "modelUsage": {model: {"outputTokens": 9}}}))
+
+
+def test_the_tier_table_is_data_and_names_each_model_by_its_tier_word():
+    table = json.loads((SCRIPTS / "model_tiers.json").read_text(encoding="utf-8"))["tiers"]
+    assert op.tier("gpt-5.6-terra") == table["terra"]
+    assert op.tier("claude-opus-5-5") == table["opus"]
+    assert op.tier("claude-fable-5-2") == table["fable"]
+    assert table["terra"] < table["opus"] < table["fable"]
+    assert op.tier("cli-default") is None
+
+
+def test_a_lower_tier_answer_of_the_other_provider_adds_a_fresh_pass_at_the_higher_tier_of_the_own_provider(tmp_path):
+    fake = FakeCli(codex_findings([FINDING]), claude_findings([OTHER_FINDING]))
+    fake.stderr = "model: gpt-5.6-terra\n"
+    answer = op.attack(grill_log(tmp_path), "claude", session_model="claude-opus-5-5", lookup=fake.lookup,
+                       runner=fake.run)
+    assert [Path(call["argv"][0]).name for call in fake.calls] == ["codex", "claude"]
+    second = fake.calls[1]["argv"]
+    assert second[second.index("--model") + 1] == "claude-fable-5-2"
+    assert "--no-session-persistence" in second
+    assert [(item["provider"], item["model"]) for item in answer["passes"]] == [
+        ("codex", "gpt-5.6-terra"), ("claude", "claude-fable-5-2")]
+    assert answer["findings"] == [{**FINDING, "by": "codex/gpt-5.6-terra"},
+                                  {**OTHER_FINDING, "by": "claude/claude-fable-5-2"}]
+
+
+def test_an_answer_of_unknown_tier_also_adds_the_higher_tier_pass(tmp_path):
+    fake = FakeCli(codex_findings([]), claude_findings([OTHER_FINDING]))
+    answer = op.attack(grill_log(tmp_path), "claude", session_model="claude-opus-5-5", lookup=fake.lookup,
+                       runner=fake.run)
+    assert [item["model"] for item in answer["passes"]] == ["cli-default", "claude-fable-5-2"]
+
+
+def test_a_higher_tier_answer_of_the_other_provider_needs_no_second_pass(tmp_path):
+    fake = FakeCli(codex_findings([FINDING]))
+    fake.stderr = "model: gpt-6-astra\n"
+    answer = op.attack(grill_log(tmp_path), "claude", session_model="claude-opus-5-5", lookup=fake.lookup,
+                       runner=fake.run)
+    assert len(fake.calls) == 1
+    assert [item["model"] for item in answer["passes"]] == ["gpt-6-astra"]
+    assert answer["higher"] == {"skipped": "gpt-6-astra is of a higher tier than claude-opus-5-5"}
+
+
+def test_a_session_at_the_top_tier_of_its_provider_has_no_higher_pass_and_says_so(tmp_path):
+    fake = FakeCli(codex_findings([FINDING]))
+    fake.stderr = "model: gpt-5.6-terra\n"
+    answer = op.attack(grill_log(tmp_path), "claude", session_model="claude-fable-5-2", lookup=fake.lookup,
+                       runner=fake.run)
+    assert len(fake.calls) == 1
+    assert answer["higher"] == {"skipped": "claude has no model of a higher tier than claude-fable-5-2"}
+
+
+def test_a_failed_higher_pass_keeps_the_first_findings_and_names_its_error(tmp_path):
+    fake = FakeCli(codex_findings([FINDING]), (1, ""), (1, ""))
+    fake.stderr = "model: gpt-5.6-terra\n"
+    answer = op.attack(grill_log(tmp_path), "claude", session_model="claude-opus-5-5", lookup=fake.lookup,
+                       runner=fake.run)
+    assert answer["ok"] is True and answer["findings"] == [{**FINDING, "by": "codex/gpt-5.6-terra"}]
+    assert answer["higher"]["model"] == "claude-fable-5-2"
+    assert answer["higher"]["error"].startswith("judge-unreadable")
+

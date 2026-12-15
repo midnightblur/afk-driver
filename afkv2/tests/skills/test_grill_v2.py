@@ -442,3 +442,50 @@ def test_the_git_calls_of_the_plan_check_share_one_time_limit(repo, monkeypatch)
     stale = passed_after_came_back(monkeypatch, slow_git)["stale"]
     assert limits == [grill_log.GIT_LIMIT_S, pytest.approx(grill_log.GIT_LIMIT_S * 0.4)]
     assert stale[-1].startswith("feat-x-run:plan/PLAN.md (not checked: ")
+
+
+# ---- every active staple gets a call, also one whose trigger does not match (v1 "never skipped silently")
+
+STAPLES_MD = """# STAPLES
+
+## Staples
+
+### Roles & permissions
+
+- **Status:** active
+- **Trigger:** a new endpoint
+
+### Excel export
+
+- **Status:** active
+- **Trigger:** a new list screen
+
+### Old report screen
+
+- **Status:** deprecated
+- **Trigger:** a report
+"""
+
+
+def test_the_end_check_names_each_active_staple_with_no_call(repo, tmp_path):
+    staples = tmp_path / "STAPLES.md"
+    staples.write_text(STAPLES_MD, "utf-8")
+    started = settled_once()
+    grill_log.write_row(started["log"], "Staples", "Roles & permissions → in, the feature adds an endpoint")
+    with pytest.raises(Refusal) as refused:
+        grill_log.gate(started["doc"], started["log"], staples=[str(staples)])
+    assert [item for item in refused.value.extra["failures"] if item.startswith("staple-")] == [
+        f"staple-unresolved: Excel export ({staples}) has no Staples row: 1 row per staple, named by its exact `###` heading, in, or out with why"]
+    grill_log.write_row(started["log"], "Staples", "Excel export → out, trigger does not match: no list screen")
+    assert grill_log.gate(started["doc"], started["log"], staples=[str(staples)])["ok"] is True
+
+
+def test_active_staples_reads_only_active_entries_of_the_staples_section():
+    assert grill_log.active_staples(STAPLES_MD) == ["Roles & permissions", "Excel export"]
+
+
+def test_the_end_check_takes_each_staples_file_on_its_command(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(grill_log, "gate", lambda doc, log, staples=(): seen.update(doc=doc, log=log, staples=staples))
+    grill_log.main(["gate", "--log", "x", "--doc", "y", "--staples", "a/STAPLES.md", "--staples", "b/STAPLES.md"])
+    assert seen == {"doc": "y", "log": "x", "staples": ["a/STAPLES.md", "b/STAPLES.md"]}

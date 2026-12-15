@@ -24,15 +24,16 @@ Starting this skill authorizes commits and pushes on the feature branch, commits
 2. **Pass the gate.** `check` with `plan` and optional `app`. A refusal lists each failure in `error.failures`: show every one to the developer and stop. `v1-plan` names 2 options: finish on v1, or slice again with `/afkv2:to-subtasks`. The gate writes nothing.
 3. **Walk.** Repeat until `next` answers `finished: true`:
    1. `status` of `ci_watch.py` in `/afkv2:create-change-request`, with the `change` that `start` answered, when the run has a change. A red CI gets one line to the developer; the walk goes on.
-   2. `next`. `give_up: true` means 3 subagents gave no result: `park` with `by: "autopilot"`, and go to the next pass.
+   2. `next`. `give_up: true` means 3 subagents gave no result: `park` with `by: "autopilot"`, and go to the next pass. `next` closes each after-merge subtask itself and names it in `after_merge`: it gets no subagent, and its rows wait at the end gate with their reason.
    3. `start` with `subtask` and optional `app`. A refusal `contract-mismatch` or `gate-cannot-run`: `park` with `by: "autopilot"`, and name the failure in `reason`.
    4. Start one fresh subagent with `brief` as its whole prompt. It runs `/afkv2:execute`.
    5. Read its last lines, and route them by the table below. Read the tracker through `next`: the report does not move the walk.
-4. **End gate.** When `next` answers `finished: true` and every subtask is done, `run` of `end_gate.py` with `plan` and `session` (`claude` or `codex`, the provider of this session). Start it in the background and wait for it to exit: a run takes up to 3600 s before its last row starts, plus 2 runs of 1800 s at most for that row. It runs each high-level row once against the live build, calls the judge when every row passed, and writes the gate record. Route its `result`:
+4. **End gate.** When `next` answers `finished: true` and every subtask is done, `run` of `end_gate.py` with `plan` and `session` (`claude` or `codex`, the provider of this session). Start it in the background and wait for it to exit: a run takes up to 3600 s before its last row starts, plus 2 runs of 1800 s at most for that row. A row not started by then waits; the next `run` at the same head runs it and keeps each passed row. It runs each high-level row once against the live build, calls the judge when every row passed, and writes the gate record. Route its `result`:
 
    | `result` | Next action |
    |----------|-------------|
    | `passed`, `none` | step 5 |
+   | `waiting` with `more: true` | `run` again: rows the deadline cut wait to run |
    | `waiting` | step 5. Each row of `waiting` names what the gate could not reach: the developer meets it at ship |
    | `failed` | `back` with `plan` and `rows`, the `row` of each entry of `failed`. Then step 3 again; the next `run` runs every row |
    | `failed` with `cap_reached: true` | step 5: 3 gate runs failed, and the run waits for the developer. No `back` |
@@ -75,7 +76,7 @@ You are the orchestrator, and the rule is yours: an executor never rules its own
 | `not-feature-branch`, `no-run-branch` | no feature branch, or no run branch | run from the feature branch, or slice with `/afkv2:to-subtasks` |
 | `no-feature-worktree`, `no-spec-dir` | `archive` finds no linked worktree of the feature branch, or no contract names a `## Parent PRD` inside that worktree | check the feature branch out in a linked worktree, or correct the plan; run `archive` again |
 | `not-ended` | the last journal line is not the run end | `end`, then `archive` |
-| `subtask-in-flight`, `blocked-by`, `parked`, `already-done` | this subtask cannot start now | `next` names the one that can |
+| `subtask-in-flight`, `blocked-by`, `parked`, `already-done`, `after-merge` | this subtask cannot start now | `next` names the one that can |
 | `contract-mismatch`, `gate-cannot-run` | a consumed anchor is missing, or a gate cannot run | `park` |
 | `not-running`, `not-finished`, `change-differs` | an executor's verb went wrong | the executor reads them; see `/afkv2:execute` |
 | `not-finished` of `run` | a failure with a `subtask` is not done; a failure with `subtask: null` names uncommitted changes in the feature worktree | a subtask: step 3. Uncommitted changes: step 5, and name the files to the developer |
