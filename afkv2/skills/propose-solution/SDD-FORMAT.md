@@ -32,6 +32,7 @@ This SDD and its accepted ADRs are binding on implementing agents and reviewers.
 | Life cycle states and legal moves (§6) | yes | no |
 | Roles per surface (§5) | yes | no |
 | Transaction and idempotency strategy | yes | no |
+| External read scope (§5) | yes | no |
 | External-seam contract (§9b) | yes | no |
 | File layout inside a named module | no | yes |
 | Private helpers, internal names, control flow | no | yes |
@@ -86,6 +87,8 @@ An `erDiagram` of the links between pieces of state. Per new or changed entity, 
 ## §5 L4 — Cross-Cutting & Quality Attributes
 
 Per concern present, one table: authorization (surface, permitted roles, denied roles, guard above and below the UI), data scoping, idempotency (surface, key shape, window, ledger), retry and timeout (call, attempts, backoff in s, timeout in s), rate limit, feature flags, observability. Secrets in one line.
+
+**External reads.** The table of DRAFT.md "External read columns", or None. Keep this line when the rest of §5 is "Inherited".
 
 ## §6 L5 — Domain Model
 

@@ -39,9 +39,10 @@ STEP_ORDER = ["start", "read-ticket", "row", "next", "proposers-plan", "proposer
               "proposers-critique", "proposers-cleanup", "build", "present", "wait", "reply", "ingest", "apply-readings",
               "sync", "gate", "end"]
 CAT_A = ["entities", "relations", "keys", "constraints", "cascade", "api", "migration", "authorization", "lifecycle",
-         "other-teams", "large-data"]
+         "other-teams", "large-data", "external-reads"]
 CAT_A_LABELS = ["Entities", "Relations", "Keys", "Constraints", "Cascade", "API contract and compatibility",
-                "Data migration", "Authorization", "Entity life cycle and states", "Other teams' modules", "Large data"]
+                "Data migration", "Authorization", "Entity life cycle and states", "Other teams' modules", "Large data",
+                "External reads"]
 SESSION = {"id": "s-1", "skill": "propose-solution", "feature": "PROJ-1", "ticket": "PROJ-1"}
 OPTIONS = [{"name": "Join table", "text": "Keeps every run."}, {"name": "Run id", "text": "Keeps the last run."}]
 

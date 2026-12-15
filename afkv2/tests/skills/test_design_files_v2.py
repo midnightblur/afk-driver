@@ -290,3 +290,64 @@ def test_the_gate_refuses_a_page_with_no_trace_section(world):
     write_page(world, started, doc)
     failures = gate_failures(world, started)
     assert "section-missing: sec-trace" in failures and "trace-missing: the page trace has no row for AC-001" in failures
+
+
+# --- the read scope of each external read (DRAFT.md "External read columns")
+
+L4 = "## §5 L4 — Cross-Cutting & Quality Attributes"
+READS_HEAD = "| Read | Changes | Called | Scope | Why |\n|------|---------|--------|-------|-----|\n"
+
+
+def set_external_reads(world, text):
+    sdd = sdd_text(world)
+    start = sdd.index(L4)
+    end = sdd.index("\n## ", start + 1)
+    (world.spec / "SDD.md").write_text(sdd[:start] + L4 + "\n\nInherited.\n\n" + text + "\n" + sdd[end:], "utf-8")
+
+
+def test_an_sdd_with_no_external_reads_line_fails_the_gate(world):
+    started = walked(world)
+    set_external_reads(world, "")
+    assert ("§5 L4 — Cross-Cutting & Quality Attributes: no **External reads.** line: "
+            "the table of DRAFT.md \"External read columns\", or None") in gate_failures(world, started)
+
+
+def test_an_sdd_whose_design_reads_no_external_system_passes_with_none(world):
+    started = walked(world)
+    set_external_reads(world, "**External reads.** None.\n")
+    assert gate_failures(world, started, expect=0)["ok"] is True
+
+
+def test_each_external_read_states_a_known_scope_and_why(world):
+    started = walked(world)
+    set_external_reads(world, "**External reads.**\n\n" + READS_HEAD
+                       + "| currency list | rarely | per item | per run | read once, reused for each line |\n"
+                       + "| exchange rate | hourly | once per run | shared, 1 h | the rate holds for 1 hour |\n"
+                       + "| role list | each change | once per run | live each call | a revoked role must stop the run |\n")
+    assert gate_failures(world, started, expect=0)["ok"] is True
+    set_external_reads(world, "**External reads.**\n\n" + READS_HEAD
+                       + "| currency list | rarely | per item | cached | |\n"
+                       + "| vendor | rarely | each time | per run | read once |\n")
+    failures = gate_failures(world, started)
+    assert ("external-read: currency list: the scope cached is not per run, shared, <time limit> or live each call"
+            in failures)
+    assert "external-read: currency list: no Why" in failures
+    assert "external-read: vendor: Called each time is not once per run or per item" in failures
+
+
+def test_a_per_item_read_live_each_call_fails_unless_the_human_accepted_it(world):
+    started = walked(world)
+    row = "| vendor record | rarely | per item | live each call | {why} |\n"
+    set_external_reads(world, "**External reads.**\n\n" + READS_HEAD + row.format(why="the record must be fresh"))
+    assert ("external-read: vendor record: called per item and live each call, with no reuse in the run; "
+            "read it once per run, or write the human's words as `accepted: <words>` in Why") in gate_failures(world, started)
+    set_external_reads(world, "**External reads.**\n\n" + READS_HEAD
+                       + row.format(why="accepted: each line needs the record at its own time (R-4)"))
+    assert gate_failures(world, started, expect=0)["ok"] is True
+
+
+def test_a_table_with_a_missing_column_fails_the_gate(world):
+    started = walked(world)
+    set_external_reads(world, "**External reads.**\n\n| Read | Scope |\n|------|-------|\n| vendor | per run |\n")
+    assert ("external-read: the table has no column Changes, Called, Why; DRAFT.md \"External read columns\" names them"
+            in gate_failures(world, started))
