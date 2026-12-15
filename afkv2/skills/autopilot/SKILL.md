@@ -28,11 +28,12 @@ Starting this skill authorizes commits and pushes on the feature branch, commits
    3. `start` with `subtask` and optional `app`. A refusal `contract-mismatch` or `gate-cannot-run`: `park` with `by: "autopilot"`, and name the failure in `reason`.
    4. Start one fresh subagent with `brief` as its whole prompt. It runs `/afkv2:execute`.
    5. Read its last lines, and route them by the table below. Read the tracker through `next`: the report does not move the walk.
-4. **End gate.** When `next` answers `finished: true` and every subtask is done, `run` of `end_gate.py` with `plan` and `session` (`claude` or `codex`, the provider of this session). Start it in the background and wait for it to exit: a run takes up to 3600 s before its last row starts, plus 2 runs of 1800 s at most for that row. It runs each high-level row once against the live build, calls the judge when every row passed, and writes the gate record. Route its `result`:
+4. **End gate.** When `next` answers `finished: true` and every subtask is done, `run` of `end_gate.py` with `plan` and `session` (`claude` or `codex`, the provider of this session). Start it in the background and wait for it to exit: a run takes up to 3600 s before its last row starts, plus 2 runs of 1800 s at most for that row. A row not started by then waits; the next `run` at the same head runs it and keeps each passed row. It runs each high-level row once against the live build, calls the judge when every row passed, and writes the gate record. Route its `result`:
 
    | `result` | Next action |
    |----------|-------------|
    | `passed`, `none` | step 5 |
+   | `waiting` with `more: true` | `run` again: rows the deadline cut wait to run |
    | `waiting` | step 5. Each row of `waiting` names what the gate could not reach: the developer meets it at ship |
    | `failed` | `back` with `plan` and `rows`, the `row` of each entry of `failed`. Then step 3 again; the next `run` runs every row |
    | `failed` with `cap_reached: true` | step 5: 3 gate runs failed, and the run waits for the developer. No `back` |

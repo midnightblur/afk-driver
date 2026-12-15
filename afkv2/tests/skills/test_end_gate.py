@@ -630,3 +630,46 @@ def test_a_row_of_an_after_merge_subtask_waits_at_the_end_gate_with_its_reason(t
     assert stored["VR-002"]["waiting"] == "after merge: the environment of the merged build"
     waits = {item["row"]: item["why"] for item in answer["waiting"]}
     assert waits["VR-002"] == "after merge: the environment of the merged build"
+
+
+# --- a large plan: the gate resumes at the same head ----------------------------------------------------------------
+
+
+class _Clock:
+    """A monotonic clock that jumps past the gate deadline after the first row ran."""
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+
+def test_a_deadline_cut_resumes_at_the_same_head_and_keeps_each_passed_row(tmp_path, monkeypatch):
+    gate = make_gate(tmp_path, monkeypatch, PASSING)
+    clock, runs, original = _Clock(), [], end_gate._runs
+
+    def first_row_then_late(row, *args, **kwargs):
+        runs.append(row["id"])
+        answer = original(row, *args, **kwargs)
+        clock.now += end_gate.GATE_LIMIT + 1
+        return answer
+
+    monkeypatch.setattr(end_gate, "time", clock)
+    monkeypatch.setattr(end_gate, "_runs", first_row_then_late)
+    first = gate.run()
+    assert results(gate.record()) == {"VR-001": "pass", "VR-002": "waiting"}
+    assert first["result"] == "waiting" and first["more"] is True
+    kept = gate.record()["rows"][0]["runs"]
+    second = gate.run()
+    assert runs == ["VR-001", "VR-002"] and second["result"] == "passed" and second["more"] is False
+    assert gate.record()["rows"][0]["runs"] == kept and gate.record()["failed_runs"] == 0
+
+
+def test_a_gate_with_no_deadline_cut_has_no_more():
+    assert end_gate.more_rows([{"why": "browser driver: no proof"}]) is False
+    assert end_gate.more_rows([{"why": end_gate.DEADLINE_CUT.format(limit=1)}]) is True
+
+
+def test_the_autopilot_skill_runs_the_gate_again_while_more():
+    text = (AFKV2 / "skills" / "autopilot" / "SKILL.md").read_text("utf-8")
+    assert "`more: true`" in text
