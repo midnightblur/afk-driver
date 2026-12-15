@@ -15,7 +15,7 @@ The checkpoint of a grill, in the spec folder. A row is overwritten as its state
 | Staples | `row` | `- Staples: none`, or `- Staples: <staple> → in \| out, <reason>` |
 | Examples | `row` | `- Examples: <id, case and data of each worked example>` |
 | Spinoff | `row` | `- Spinoff: <summary> → <pain>; <why it is out>` |
-| Devil | `row` | `- Devil: pass ran; <each finding and how it resolved>` |
+| Devil | `row` | `- Devil: pass ran by <provider>/<model> of each pass; <each finding and how it resolved>` |
 | Escape | `row` | `- Escape: taken R<n>` |
 | Takeover | `row` | `- Takeover: R<n> · <at>`: a new session took the page over in round `<n>`; `<n>` and `<at>` are the entry that `take-over` added |
 | Session | `sync` | `- Session: <id> · page document pages/grill-<id>.json` |

@@ -173,10 +173,10 @@ Every pass of `gate` answers `stale` and `changed`. A list is empty when it has 
 
 ## Devil's-advocate pass
 
-When the tree looks exhausted, run the devil pass on the other provider. It reads only `GRILL-LOG.md`, not this conversation, and attacks it. `--session` is the provider of this session, `claude` or `codex`:
+When the tree looks exhausted, run the devil pass on the other provider. It reads only `GRILL-LOG.md`, not this conversation, and attacks it. `--session` is the provider of this session, `claude` or `codex`, and `--session-model` the model id this session runs:
 
 ```sh
-<python> "<this skill's folder>/../../scripts/other_provider.py" attack --log "<log>" --session <provider>
+<python> "<this skill's folder>/../../scripts/other_provider.py" attack --log "<log>" --session <provider> --session-model <model id>
 ```
 
-Show each finding of `findings` as a card of the last round, with its `kind`, `what` and `where`. Write a `Devil` row when each one is resolved or accepted, and name `provider` and `model` of the answer in it. A provider with no answer passes the pass to the next one, down to a fresh session of this provider; `tried` names each one with no answer and its error. A refusal (`no-provider`, `judge-timeout`, `judge-unreadable`): tell the developer its `reason`, and ask whether to run the pass again or to go on without it. Write the answer and the code in a `Devil` row.
+When the model that answered is not of a higher tier than this session's model, or its tier is unknown, the script also runs a fresh pass on a higher-tier model of this session's provider (tiers: `scripts/model_tiers.json`). `passes` holds each pass that answered; `higher` holds that pass, why it was skipped, or its error. Show each finding of `findings` from every pass as a card of the last round, with its `kind`, `what`, `where` and `by`, the pass that found it. Tell the developer a skipped or failed `higher` pass. Write a `Devil` row when each finding is resolved or accepted, and name the `provider`/`model` of each pass in it. A provider with no answer passes the pass to the next one, down to a fresh session of this provider; `tried` names each one with no answer and its error. A refusal (`no-provider`, `judge-timeout`, `judge-unreadable`): tell the developer its `reason`, and ask whether to run the pass again or to go on without it. Write the answer and the code in a `Devil` row.
