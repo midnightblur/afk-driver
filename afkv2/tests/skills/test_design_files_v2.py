@@ -295,7 +295,7 @@ def test_the_gate_refuses_a_page_with_no_trace_section(world):
 # --- the read scope of each external read (DRAFT.md "External read columns")
 
 L4 = "## §5 L4 — Cross-Cutting & Quality Attributes"
-READS_HEAD = "| Read | Changes | Called | Scope | Why |\n|------|---------|--------|-------|-----|\n"
+READS_HEAD = "| Read | Changes | Batched | Scope | Why |\n|------|---------|---------|-------|-----|\n"
 
 
 def set_external_reads(world, text):
@@ -318,29 +318,34 @@ def test_an_sdd_whose_design_reads_no_external_system_passes_with_none(world):
     assert gate_failures(world, started, expect=0)["ok"] is True
 
 
-def test_each_external_read_states_a_known_scope_and_why(world):
+def test_each_external_read_states_a_known_scope_batching_and_why(world):
     started = walked(world)
     set_external_reads(world, "**External reads.**\n\n" + READS_HEAD
-                       + "| currency list | rarely | per item | per run | read once, reused for each line |\n"
-                       + "| exchange rate | hourly | once per run | shared, 1 h | the rate holds for 1 hour |\n"
-                       + "| role list | each change | once per run | live each call | a revoked role must stop the run |\n")
+                       + "| vendor records | rarely | 1 call for N ids | per run | read once for all lines of the page |\n"
+                       + "| company records | rarely | 1 call for N ids (adds a list read by ids in the consumer) | per run "
+                         "| the other module reads 1 record per call |\n"
+                       + "| currency list | rarely | 1 call, all | shared, 1 h | the list is small and changes yearly |\n"
+                       + "| job owner | rarely | single (the job has 1 owner) | per run | 1 record per run |\n"
+                       + "| role list | each change | 1 call, all | live each call | a revoked role must stop the run |\n")
     assert gate_failures(world, started, expect=0)["ok"] is True
     set_external_reads(world, "**External reads.**\n\n" + READS_HEAD
-                       + "| currency list | rarely | per item | cached | |\n"
-                       + "| vendor | rarely | each time | per run | read once |\n")
+                       + "| currency list | rarely | 1 call, all | cached | |\n"
+                       + "| vendor | rarely | in bulk | per run | read once |\n")
     failures = gate_failures(world, started)
     assert ("external-read: currency list: the scope cached is not per run, shared, <time limit> or live each call"
             in failures)
     assert "external-read: currency list: no Why" in failures
-    assert "external-read: vendor: Called each time is not once per run or per item" in failures
+    assert ("external-read: vendor: Batched in bulk is not 1 call for N ids, 1 call, all, single (<why>) "
+            "or 1 call per record") in failures
 
 
-def test_a_per_item_read_live_each_call_fails_unless_the_human_accepted_it(world):
+@pytest.mark.parametrize("scope", ["per run", "live each call"])
+def test_a_read_of_1_call_per_record_fails_unless_the_human_accepted_it(world, scope):
     started = walked(world)
-    row = "| vendor record | rarely | per item | live each call | {why} |\n"
-    set_external_reads(world, "**External reads.**\n\n" + READS_HEAD + row.format(why="the record must be fresh"))
-    assert ("external-read: vendor record: called per item and live each call, with no reuse in the run; "
-            "read it once per run, or write the human's words as `accepted: <words>` in Why") in gate_failures(world, started)
+    row = "| vendor record | rarely | 1 call per record | " + scope + " | {why} |\n"
+    set_external_reads(world, "**External reads.**\n\n" + READS_HEAD + row.format(why="each line needs its vendor"))
+    assert ("external-read: vendor record: 1 call per record in a loop; read all records of 1 kind in 1 call by an id "
+            "list, or write the human's words as `accepted: <words>` in Why") in gate_failures(world, started)
     set_external_reads(world, "**External reads.**\n\n" + READS_HEAD
                        + row.format(why="accepted: each line needs the record at its own time (R-4)"))
     assert gate_failures(world, started, expect=0)["ok"] is True
@@ -349,5 +354,5 @@ def test_a_per_item_read_live_each_call_fails_unless_the_human_accepted_it(world
 def test_a_table_with_a_missing_column_fails_the_gate(world):
     started = walked(world)
     set_external_reads(world, "**External reads.**\n\n| Read | Scope |\n|------|-------|\n| vendor | per run |\n")
-    assert ("external-read: the table has no column Changes, Called, Why; DRAFT.md \"External read columns\" names them"
+    assert ("external-read: the table has no column Changes, Batched, Why; DRAFT.md \"External read columns\" names them"
             in gate_failures(world, started))

@@ -75,7 +75,8 @@ CROSS_CUTTING = "§5 L4 — Cross-Cutting & Quality Attributes"
 EXTERNAL_READS = "**External reads.**"
 READ_COLUMNS = "External read columns"
 READ_SCOPE = re.compile(r"per run|shared, \S.*|live each call")
-READ_CALLED = ("once per run", "per item")
+READ_BATCHED = re.compile(r"1 call for N ids(?: \(adds \S.*\))?|1 call, all|single \(\S.*\)|1 call per record")
+PER_RECORD = "1 call per record"
 
 
 def _new_session(pages):
@@ -340,17 +341,18 @@ def _external_read_problems(markdown):
     problems = []
     for cells in table[2:]:
         row = dict(zip(header, cells))
-        read, scope, called, why = row.get("Read", ""), row.get("Scope", ""), row.get("Called", ""), row.get("Why", "")
+        read, scope, batched, why = row.get("Read", ""), row.get("Scope", ""), row.get("Batched", ""), row.get("Why", "")
         if not READ_SCOPE.fullmatch(scope):
             problems.append(f"external-read: {read}: the scope {scope or 'empty'} is not per run, shared, <time limit> "
                             "or live each call")
-        if called not in READ_CALLED:
-            problems.append(f"external-read: {read}: Called {called or 'empty'} is not once per run or per item")
+        if not READ_BATCHED.fullmatch(batched):
+            problems.append(f"external-read: {read}: Batched {batched or 'empty'} is not 1 call for N ids, 1 call, all, "
+                            "single (<why>) or 1 call per record")
         if why in EMPTY_CELLS:
             problems.append(f"external-read: {read}: no Why")
-        elif called == "per item" and scope == "live each call" and not why.startswith("accepted:"):
-            problems.append(f"external-read: {read}: called per item and live each call, with no reuse in the run; "
-                            "read it once per run, or write the human's words as `accepted: <words>` in Why")
+        elif batched == PER_RECORD and not why.startswith("accepted:"):
+            problems.append(f"external-read: {read}: 1 call per record in a loop; read all records of 1 kind in 1 call "
+                            "by an id list, or write the human's words as `accepted: <words>` in Why")
     return problems
 
 

@@ -89,13 +89,15 @@ An external read is a read from a system that the feature does not own, such as 
 |--------|-------|
 | Read | the system and the data, such as the currency list of the finance system |
 | Changes | how often the data changes: rarely, daily, or on each change of a user or a role |
-| Called | `once per run`, or `per item` when a loop or a batch calls it for each item |
+| Batched | how many calls read the records: `1 call for N ids` (1 call per read scope with the id list of all records of 1 kind that the run needs), `1 call, all` (1 call returns the whole set), `single (<why>)` (the run needs 1 record), or `1 call per record` (a loop or a batch calls it for each record) |
 | Scope | `per run`: read at most once per run (1 request, 1 job run or 1 import page), nothing kept after the run; `shared, <time limit>`: kept across runs for at most the time limit; `live each call` |
 | Why | why the scope fits how often the data changes, and what a stale value costs |
 
 - Data that rarely changes is read `per run` by default. Data that must be live is `live each call`, or `per run` at most: never `shared`.
-- A `per item` read that is `live each call` calls the system once for each item, with no reuse in the run. Read it once per run instead. Keep it only when the human accepts it: the Why cell then starts `accepted:` with the human's words and the round.
-- The design gate refuses a §5 with no `**External reads.**` line, a missing column, a scope or a Called value outside these, an empty Why, and an unaccepted per-item read that is `live each call` (`external-read`).
+- A batch, a job or a page that needs records of 1 kind for many items reads them all in 1 call per read scope, by an id list, and reuses them: `1 call for N ids`. 1 call per record gains nothing.
+- When the other module offers no read by an id list, the design adds one, in the consumer by preference (such as 1 query by the id list), and names it: `1 call for N ids (adds <the read> in <the module>)`.
+- Keep `1 call per record` only when the human accepts it: the Why cell then starts `accepted:` with the human's words and the round.
+- The design gate refuses a §5 with no `**External reads.**` line, a missing column, a Batched or Scope value outside these, an empty Why, and an unaccepted `1 call per record` (`external-read`).
 
 ### Transaction columns
 
