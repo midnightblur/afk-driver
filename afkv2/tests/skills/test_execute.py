@@ -176,7 +176,8 @@ def test_green_needs_a_red_and_a_passing_test(run):
 
 @pytest.mark.parametrize("name, expected", [
     ("tests/test_a.py", True), ("src/a_test.go", True), ("src/a.test.ts", True), ("src/FooTest.java", True),
-    ("afkv2/tests/autopilot/fakes/f.py", True), ("src/a.py", False), ("src/latest.py", False), ("README.md", False)])
+    ("afkv2/tests/autopilot/fakes/f.py", True), ("src/a.py", False), ("src/latest.py", False), ("README.md", False),
+    ("e2e/features/orders.feature", True), ("src/features/orders/list.tsx", False)])
 def test_what_counts_as_a_test_file(name, expected):
     assert tdd_log.is_test_file(name) is expected
 
@@ -874,3 +875,42 @@ def test_a_plan_with_no_proofs_line_needs_no_report_and_no_proof(tmp_path, monke
     built = report_run(tmp_path, monkeypatch, proofs=False)
     assert subtask_report.done_failures(built.plan, "0001-a") == []
     assert report(built)["ok"]
+
+
+# --- a test-writing subtask: its own Scope is test material (to-subtasks SLICING.md)
+
+LIVE_ROWS = "| ui-e2e | VR-010 | `git --version` | the screen |\n| api | VR-011 | `git --version` | the answer |"
+
+
+def scoped_run(tmp_path, monkeypatch, rows):
+    contract = rows_contract("0001-a", rows=rows).replace("## Scope\n- src/**\n", "## Scope\n- e2e/**\n")
+    built = plan_fixture.build(tmp_path, {"0001-a": contract}, header_extra="> Rules: 2")
+    monkeypatch.chdir(built.work)
+    monkeypatch.setattr(walk, "ci_state", lambda change: "watching")
+    return built
+
+
+def test_a_test_writing_subtask_counts_the_files_of_its_scope_as_test_material(tmp_path, monkeypatch):
+    built = scoped_run(tmp_path, monkeypatch, LIVE_ROWS)
+    base = git(built.work, "rev-parse", "HEAD")
+    built.commit_code("e2e/package.json", '{"scripts": {"test:orders": "run"}}\n', "[0001-a] the test script")
+    (built.work / "e2e" / "helpers.js").write_text("// support\n", encoding="utf-8")
+    assert log("red", plan=str(built.plan), subtask="0001-a", behavior="h", command=FAIL, row="VR-010", level="high")["ok"]
+    assert "code-before-red" not in verdict_codes(built, base)
+
+
+def test_a_test_writing_subtask_still_flags_code_outside_its_scope(tmp_path, monkeypatch):
+    built = scoped_run(tmp_path, monkeypatch, LIVE_ROWS)
+    base = git(built.work, "rev-parse", "HEAD")
+    built.commit_code("src/app.py", "x = 1\n", "[0001-a] product code")
+    assert log("red", plan=str(built.plan), subtask="0001-a", behavior="h", command=FAIL, row="VR-010", level="high")["ok"]
+    early = [item for item in tdd_log.verdict(built.plan, "0001-a", base) if item["code"] == "code-before-red"]
+    assert early and "src/app.py" in early[0]["reason"]
+
+
+def test_a_subtask_with_a_low_row_keeps_its_scope_as_code(tmp_path, monkeypatch):
+    built = scoped_run(tmp_path, monkeypatch, LIVE_ROWS + "\n| unit | VR-001 | `git --version` | the rule |")
+    base = git(built.work, "rev-parse", "HEAD")
+    built.commit_code("e2e/package.json", "{}\n", "[0001-a] the test script")
+    assert log("red", plan=str(built.plan), subtask="0001-a", behavior="b", command=FAIL, row="VR-001")["ok"]
+    assert "code-before-red" in verdict_codes(built, base)

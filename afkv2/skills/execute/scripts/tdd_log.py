@@ -20,6 +20,8 @@ from tracker.envelope import Refusal, need, ok  # noqa: E402
 from plan_contract import plan_file, read_contract, read_text, rules_of  # noqa: E402
 from start_gate import LIVE_TIERS  # noqa: E402
 import afkv2_config  # noqa: E402
+sys.path.insert(0, str(PLUGIN / "skills" / "to-subtasks" / "scripts"))
+from check_plan import scope_owns  # noqa: E402
 import live_build  # noqa: E402
 
 TEST_LIMIT = 1800
@@ -28,7 +30,7 @@ TAIL_LINES = 20
 LEVELS = ("low", "high")
 NO_ROW = {"", "-", "—", "none"}
 BACKUP = "afkv2-parent-run"
-TEST_FILE = re.compile(r"(^|/)(tests?|specs?|__tests__|fixtures|fakes)/|(^|/)test_[^/]+$|_test\.[^/]+$|\.(test|spec)\.[^/]+$|Tests?\.[^/]+$")
+TEST_FILE = re.compile(r"(^|/)(tests?|specs?|__tests__|fixtures|fakes)/|(^|/)test_[^/]+$|_test\.[^/]+$|\.(test|spec)\.[^/]+$|Tests?\.[^/]+$|\.feature$")
 
 
 def _path(payload):
@@ -127,8 +129,23 @@ def is_test_file(path):
     return bool(TEST_FILE.search(path.replace("\\", "/")))
 
 
-def _code_files(names):
-    return sorted({name for name in names if name and not is_test_file(name)})
+def _code_files(names, scope=()):
+    return sorted({name for name in names if name and not is_test_file(name)
+                   and not any(scope_owns(glob, name.replace("\\", "/")) for glob in scope)})
+
+
+def test_scope(plan, subtask):
+    """The `## Scope` globs of a test-writing subtask, whose plan rows are all high-level (to-subtasks SLICING.md):
+    it writes only tests, so the files of its Scope are test material. Any other subtask: none."""
+    try:
+        contract = read_contract(plan, subtask)
+    except (Refusal, OSError):
+        return []
+    levels = plan_rows(contract)
+    if not levels or "low" in levels.values():
+        return []
+    cut = (bullet.split(" #")[0].split(" — ")[0].strip().strip("`") for bullet in contract.bullets("Scope"))
+    return [glob for glob in cut if glob and not glob.startswith("#")]
 
 
 def _uncommitted(cwd):
@@ -149,7 +166,7 @@ def red(payload):
     _put_back()
     row = _row_of(payload, _rules(payload))
     state = _load(path)
-    code = _code_files(_uncommitted("."))
+    code = _code_files(_uncommitted("."), test_scope(payload["plan"], payload["subtask"]))
     if code:
         raise Refusal("code-before-red", "VC-1: code files changed before this test failed: commit finished work, and move the rest out", files=code)
     exit_code, tail = _run(command)
@@ -291,7 +308,7 @@ def verdict(plan, subtask, base, cwd="."):
     first = _first_head(heads, base, cwd) or (state["cycles"][0]["red"]["head"] if state["cycles"] else None)
     if first is not None:
         names = _git(cwd, "log", "--first-parent", "--no-merges", "--name-only", "--format=", f"{base}..{first}").splitlines()
-        early = _code_files(names)
+        early = _code_files(names, test_scope(plan, subtask))
         if early:
             failures.append({"code": "code-before-red", "reason": f"VC-1: commits before the first failing test or no-test entry changed code: {', '.join(early)}"})
     return failures
