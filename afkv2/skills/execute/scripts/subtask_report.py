@@ -81,7 +81,7 @@ def run(payload):
                  "proof": None}
         command = end_gate._command(row.check)
         if tier in LIVE_TIERS:
-            rows.append({**entry, "result": "end gate"})
+            rows.append({**entry, "result": "after merge" if contract.after_merge else "end gate"})
             continue
         if command is None:
             rows.append({**entry, "result": "not run"})

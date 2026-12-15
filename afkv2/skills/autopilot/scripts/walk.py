@@ -195,10 +195,25 @@ def next_subtask(payload):
     if running:
         attempts = state["subtasks"].get(running, {}).get("attempts", 0)
         return ok(subtask=running, resume=True, attempts=attempts, give_up=attempts >= ATTEMPT_CAP)
+    closed = []
     for contract in _contracts(plan):
         if statuses[contract.id] == "pending" and not _waiting_on(contract, state, statuses):
-            return ok(subtask=contract.id, resume=False, attempts=0, give_up=False)
-    return ok(finished=True, **_tally(statuses))
+            if contract.after_merge:
+                _close_after_merge(plan, contract)
+                statuses[contract.id] = "done"
+                closed.append(contract.id)
+                continue
+            return ok(subtask=contract.id, resume=False, attempts=0, give_up=False, after_merge=closed)
+    return ok(finished=True, after_merge=closed, **_tally(statuses))
+
+
+def _close_after_merge(plan, contract):
+    """An after-merge subtask builds nothing in the run: no helper, no commit, no test-first entry. Its rows wait at
+    the end gate for the developer, who runs them after merge."""
+    write_status(plan, contract.id, "done")
+    _journal(plan, "autopilot", contract.id, f"after merge: {contract.after_merge}",
+             "this subtask builds nothing in the run; its rows run after merge and wait at the end gate")
+    _commit_run(plan, f"run: {contract.id}: after merge")
 
 
 def _tally(statuses):
@@ -236,6 +251,8 @@ def start(payload):
     if running and running != subtask:
         raise Refusal("subtask-in-flight", f"{running} is still running: finish or park it first")
     contract = read_contract(plan, subtask)
+    if contract.after_merge:
+        raise Refusal("after-merge", f"{subtask} runs after merge ({contract.after_merge}); `next` closes it with no helper")
     waiting = _waiting_on(contract, state, statuses)
     if waiting:
         raise Refusal("blocked-by", f"{subtask} waits on {', '.join(waiting)}", waiting=waiting)

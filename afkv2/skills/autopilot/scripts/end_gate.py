@@ -96,6 +96,8 @@ def gate_rows(contracts, verification):
         lower = vf.LOWER.fullmatch(row["status"])
         found.append({"id": row["id"], "journey": row["story"], "behavior": row["then"], "level": row["level"], "row": row,
                       "subtasks": list(dict.fromkeys(item.id for item, _ in named)),
+                      "after_merge": next((item.after_merge for item, _ in named if item.after_merge), None)
+                      if named and all(item.after_merge for item, _ in named) else None,
                       "check": named[0][1].check if named else None,
                       "command": next((command for _, gate in named if (command := _command(gate.check))), None),
                       "lower": {"level": lower.group(2), "mark": lower.group(3)} if lower else None})
@@ -114,6 +116,8 @@ def _driver_proven():
 
 def _own_waiting(row, driver):
     """Why this row cannot run, before the app is asked; None when it can."""
+    if row.get("after_merge"):
+        return f"after merge: {row['after_merge']}"
     if not row["command"]:
         return f"no command the gate can run: {row['check'] or 'no contract names ' + row['id']}"
     if row["level"] in DRIVER_LEVELS and not driver:

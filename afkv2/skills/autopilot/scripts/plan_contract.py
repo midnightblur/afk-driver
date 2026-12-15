@@ -20,7 +20,7 @@ from tracker.envelope import Refusal  # noqa: E402
 
 REQUIRED_SECTIONS = ("Goal", "Complexity", "Design refs", "Scope", "Seams", "Acceptance", "Produces", "Verification",
                      "Context excerpts", "Parent PRD", "Parent SDD", "Blocked by", "Conflict procedure")
-OPTIONAL_SECTIONS = ("Review", "Consumes")
+OPTIONAL_SECTIONS = ("Review", "Consumes", "After merge")
 HEADING = re.compile(r"## (.+?)\s*")
 FENCE = re.compile(r"\s*(```|~~~)")
 SEPARATOR = re.compile(r":?-+:?")
@@ -50,6 +50,13 @@ class Contract:
     def blocked_by(self):
         ids = (bullet.split()[0] for bullet in self.bullets("Blocked by"))
         return [item for item in ids if item.lower() not in NO_ID]
+
+    @property
+    def after_merge(self):
+        """The line of `## After merge`: where and when the rows of this subtask run, after merge. None: a subtask
+        the run builds (to-subtasks SUBTASK-CONTRACT.md)."""
+        lines = [line.strip() for line in self.sections.get("After merge", "").splitlines() if line.strip()]
+        return lines[0] if lines else None
 
     @property
     def produces(self):

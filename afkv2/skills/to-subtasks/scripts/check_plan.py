@@ -83,6 +83,7 @@ APPROVAL = re.compile(re.escape(APPROVAL_TEXT) + r"(\d{4}-\d{2}-\d{2})\s*")
 GIT_LIMIT_S = 60
 NOT_APPLICABLE = "not applicable:"
 LIVE_TIERS = {"api", "e2e", "browser", "e2e/browser", "ui-e2e", "acceptance"}
+AFTER_MERGE = "After merge"
 SPAN = re.compile(r"`([^`]+)`")
 PROGRAM = re.compile(r"[a-z0-9][\w.-]*")
 SKIP_WORDS = {"", "-", "—", "n/a", "na", "none", "skip", "skipped"}
@@ -606,12 +607,35 @@ def _gate_failures(subtasks, plan_text, base):
     finished = {subtask for subtask, status in read_rows(plan_text) or [] if status == "done"}
     failures = []
     for subtask in subtasks:
-        if subtask.id in finished:
+        if subtask.id in finished or AFTER_MERGE in subtask.sections:
             continue
         owners = [glob for item in _chain_of(subtask, by_id) for glob in item.scope]
         for row in verification_rows(subtask) or []:
             tier = row["tier"].strip("` ").lower()
             failures += _row_failures(f"{subtask.id} tier {tier}", tier, row["check"], app, owners, base, rules, no_app)
+    return failures
+
+
+def _after_merge_failures(subtasks):
+    """An after-merge subtask builds nothing in the run, and nothing waits on it (SUBTASK-CONTRACT.md)."""
+    failures = []
+    for subtask in subtasks:
+        if AFTER_MERGE not in subtask.sections:
+            continue
+        where = f"{subtask.id}.md"
+        if subtask.scope:
+            failures.append(failure("after-merge-shape", where, "an after-merge subtask builds nothing: its Scope reads `(none)`"))
+        if subtask.sections.get("Produces", "").strip().lower() not in NO_ID:
+            failures.append(failure("after-merge-shape", where, "an after-merge subtask builds nothing: its Produces reads `(none)`"))
+        for row in verification_rows(subtask) or []:
+            tier = row["tier"].strip("` ").lower()
+            if tier not in LIVE_TIERS and not is_not_applicable(row["check"]):
+                failures.append(failure("after-merge-shape", where, f"the {tier} row runs in the run; an after-merge subtask "
+                                        "holds only high-level rows, and any other row reads `not applicable: <reason>`"))
+        waiting = [item.id for item in subtasks if subtask.id in item.blocked_by]
+        if waiting:
+            failures.append(failure("after-merge-shape", where, f"{', '.join(waiting)} waits on it; nothing waits on an "
+                                    "after-merge subtask"))
     return failures
 
 
@@ -746,6 +770,7 @@ def check_plan(plan):
     division, failures = division_of(plan_text)
     failures += (_v1_failures(plan, plan_text) + _section_failures(subtasks) + _tracker_failures(plan_text, subtasks)
                  + _cycle_failures(subtasks) + _graph_failures(subtasks, base) + _gate_failures(subtasks, plan_text, base)
+                 + _after_merge_failures(subtasks)
                  + _rules_failures(plan_text, subtasks, base))
     if failures:
         return {"ok": False, "error": {"code": "plan-check-failed", "reason": f"{len(failures)} failures in this plan", "failures": failures}}

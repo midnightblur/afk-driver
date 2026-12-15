@@ -611,3 +611,22 @@ def test_a_plan_with_no_proofs_line_keeps_the_old_rule(tmp_path, monkeypatch):
     gate = make_gate(tmp_path, monkeypatch, PROOF_ROWS)
     gate.run()
     assert results(gate.record()) == {"VR-001": "pass", "VR-002": "pass", "VR-003": "pass"}
+
+
+# --- the rows of an after-merge subtask wait at the end gate with their reason
+
+def test_a_row_of_an_after_merge_subtask_waits_at_the_end_gate_with_its_reason(tmp_path, monkeypatch):
+    rows = {"VR-001": {"owner": "0001-a", "level": "api", "check": check("pass.py")},
+            "VR-002": {"owner": "0002-m", "level": "acceptance", "check": "Method: after merge, run the scenario"}}
+    gate = make_gate(tmp_path, monkeypatch, rows)
+    path = gate.plan / "0002-m.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("## Design refs\n", "## After merge\nthe environment of the merged build\n\n## Design refs\n", 1),
+                    encoding="utf-8")
+    git(gate.built.run, "commit", "-qam", "after merge")
+    answer = gate.run()
+    stored = {row["row"]: row for row in gate.record()["rows"]}
+    assert stored["VR-002"]["result"] == "waiting"
+    assert stored["VR-002"]["waiting"] == "after merge: the environment of the merged build"
+    waits = {item["row"]: item["why"] for item in answer["waiting"]}
+    assert waits["VR-002"] == "after merge: the environment of the merged build"
