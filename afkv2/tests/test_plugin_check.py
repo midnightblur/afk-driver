@@ -880,3 +880,14 @@ def test_marketplace_lists_afkv2_beside_the_v1_plugin():
     for manifest in plugin_check.MANIFESTS:
         data = json.loads((PLUGIN / manifest).read_text(encoding="utf-8"))
         assert data["version"] == entries["afkv2"]["version"]
+
+
+def test_the_core_behaviors_keep_shell_commands_checkable_with_no_prompt():
+    # Claude Code prompts in every mode for an rm it cannot check and for
+    # PowerShell it cannot fully check, so a hands-off run would stall.
+    text = (PLUGIN / "core" / "CORE-BEHAVIORS.md").read_text("utf-8")
+    section = text.split("## Permission prompts", 1)[1].split("\n## ", 1)[0]
+    assert "literal path" in section
+    assert '"${D:?}"' in section
+    assert "$(...)" in section
+    assert "Bash or Python, not PowerShell" in section

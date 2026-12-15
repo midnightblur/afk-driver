@@ -79,6 +79,11 @@
 - Read each hook failure. Fix its cause, or report it when the cause is outside your work.
 - Watch resource use. Stop each process that you started and no longer need.
 
+## Permission prompts
+Claude Code asks in every mode, bypass too, for an `rm` it cannot check and for PowerShell it cannot fully check.
+- Give `rm` a literal path or guarded variables, as `"${D:?}"/x`. No path from `$(...)`, glob under a variable, `-c` or `eval`.
+- Run variables, pipes and loops in Bash or Python, not PowerShell.
+
 ## Endpoint security (Windows)
 Endpoint security software (for example CrowdStrike Falcon) blocks these acts, and it can stop the process and alert IT. The rules apply to your commands and to the code and tests that you write.
 - Never scan recursively from a drive root or a system folder: `/`, `/c`, `/mnt/c`, `C:\`, `C:\Windows`, `C:\Program Files`, `C:\ProgramData`. Give each search a project path.
