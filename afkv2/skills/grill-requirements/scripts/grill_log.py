@@ -283,10 +283,41 @@ def _later_documents(spec_dir):
     return pass_history.stale(spec_dir, LATER_WRITERS)
 
 
-def gate(doc_path, log):
+def active_staples(text):
+    """The names of the `active` entries under `## Staples` of a STAPLES.md: each `### <name>` entry with a
+    `- **Status:** active` line."""
+    names, name, section = [], None, False
+    for line in text.replace("\r\n", "\n").splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip() == "Staples"
+            name = None
+        elif section and line.startswith("### "):
+            name = line[4:].strip()
+        elif section and name and re.match(r"^- \*\*Status:\*\*\s*active\b", line.strip()):
+            names.append(name)
+            name = None
+    return names
+
+
+def _staple_failures(blocks, staples):
+    """Each active staple of each STAPLES.md with no `Staples` row: in, or out with why."""
+    rows = [block[0][len("- Staples: "):] for block in blocks if block[0].startswith("- Staples: ")]
+    failures = []
+    for path in staples:
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except OSError as error:
+            raise Refusal("unreadable", f"{path}: {error}", 2) from error
+        failures += [f"staple-unresolved: {name} ({path}) has no Staples row: write it in, or out with why"
+                     for name in active_staples(text) if not any(row.startswith(f"{name} → ") for row in rows)]
+    return failures
+
+
+def gate(doc_path, log, staples=()):
     doc = format_1(read_json(doc_path))
     head, blocks, tail = _split(log)
-    failures = _doc_failures(doc) + (_v2_failures(doc) if is_version_2(doc) else []) + _log_failures(blocks)
+    failures = (_doc_failures(doc) + (_v2_failures(doc) if is_version_2(doc) else []) + _log_failures(blocks)
+                + _staple_failures(blocks, staples))
     if failures:
         raise Refusal("exit-gate", f"{len(failures)} exit-gate checks failed", failures=failures)
     today, session = datetime.now(timezone.utc).strftime("%Y-%m-%d"), doc["session"]["id"]
@@ -311,6 +342,7 @@ def main(argv):
     parser.add_argument("--glossary")
     parser.add_argument("--definition")
     parser.add_argument("--pending", action="store_true")
+    parser.add_argument("--staples", action="append", default=[])
     args = parser.parse_args(argv)
     if args.verb == "row":
         if args.text_file:
@@ -327,7 +359,7 @@ def main(argv):
         return write_term(args.log, args.term, args.glossary, args.definition)
     if not args.doc:
         raise Refusal("usage", f"{args.verb} needs --doc", 2)
-    return sync(args.doc, args.log) if args.verb == "sync" else gate(args.doc, args.log)
+    return sync(args.doc, args.log) if args.verb == "sync" else gate(args.doc, args.log, staples=args.staples)
 
 
 if __name__ == "__main__":

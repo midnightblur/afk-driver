@@ -21,7 +21,7 @@ A simple ticket folds several groups into one round. An item waits for a later r
 - **Access and validation policy.** For every actor and story: the permitted roles and at least one denied role; which data this actor sees only a slice of, or "unscoped"; the rules on inputs and on workflow moves. Write one `Policy` row each.
 - **Worked examples.** One frequent, one edge and one risky use case, from starting data to result, with sample data when the feature makes data, and at least 1 for every story. Write each as an entry of `examples`, and one `Examples` row.
 - **Terms.** Scan every statement for words 2 people could read differently. Draft your own definition, and put it on a `confirm` card. An item that rests on an unverified term waits.
-- **Staples.** With a `STAPLES.md`: each active staple whose trigger matches gets an in or out call with a reason, on a `confirm` card. With none: write `Staples: none`.
+- **Staples.** With a `STAPLES.md`: every active staple gets a call on a `confirm` card, so none is skipped silently: in or out with a reason when its trigger matches, and `out, trigger does not match: <why>` when it does not. Then ask whether the feature makes a new staple; write each plausible one as a `candidate` row. With none: write `Staples: none`.
 - **Spinoffs.** Real work outside this ticket gets a `Spinoff` row, not a requirement.
 - **Decisions.** A requirement that is hard to reverse, surprising without context and a real trade-off: state it on its card. The next skill records it.
 
