@@ -308,7 +308,7 @@ def _staple_failures(blocks, staples):
             text = Path(path).read_text(encoding="utf-8")
         except OSError as error:
             raise Refusal("unreadable", f"{path}: {error}", 2) from error
-        failures += [f"staple-unresolved: {name} ({path}) has no Staples row: write it in, or out with why"
+        failures += [f"staple-unresolved: {name} ({path}) has no Staples row: 1 row per staple, named by its exact `###` heading, in, or out with why"
                      for name in active_staples(text) if not any(row.startswith(f"{name} → ") for row in rows)]
     return failures
 

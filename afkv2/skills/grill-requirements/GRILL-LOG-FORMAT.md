@@ -12,7 +12,7 @@ The checkpoint of a grill, in the spec folder. A row is overwritten as its state
 | Ledger | `row` | `- Ledger: <claim> → pending [(<citation>)] \| verified (<citation>) \| refuted (<citation>) \| unverified-external (human acknowledged)` |
 | Term | `term` | `- Term: <term> → pending \| verified (<glossary path>)` |
 | Policy | `row` | `- Policy: <actor or story> → permitted <roles>; denied <roles>; scope <slice or unscoped>; validation <rules>` |
-| Staples | `row` | `- Staples: none`, `- Staples: <staple> → in \| out, <reason>`, or `- Staples: candidate <name> → <why>` |
+| Staples | `row` | `- Staples: none`, `- Staples: <staple> → in \| out, <reason>` (1 row per staple, `<staple>` its exact `###` heading), or `- Staples: candidate <name> → <why>` |
 | Examples | `row` | `- Examples: <id, case and data of each worked example>` |
 | Spinoff | `row` | `- Spinoff: <summary> → <pain>; <why it is out>` |
 | Devil | `row` | `- Devil: pass ran by <provider>/<model> of each pass; <each finding and how it resolved>` |

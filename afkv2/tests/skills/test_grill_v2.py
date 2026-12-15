@@ -475,7 +475,7 @@ def test_the_end_check_names_each_active_staple_with_no_call(repo, tmp_path):
     with pytest.raises(Refusal) as refused:
         grill_log.gate(started["doc"], started["log"], staples=[str(staples)])
     assert [item for item in refused.value.extra["failures"] if item.startswith("staple-")] == [
-        f"staple-unresolved: Excel export ({staples}) has no Staples row: write it in, or out with why"]
+        f"staple-unresolved: Excel export ({staples}) has no Staples row: 1 row per staple, named by its exact `###` heading, in, or out with why"]
     grill_log.write_row(started["log"], "Staples", "Excel export → out, trigger does not match: no list screen")
     assert grill_log.gate(started["doc"], started["log"], staples=[str(staples)])["ok"] is True
 
