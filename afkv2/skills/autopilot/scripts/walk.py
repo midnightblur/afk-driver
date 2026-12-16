@@ -40,6 +40,7 @@ LEDGER_ID = re.compile(r"^## D-(\d+) ", re.MULTILINE)
 PARK_ENTRY = re.compile(r"^## (D-\d+) — parked: (.*)$((?:\n- .*)*)", re.MULTILINE)
 INHERITED = re.compile(r"^blocked\(waits on (\S+)\)$")
 RUN_END = " | autopilot | run | run end ("
+RUN_RESUMED = " | autopilot | run | run resumed — "
 
 
 def _bad(reason):
@@ -194,8 +195,9 @@ def locate(payload):
 def _resume_after_end(plan):
     """A walk after the run end writes 1 `run resumed` line, so the journal shows the second walk."""
     path = plan / "JOURNAL.md"
-    last = read_text(path).rstrip("\n").rsplit("\n", 1)[-1] if path.is_file() else ""
-    if RUN_END in last:
+    marks = [line for line in (read_text(path).splitlines() if path.is_file() else [])
+             if RUN_END in line or RUN_RESUMED in line]
+    if marks and RUN_END in marks[-1]:
         _journal(plan, "autopilot", "run", "run resumed", "the walk of the plan goes on after its end")
         _commit_run(plan, "run: resumed")
 

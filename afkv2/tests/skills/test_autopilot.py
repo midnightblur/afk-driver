@@ -504,7 +504,9 @@ def test_unpark_refuses_a_subtask_that_is_not_the_parked_one(diamond, status, co
 
 
 def test_next_after_the_run_end_writes_one_run_resumed_line(diamond):
+    walk.VERBS["park"]({"plan": str(diamond.plan), "subtask": "0001-a", **PARK})
     walk.VERBS["end"]({"plan": str(diamond.plan)})
+    walk.VERBS["unpark"]({"plan": str(diamond.plan), "subtask": "0001-a", "answer": "A"})
     walk.VERBS["next"]({"plan": str(diamond.plan)})
     walk.VERBS["next"]({"plan": str(diamond.plan)})
     journal = (diamond.plan / "JOURNAL.md").read_text(encoding="utf-8")
