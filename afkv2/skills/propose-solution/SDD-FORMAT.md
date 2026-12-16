@@ -33,6 +33,7 @@ This SDD and its accepted ADRs are binding on implementing agents and reviewers.
 | Roles per surface (§5) | yes | no |
 | Transaction and idempotency strategy | yes | no |
 | External read scope (§5) | yes | no |
+| Integration behavior (§14) | yes | no |
 | External-seam contract (§9b) | yes | no |
 | File layout inside a named module | no | yes |
 | Private helpers, internal names, control flow | no | yes |
@@ -144,6 +145,8 @@ One row per seam into existing code. Cite the check of each fact. The verdict is
 
 | Seam | Existing contract | Planned change | Impacted flows | Conventions and landmines | Verdict |
 |------|-------------------|----------------|----------------|---------------------------|---------|
+
+**Integrations.** The table of DRAFT.md "Integration columns", or None (searched: <what you searched>).
 
 ## §15 Requirements Trace
 

@@ -31,9 +31,12 @@ import pass_history  # noqa: E402
 from pass_history import GIT_LIMIT_S, RUN_SUFFIX, last_pass, last_pass_row  # noqa: E402,F401
 
 SECTION = "## Requirements grill"
-KEYED_KINDS = {"Ledger", "Term", "Policy", "Staples", "Spinoff", "Takeover"}
+KEYED_KINDS = {"Ledger", "Term", "Policy", "Staples", "Integrations", "Spinoff", "Takeover"}
 SINGLE_KINDS = {"Round 0", "Examples", "Devil", "Escape"}
-REQUIRED_KINDS = ("Policy", "Staples", "Examples", "Devil")
+REQUIRED_KINDS = ("Policy", "Staples", "Integrations", "Examples", "Devil")
+# An Integrations row (core/INTEGRATIONS.md): the search that found none, or what the consumer assumes, the change it
+# sees and how it keeps working.
+INTEGRATIONS_ROW = re.compile(r"^(none \(searched: \S.*\)|[^→]+ → [^;]+; [^;]+; \S.*)$")
 # A pending row may cite what is read so far: the claim is half read, half inferred.
 STATUS_ROW = re.compile(r"^.+ → (pending( \(.+\))?|(verified|refuted) \(.+\)|unverified-external\b.*)$")
 # A takeover row: the round and the time of one entry of `session.takeovers`, as take-over answers them.
@@ -99,6 +102,9 @@ def write_row(log, kind, text):
     if kind in ("Ledger", "Term") and not STATUS_ROW.match(value):
         raise Refusal("bad-row", f"a {kind} row reads `<text> → pending [(<citation>)] | verified (<citation>) | "
                                  f"refuted (<citation>) | unverified-external (<who acknowledged>)`: {text!r}")
+    if kind == "Integrations" and not INTEGRATIONS_ROW.match(value):
+        raise Refusal("bad-row", "an Integrations row reads `none (searched: <what you searched>)` or `<consumer> → "
+                                 f"<what it assumes>; <the change it sees>; <how it keeps working>`: {text!r}")
     if kind == "Takeover" and not TAKEOVER_ROW.match(value):
         raise Refusal("bad-row", f"a Takeover row reads `R<n> · <at>`, the round and the time take-over answers: {text!r}")
     row = f"- {kind}: {value}"

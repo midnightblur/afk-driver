@@ -836,7 +836,7 @@ def test_decided_row_carries_its_provenance(world):
 
 def full_rows(world, log):
     for kind, row in (("Policy", "developer: may export; guest denied; own orders; total required"),
-                      ("Staples", "none"), ("Examples", "WE-1 frequent, WE-2 edge, WE-3 risky"),
+                      ("Staples", "none"), ("Integrations", "none (searched: callers of the export path and its events)"), ("Examples", "WE-1 frequent, WE-2 edge, WE-3 risky"),
                       ("Devil", "pass ran; findings resolved")):
         world.run("row", log=log, kind=kind, text=row)
 
@@ -1113,7 +1113,7 @@ def test_exit_gate_lists_every_failure_and_passes_when_clean(world):
     answer = world.run("gate", expect=1, doc=doc, log=log)
     assert answer["error"]["code"] == "exit-gate"
     joined = "\n".join(answer["error"]["failures"])
-    for needed in ("orders have totals", "Order file", "Policy", "Staples", "Examples", "Devil"):
+    for needed in ("orders have totals", "Order file", "Policy", "Staples", "Integrations", "Examples", "Devil"):
         assert needed in joined
     assert "exit gate passed" not in Path(log).read_text("utf-8")
 

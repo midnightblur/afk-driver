@@ -77,6 +77,10 @@ READ_COLUMNS = "External read columns"
 READ_SCOPE = re.compile(r"per run|shared, \S.*|live each call")
 READ_BATCHED = re.compile(r"1 call for N ids(?: \(adds \S.*\))?|1 call, all|single \(\S.*\)|1 call per record")
 PER_RECORD = "1 call per record"
+CHANGE_IMPACT = "§14 L9 — Implementation Seams & Change Impact"
+INTEGRATIONS = "**Integrations.**"
+INTEGRATION_COLUMNS = "Integration columns"
+INTEGRATION_NONE = re.compile(r"[ \t]*None \(searched: \S.*\)\.?[ \t]*(?:\n|$)")
 
 
 def _new_session(pages):
@@ -356,6 +360,55 @@ def _external_read_problems(markdown):
     return problems
 
 
+def _integration_table(markdown):
+    """(header, rows) of the `**Integrations.**` table of SDD §14; None when the line is missing, ([], []) for None."""
+    body = prd_files._section(markdown, CHANGE_IMPACT) or ""
+    if INTEGRATIONS not in body:
+        return None
+    rest = body.split(INTEGRATIONS, 1)[1]
+    table = []
+    for line in rest.strip().splitlines():
+        if line.startswith("|"):
+            table.append(_cells(line))
+        elif table:
+            break
+    return (table[0], [dict(zip(table[0], cells)) for cells in table[2:]]) if table else ([], [])
+
+
+def affected_integrations(markdown):
+    """The Consumer of each integration of SDD §14 whose Change it sees is not `none`."""
+    found = _integration_table(markdown.replace("\r\n", "\n"))
+    return [row.get("Consumer", "").strip() for row in (found or ([], []))[1]
+            if row.get("Change it sees", "").strip().lower() not in ("none", *EMPTY_CELLS)]
+
+
+def _integration_problems(markdown):
+    """Each integration of SDD §14, by DRAFT.md "Integration columns" and core/INTEGRATIONS.md."""
+    found = _integration_table(markdown)
+    if found is None:
+        return [f"{CHANGE_IMPACT}: no {INTEGRATIONS} line: the table of DRAFT.md \"{INTEGRATION_COLUMNS}\", "
+                "or None (searched: <what you searched>)"]
+    header, rows = found
+    if not header:
+        rest = (prd_files._section(markdown, CHANGE_IMPACT) or "").split(INTEGRATIONS, 1)[1]
+        return [] if INTEGRATION_NONE.match(rest) else [
+            "integration: None names no search: write `None (searched: <what you searched>)`"]
+    missing = [column for column, _ in section_rules._table(INTEGRATION_COLUMNS) if column not in header]
+    if missing:
+        return [f"integration: the table has no column {', '.join(missing)}; DRAFT.md \"{INTEGRATION_COLUMNS}\" names them"]
+    problems = []
+    for row in rows:
+        name = row.get("Consumer", "").strip() or "a row"
+        for column in ("Consumer", "Uses", "Found by", "Assumes", "Change it sees"):
+            if row.get(column, "").strip() in EMPTY_CELLS:
+                problems.append(f"integration: {name}: no {column}")
+        change, keep = row.get("Change it sees", "").strip().lower(), row.get("Keep smooth", "").strip()
+        if change not in ("none", *EMPTY_CELLS) and (keep in EMPTY_CELLS or keep.lower() in ("none", "unchanged")):
+            problems.append(f"integration: {name}: it sees a change, so Keep smooth names the old behavior kept or the "
+                            "mitigation")
+    return problems
+
+
 def _sdd_problems(path, doc):
     if not path.is_file():
         return [f"no {SDD_NAME}: write it by SDD-FORMAT.md"]
@@ -363,7 +416,8 @@ def _sdd_problems(path, doc):
     problems = [f"no section `## {heading}`" for heading in sdd_headings()
                 if prd_files._section(markdown, heading) is None]
     return (problems + blocker_problems(markdown) + _open_question_problems(markdown) + _register_problems(markdown, doc)
-            + _data_problems(markdown) + _external_read_problems(markdown) + _trace_problems(doc, markdown, live_criteria(path.parent)))
+            + _data_problems(markdown) + _external_read_problems(markdown) + _integration_problems(markdown)
+            + _trace_problems(doc, markdown, live_criteria(path.parent)))
 
 
 def _adr_problems(paths):

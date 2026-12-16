@@ -356,3 +356,67 @@ def test_a_table_with_a_missing_column_fails_the_gate(world):
     set_external_reads(world, "**External reads.**\n\n| Read | Scope |\n|------|-------|\n| vendor | per run |\n")
     assert ("external-read: the table has no column Changes, Batched, Why; DRAFT.md \"External read columns\" names them"
             in gate_failures(world, started))
+
+
+# --- the integrations of the change (core/INTEGRATIONS.md, DRAFT.md "Integration columns")
+
+L9 = "## §14 L9 — Implementation Seams & Change Impact"
+INTEGRATIONS_HEAD = ("| Consumer | Uses | Found by | Assumes | Change it sees | Keep smooth |\n"
+                     "|----------|------|----------|---------|----------------|-------------|\n")
+SEAMS = ("| Seam | Existing contract | Planned change | Impacted flows | Conventions | Verdict |\n"
+         "|------|-------------------|----------------|----------------|-------------|---------|\n"
+         "| none | — | — | — | — | fits |\n")
+
+
+def set_integrations(world, text):
+    sdd = sdd_text(world)
+    start = sdd.index(L9)
+    end = sdd.index("\n## ", start + 1)
+    (world.spec / "SDD.md").write_text(sdd[:start] + L9 + "\n\n" + SEAMS + "\n" + text + "\n" + sdd[end:], "utf-8")
+
+
+def test_an_sdd_with_no_integrations_line_fails_the_gate(world):
+    started = walked(world)
+    set_integrations(world, "")
+    assert ("§14 L9 — Implementation Seams & Change Impact: no **Integrations.** line: the table of DRAFT.md "
+            "\"Integration columns\", or None (searched: <what you searched>)") in gate_failures(world, started)
+
+
+def test_none_passes_only_with_the_search_it_ran(world):
+    started = walked(world)
+    set_integrations(world, "**Integrations.** None.\n")
+    assert ("integration: None names no search: write `None (searched: <what you searched>)`"
+            in gate_failures(world, started))
+    set_integrations(world, "**Integrations.** None (searched: callers of the order paths, client and events).\n")
+    assert gate_failures(world, started, expect=0)["ok"] is True
+
+
+def test_each_integration_states_what_it_assumes_and_how_it_keeps_working(world):
+    started = walked(world)
+    set_integrations(world, "**Integrations.**\n\n" + INTEGRATIONS_HEAD
+                     + "| billing module | the order move path | search of the path | success means the order is closed "
+                       "| a move can close 1 step of 3 | it reads the state in the answer and waits for closed |\n"
+                     + "| report module | the order event | search of the event name | 1 event per order | none "
+                       "| unchanged |\n")
+    assert gate_failures(world, started, expect=0)["ok"] is True
+    set_integrations(world, "**Integrations.**\n\n" + INTEGRATIONS_HEAD
+                     + "| billing module | the order move path | | success means closed | a move can close 1 step | |\n")
+    failures = gate_failures(world, started)
+    assert "integration: billing module: no Found by" in failures
+    assert ("integration: billing module: it sees a change, so Keep smooth names the old behavior kept or the "
+            "mitigation") in failures
+
+
+def test_an_integrations_table_with_a_missing_column_fails_the_gate(world):
+    started = walked(world)
+    set_integrations(world, "**Integrations.**\n\n| Consumer | Uses |\n|---|---|\n| billing | the path |\n")
+    assert ("integration: the table has no column Found by, Assumes, Change it sees, Keep smooth; DRAFT.md "
+            "\"Integration columns\" names them") in gate_failures(world, started)
+
+
+def test_affected_integrations_lists_each_consumer_that_sees_a_change():
+    markdown = (L9 + "\n\n**Integrations.**\n\n" + INTEGRATIONS_HEAD
+                + "| billing module | p | s | a | a move can close 1 step | reads the state |\n"
+                + "| report module | e | s | a | none | unchanged |\n\n## §15 Requirements Trace\n")
+    assert design_files.affected_integrations(markdown) == ["billing module"]
+    assert design_files.affected_integrations("# SDD\n") == []

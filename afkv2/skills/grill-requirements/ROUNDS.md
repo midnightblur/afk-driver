@@ -22,6 +22,7 @@ A simple ticket folds several groups into one round. An item waits for a later r
 - **Worked examples.** One frequent, one edge and one risky use case, from starting data to result, with sample data when the feature makes data, and at least 1 for every story. Write each as an entry of `examples`, and one `Examples` row.
 - **Terms.** Scan every statement for words 2 people could read differently. Draft your own definition, and put it on a `confirm` card. An item that rests on an unverified term waits.
 - **Staples.** With a `STAPLES.md`: every active staple gets a call on a `confirm` card, so none is skipped silently: in or out with a reason when its trigger matches, and `out, trigger does not match: <why>` when it does not. Then ask whether the feature makes a new staple; write each plausible one as a `candidate` row. With none: write `Staples: none`.
+- **Integrations.** Find each module outside the service that depends on a process the change alters, by `core/INTEGRATIONS.md` (plugin root). For each: what it assumes, the change it sees, and whether it keeps the old behavior or gets a mitigation its owner accepts, on a `confirm` card or a fork. Write 1 `Integrations` row each, or `Integrations: none (searched: <what you searched>)`.
 - **Spinoffs.** Real work outside this ticket gets a `Spinoff` row, not a requirement.
 - **Decisions.** A requirement that is hard to reverse, surprising without context and a real trade-off: state it on its card. The next skill records it.
 

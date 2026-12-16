@@ -778,3 +778,41 @@ def test_the_written_file_switches_the_proofs_rule_on(repo):
     write(repo, plan())
     head = (repo / "docs" / TICKET / "VERIFICATION.md").read_text(encoding="utf-8").split("## ", 1)[0]
     assert "\n> Proofs: 1\n" in head
+
+
+# --- an integration that sees a change gets a live run of its own flow (core/INTEGRATIONS.md)
+
+SDD_INTEGRATIONS = """# SDD
+
+## §14 L9 — Implementation Seams & Change Impact
+
+**Integrations.**
+
+| Consumer | Uses | Found by | Assumes | Change it sees | Keep smooth |
+|----------|------|----------|---------|----------------|-------------|
+| billing module | the order move path | search of the path | success means closed | a move can close 1 step of 3 | it reads the state |
+| report module | the order event | search of the event | 1 event per order | none | unchanged |
+
+## §15 Requirements Trace
+"""
+
+
+def test_an_affected_integration_needs_a_boundary_with_a_live_high_level_row(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    (repo / "docs" / TICKET / "SDD.md").write_text(SDD_INTEGRATIONS, encoding="utf-8")
+    caught = refused("integration-uncovered", repo, plan())
+    assert "billing module" in caught.reason and "report module" not in caught.reason
+    contract = {"boundary": "orders API to the billing module", "contract": True, "rows": ["VR-005"], "ticket": None}
+    rows = [*plan()["rows"], row("VR-005", ["AC-002"], "contract")]
+    refused("integration-uncovered", repo, plan(rows=rows, boundaries=[contract]))
+    retired = [*rows, row("VR-006", ["AC-002"], "api", status="retired: static")]
+    refused("integration-uncovered", repo, plan(rows=retired, boundaries=[{**contract, "rows": ["VR-005", "VR-006"]}]))
+    other_caller = [*rows, row("VR-006", ["AC-002"], "api")]
+    refused("integration-uncovered", repo, plan(rows=other_caller, boundaries=[{**contract, "rows": ["VR-005", "VR-006"]}]))
+    live = [*rows, row("VR-006", ["AC-002"], "api", when="the billing module moves the order, as it does in its batch")]
+    write(repo, plan(rows=live, boundaries=[{**contract, "rows": ["VR-005", "VR-006"]}]))
+
+
+def test_an_sdd_with_no_integrations_line_adds_no_check(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    write(repo, plan())
