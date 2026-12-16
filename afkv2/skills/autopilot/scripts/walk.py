@@ -37,6 +37,9 @@ CLASSES = ("mechanical", "standard", "complex")  # copy of the enum in to-subtas
 JOURNAL_HEADER = "# Journal: append-only event log, one line per event. Newest last.\n"
 LEDGER_HEADER = "# Decisions: taken hands-off, each one reversible on the record. Newest last.\n"
 LEDGER_ID = re.compile(r"^## D-(\d+) ", re.MULTILINE)
+PARK_ENTRY = re.compile(r"^## (D-\d+) — parked: (.*)$((?:\n- .*)*)", re.MULTILINE)
+INHERITED = re.compile(r"^blocked\(waits on (\S+)\)$")
+RUN_END = " | autopilot | run | run end ("
 
 
 def _bad(reason):
@@ -188,8 +191,18 @@ def locate(payload):
     return ok(branch=branch, run_branch=run_branch, worktree=worktree, plan=str(Path(worktree) / "plan"), created=created)
 
 
+def _resume_after_end(plan):
+    """A walk after the run end writes 1 `run resumed` line, so the journal shows the second walk."""
+    path = plan / "JOURNAL.md"
+    last = read_text(path).rstrip("\n").rsplit("\n", 1)[-1] if path.is_file() else ""
+    if RUN_END in last:
+        _journal(plan, "autopilot", "run", "run resumed", "the walk of the plan goes on after its end")
+        _commit_run(plan, "run: resumed")
+
+
 def next_subtask(payload):
     plan = _plan(payload)
+    _resume_after_end(plan)
     state, statuses = _load(plan), _statuses(plan)
     running = _in_flight(statuses)
     if running:
@@ -246,7 +259,7 @@ def start(payload):
     if status == "done":
         raise Refusal("already-done", f"{subtask} is done")
     if status.startswith("blocked("):
-        raise Refusal("parked", f"{subtask} is parked: {status}. A human sets the row back to `pending`")
+        raise Refusal("parked", f"{subtask} is parked: {status}. `unpark` it with the developer's answer")
     running = _in_flight(statuses)
     if running and running != subtask:
         raise Refusal("subtask-in-flight", f"{running} is still running: finish or park it first")
@@ -334,7 +347,7 @@ def _park(plan, subtask, reason, fork, options, recommendation, by):
             newly.append(item)
     number = _ledger_entry(plan, f"parked: {fork}", f"{by} ({subtask})", [
         f"Options: {options}", f"Recommendation: {recommendation}", f"Parked: {subtask}; dependents: {', '.join(inherited) or 'none'}",
-        f"Reason: {reason}", "To resume: answer the fork, set these rows to `pending`, and run `/afkv2:autopilot` again"])
+        f"Reason: {reason}", "To resume: the developer answers; `unpark` this subtask with the answer, and run `/afkv2:autopilot` again"])
     _commit_run(plan, f"run: {subtask}: parked, {number}")
     return ok(parked=subtask, inherited=inherited, newly_blocked=newly, id=number, ruled=False)
 
@@ -343,6 +356,55 @@ def park(payload):
     plan, subtask = _plan(payload), str(need(payload, "subtask"))
     reason, fork, options, recommendation = (need(payload, key) for key in ("reason", "fork", "options", "recommendation"))
     return _park(plan, subtask, reason, fork, options, recommendation, payload.get("by") or "execute")
+
+
+def _park_entry(plan, subtask):
+    """(id, fork) of the last ledger entry that parked this subtask, or (None, None)."""
+    path = plan / "DECISIONS.md"
+    found = [(match.group(1), match.group(2)) for match in PARK_ENTRY.finditer(read_text(path) if path.is_file() else "")
+             if f"\n- Parked: {subtask};" in match.group(3)]
+    return found[-1] if found else (None, None)
+
+
+def unpark(payload):
+    """The developer answered the call of a parked subtask: record it, and set the subtask and each dependent that
+    waited only on it back to `pending`."""
+    plan, subtask, answer = _plan(payload), str(need(payload, "subtask")), need(payload, "answer")
+    by = payload.get("by") or "developer"
+    contracts, statuses, state = _contracts(plan), _statuses(plan), _load(plan)
+    if subtask not in statuses:
+        raise Refusal("no-such-subtask", f"the progress tracker has no row {subtask}")
+    status = statuses[subtask]
+    inherited = INHERITED.match(status)
+    if inherited:
+        raise Refusal("inherited", f"{subtask} waits on the parked {inherited.group(1)}: unpark that one", parked=inherited.group(1))
+    if not status.startswith("blocked("):
+        raise Refusal("not-parked", f"{subtask} is {status}, not parked")
+    parked = {item for item, value in statuses.items()
+              if item != subtask and value.startswith("blocked(") and not INHERITED.match(value)}
+    pending, still = [subtask], {}
+    for item in dependents(contracts, subtask, _order_pairs(state)):
+        match = INHERITED.match(statuses[item])
+        if item == subtask or not match or match.group(1) != subtask:
+            continue
+        other = next((first for first in sorted(parked)
+                      if item in dependents(contracts, first, _order_pairs(state))), None)
+        if other:
+            still[item] = other
+        else:
+            pending.append(item)
+    for item in pending:
+        write_status(plan, item, "pending")
+    for item, other in still.items():
+        write_status(plan, item, f"blocked(waits on {other})")
+    park_id, fork = _park_entry(plan, subtask)
+    number = _ledger_entry(plan, f"unparked: {fork or subtask}", f"{by} ({subtask})", [
+        f"Answer: {answer}", f"Supersedes: {park_id or 'none'}", f"Pending again: {', '.join(pending)}",
+        f"Still blocked: {', '.join(f'{item} (waits on {other})' for item, other in still.items()) or 'none'}"])
+    _journal(plan, by, subtask, f"unparked({number})", payload.get("plain") or
+             f"the developer answered; {len(pending)} subtasks can run again")
+    _commit_run(plan, f"run: {subtask}: unparked, {number}")
+    return ok(id=number, pending=pending, still_blocked=still)
 
 
 def _why_not_ruled(payload, kinds, state, subtask):
@@ -603,7 +665,7 @@ def archive(payload):
     state, statuses = _load(plan), _statuses(plan)
     journal = plan / "JOURNAL.md"
     last = read_text(journal).rstrip("\n").rsplit("\n", 1)[-1] if journal.is_file() else ""
-    if " | autopilot | run | run end (" not in last:
+    if RUN_END not in last:
         raise Refusal("not-ended", "the last journal line is not the run end: run `end`, then `archive`")
     target, committed, commit = _copy_journal(plan, run_branch_of(plan))
     state["archived"] = _journal_digest(plan)
@@ -614,7 +676,7 @@ def archive(payload):
 
 
 VERBS = {"locate": locate, "next": next_subtask, "start": start, "status": set_status, "set-change": set_change,
-         "decide": decide, "park": park, "rule": rule, "done": done, "end": end, "archive": archive}
+         "decide": decide, "park": park, "unpark": unpark, "rule": rule, "done": done, "end": end, "archive": archive}
 
 
 def main(argv=None):
