@@ -813,6 +813,18 @@ def test_an_affected_integration_needs_a_boundary_with_a_live_high_level_row(rep
     write(repo, plan(rows=live, boundaries=[{**contract, "rows": ["VR-005", "VR-006"]}]))
 
 
+def test_a_long_consumer_cell_is_named_by_the_text_before_its_colon(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    long_cell = "billing module: the batch closer (12002), the nightly retry and the month-end report"
+    (repo / "docs" / TICKET / "SDD.md").write_text(SDD_INTEGRATIONS.replace("| billing module |", f"| {long_cell} |"),
+                                                   encoding="utf-8")
+    contract = {"boundary": "orders API to the billing module", "contract": True, "rows": ["VR-005", "VR-006"],
+                "ticket": None}
+    rows = [*plan()["rows"], row("VR-005", ["AC-002"], "contract"),
+            row("VR-006", ["AC-002"], "api", when="the billing module moves the order, as it does in its batch")]
+    write(repo, plan(rows=rows, boundaries=[contract]))
+
+
 def test_an_sdd_with_no_integrations_line_adds_no_check(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
     write(repo, plan())

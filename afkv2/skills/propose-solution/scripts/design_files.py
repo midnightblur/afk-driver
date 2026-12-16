@@ -81,6 +81,18 @@ CHANGE_IMPACT = "§14 L9 — Implementation Seams & Change Impact"
 INTEGRATIONS = "**Integrations.**"
 INTEGRATION_COLUMNS = "Integration columns"
 INTEGRATION_NONE = re.compile(r"[ \t]*None \(searched: \S.*\)\.?[ \t]*(?:\n|$)")
+NO_CHANGE = re.compile(r"none(?:: \S.*)?", re.IGNORECASE)
+
+
+def sees_change(cell):
+    """False for an empty Change it sees cell, `none` and `none: <reason>`."""
+    cell = cell.strip()
+    return cell not in EMPTY_CELLS and not NO_CHANGE.fullmatch(cell)
+
+
+def consumer_name(cell):
+    """The short name of a Consumer cell: its text before the first `:`."""
+    return cell.split(":", 1)[0].strip()
 
 
 def _new_session(pages):
@@ -376,10 +388,9 @@ def _integration_table(markdown):
 
 
 def affected_integrations(markdown):
-    """The Consumer of each integration of SDD §14 whose Change it sees is not `none`."""
+    """The consumer name of each integration of SDD §14 that sees a change."""
     found = _integration_table(markdown.replace("\r\n", "\n"))
-    return [row.get("Consumer", "").strip() for row in (found or ([], []))[1]
-            if row.get("Change it sees", "").strip().lower() not in ("none", *EMPTY_CELLS)]
+    return [consumer_name(row.get("Consumer", "")) for row in (found or ([], []))[1] if sees_change(row.get("Change it sees", ""))]
 
 
 def _integration_problems(markdown):
@@ -398,12 +409,12 @@ def _integration_problems(markdown):
         return [f"integration: the table has no column {', '.join(missing)}; DRAFT.md \"{INTEGRATION_COLUMNS}\" names them"]
     problems = []
     for row in rows:
-        name = row.get("Consumer", "").strip() or "a row"
+        name = consumer_name(row.get("Consumer", "")) or "a row"
         for column in ("Consumer", "Uses", "Found by", "Assumes", "Change it sees"):
             if row.get(column, "").strip() in EMPTY_CELLS:
                 problems.append(f"integration: {name}: no {column}")
-        change, keep = row.get("Change it sees", "").strip().lower(), row.get("Keep smooth", "").strip()
-        if change not in ("none", *EMPTY_CELLS) and (keep in EMPTY_CELLS or keep.lower() in ("none", "unchanged")):
+        keep = row.get("Keep smooth", "").strip()
+        if sees_change(row.get("Change it sees", "")) and (keep in EMPTY_CELLS or keep.lower() in ("none", "unchanged")):
             problems.append(f"integration: {name}: it sees a change, so Keep smooth names the old behavior kept or the "
                             "mitigation")
     return problems

@@ -995,6 +995,43 @@ def test_the_digest_ignores_the_division_line_and_the_date_and_line_ends(world):
     assert plan_files.plan_digest(started["plan"]) != before
 
 
+def test_the_digest_ignores_the_status_and_blocked_by_cells_of_the_tracker(world):
+    started = world.committed_plan()
+    before = plan_files.plan_digest(started["plan"])
+    path = world.plan_file(started)
+    text = path.read_text("utf-8")
+    moved = text.replace("| The export rows | pending | — |", "| The export rows | verifying | — |")
+    moved = moved.replace("| pending | 0001-export-rows |", "| blocked(waits on 0001-export-rows) | 0001-export-rows, x |")
+    assert moved != text
+    path.write_text(moved, "utf-8")
+    assert plan_files.plan_digest(started["plan"]) == before
+    path.write_text(text.replace("| static, unit | — |", "| static | — |"), "utf-8")
+    assert plan_files.plan_digest(started["plan"]) != before
+
+
+def test_a_status_commit_after_the_division_keeps_the_sign(world):
+    started = world.committed_plan()
+    world.division(started)
+    world.sign(started)
+    path = world.plan_file(started)
+    path.write_text(path.read_text("utf-8").replace("| The export rows | pending |", "| The export rows | developing |"), "utf-8")
+    world.run("commit", plan=started["plan"], message="0001 developing")
+    assert world.approve(started)["approved"] == date.today().isoformat()
+
+
+def test_division_and_approve_leave_the_run_files_of_a_walk_alone(world):
+    started = world.committed_plan()
+    review = Path(started["plan"]) / "review"
+    review.mkdir()
+    (review / "0001-export-rows.tdd.json").write_text("{}", "utf-8")
+    (Path(started["plan"]) / "JOURNAL.md").write_text("# Journal\n", "utf-8")
+    world.division(started)
+    world.sign(started)
+    world.approve(started)
+    assert sorted(git(started["worktree"], "status", "--porcelain", "--untracked-files=all").splitlines()) == [
+        "?? plan/JOURNAL.md", "?? plan/review/0001-export-rows.tdd.json"]
+
+
 # The approval.
 
 def test_a_sign_mark_writes_the_division_line(world):

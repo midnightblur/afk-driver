@@ -105,11 +105,11 @@ An integration is a module outside the service that depends on a process the cha
 
 | Column | Holds |
 |--------|-------|
-| Consumer | the module, by name |
+| Consumer | the module, by a short name; detail after a `:`. Later phases name it by that short name |
 | Uses | the endpoint, client class, enum, event or data it uses |
 | Found by | the search that found it |
 | Assumes | what the caller reads from the answer or the event, and what it does next |
-| Change it sees | `none`, or what it sees differently after the change |
+| Change it sees | `none`, `none: <why>`, or what it sees differently after the change |
 | Keep smooth | `unchanged`, or the mechanism that keeps the old behavior for it, or the mitigation and who acts on it |
 
 - A row that sees a change names how it keeps working; a compile or path check is not a Keep smooth.

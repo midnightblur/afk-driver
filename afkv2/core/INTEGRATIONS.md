@@ -19,11 +19,11 @@ Read each hit far enough to learn what the caller does with the answer: which va
 
 | Field | Holds |
 |-------|-------|
-| Consumer | the module, by name |
+| Consumer | the module, by a short name; detail after a `:`. Later phases name it by that short name |
 | Uses | the endpoint, client class, enum, event or data it uses |
 | Found by | the search that found it |
 | Assumes | what the caller reads from the answer or the event, and what it does next |
-| Change it sees | `none`, or what it sees differently after the change |
+| Change it sees | `none`, `none: <why>`, or what it sees differently after the change |
 | Keep smooth | `unchanged`, the old behavior the change keeps for it, or the mitigation and who acts on it |
 
 A change with no integration states the search it ran: `none (searched: <what you searched>)`.

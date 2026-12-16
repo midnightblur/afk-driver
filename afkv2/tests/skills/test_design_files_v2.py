@@ -420,3 +420,22 @@ def test_affected_integrations_lists_each_consumer_that_sees_a_change():
                 + "| report module | e | s | a | none | unchanged |\n\n## §15 Requirements Trace\n")
     assert design_files.affected_integrations(markdown) == ["billing module"]
     assert design_files.affected_integrations("# SDD\n") == []
+
+
+def test_none_with_a_reason_is_no_change_in_the_gate_and_the_affected_list(world):
+    started = walked(world)
+    table = ("**Integrations.**\n\n" + INTEGRATIONS_HEAD
+             + "| report module | the order event | search of the event | 1 event per order | none: the event keeps its "
+               "shape | unchanged |\n")
+    set_integrations(world, table)
+    assert gate_failures(world, started, expect=0)["ok"] is True
+    assert design_files.affected_integrations(L9 + "\n\n" + table) == []
+    set_integrations(world, table.replace("none: the event", "nonew the event"))
+    assert ("integration: report module: it sees a change, so Keep smooth names the old behavior kept or the "
+            "mitigation") in gate_failures(world, started)
+
+
+def test_the_consumer_name_is_the_text_before_its_first_colon():
+    markdown = (L9 + "\n\n**Integrations.**\n\n" + INTEGRATIONS_HEAD
+                + "| Report readers: the dashboards (12002), the exports | p | s | a | a move can close 1 step | reads it |\n")
+    assert design_files.affected_integrations(markdown) == ["Report readers"]

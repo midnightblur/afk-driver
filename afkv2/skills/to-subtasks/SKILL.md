@@ -101,7 +101,7 @@ Run each command from the worktree of the feature branch, at the repository root
     <python> "<this skill's folder>/scripts/plan_files.py" approve --plan "<plan>" --doc "<doc>" --spec-dir "<spec dir>"
     ```
 
-    It refuses `not-approved` until the developer has settled the card of this exact plan. On a pass it writes the line `> Division: approved <YYYY-MM-DD>` in `PLAN.md`, commits it on the run branch, and writes the `Plan` row of `INDEX.md`. `index_missing` true means the spec folder has no `INDEX.md`, so tell the human to run `/afkv2:to-prd`.
+    It refuses `not-approved` until the developer has settled the card of this exact plan. The `Status` and `Blocked by` cells of the progress tracker, `JOURNAL.md` and `review/` do not count: a walk writes them. On a pass it writes the line `> Division: approved <YYYY-MM-DD>` in `PLAN.md`, commits it on the run branch, and writes the `Plan` row of `INDEX.md`. `index_missing` true means the spec folder has no `INDEX.md`, so tell the human to run `/afkv2:to-prd`.
 
 11. **Finish.** End the page session, so the page says that the session ended and stops showing 'Working...':
 
