@@ -57,6 +57,7 @@ ADR_CITATION = re.compile(r"ADR-(\d{4})(?:\s+(design|requirements))?\b")
 PLAN_CITATION = re.compile(r"PLAN\.md decision (\S+)")
 DESIGN_REF_SDD = re.compile(r"SDD: \S*#§(\S+)")
 DESIGN_REF_ADR = re.compile(r"ADR: (\S+)")
+DESIGN_REF_MOCKUP = re.compile(r"Mockup: ([^\s#]+)")
 
 
 def _git(cwd, *args):
@@ -241,8 +242,11 @@ def _tag_failures(where, tag, sources, kinds):
 def _design_ref_failures(subtask, sources, kinds):
     failures, where = [], f"{subtask.id}.md ## Design refs"
     for bullet in subtask.bullets("Design refs"):
-        sdd, adr = DESIGN_REF_SDD.match(bullet), DESIGN_REF_ADR.match(bullet)
-        if sdd:
+        sdd, adr, mockup = DESIGN_REF_SDD.match(bullet), DESIGN_REF_ADR.match(bullet), DESIGN_REF_MOCKUP.match(bullet)
+        if mockup:
+            if not (sources.spec_dir / mockup.group(1)).is_file():
+                failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no mockup file of the spec folder"))
+        elif sdd:
             kinds.add("SDD")
             if sdd.group(1) not in sources.sdd:
                 failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no section of the SDD"))

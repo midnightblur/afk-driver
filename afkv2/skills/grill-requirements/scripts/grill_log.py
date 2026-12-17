@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "use-lavish" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from grill_common import Parser, Refusal, page_documents, read_json, serve, write_text  # noqa: E402
 from round_document import (ASKING, _carried, _components, card_notes, current_round,  # noqa: E402
@@ -319,11 +320,22 @@ def _staple_failures(blocks, staples):
     return failures
 
 
+def _parallel_failures(doc):
+    """Each prototype note of the ticket that the grill has not taken (core/PARALLEL.md)."""
+    import parallel
+    ticket = doc["session"].get("ticket") or doc["session"].get("feature")
+    try:
+        unread = parallel.unread_notes(ticket) if ticket else []
+    except parallel.Refusal as refusal:
+        return [f"prototype-notes-unknown: {refusal.reason}"]
+    return [f"prototype-note-unread: {note['id']}: run take-notes, and grill the note" for note in unread]
+
+
 def gate(doc_path, log, staples=()):
     doc = format_1(read_json(doc_path))
     head, blocks, tail = _split(log)
     failures = (_doc_failures(doc) + (_v2_failures(doc) if is_version_2(doc) else []) + _log_failures(blocks)
-                + _staple_failures(blocks, staples))
+                + _staple_failures(blocks, staples) + _parallel_failures(doc))
     if failures:
         raise Refusal("exit-gate", f"{len(failures)} exit-gate checks failed", failures=failures)
     today, session = datetime.now(timezone.utc).strftime("%Y-%m-%d"), doc["session"]["id"]

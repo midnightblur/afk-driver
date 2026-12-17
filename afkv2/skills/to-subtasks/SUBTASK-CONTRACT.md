@@ -18,6 +18,7 @@
 ## Design refs
 - SDD: SDD.md#§<N> <heading words> — <what it binds>
 - ADR: adr/design/NNNN-<name>.md — <what it binds>
+- Mockup: prototype/<file>#/<screen route> — <the screen it builds>; only for a subtask that builds a screen of the mockup
 
 ## Scope
 - <glob>
@@ -83,3 +84,4 @@ If a binding decision in the SDD or an ADR is wrong, cannot be built or contradi
 | a path in a check cell | The Scope of this subtask or of a subtask it waits on owns the path, or the file is already on the feature branch. | `check_plan.py` |
 | `Acceptance` citation | Each bullet ends with a citation that resolves: `PRD §<id>`, `SDD §<N>` with optional `row "<text>"`, `ADR-NNNN design` or `ADR-NNNN requirements`. Parts are separated by `;`. `PLAN.md decision <id>` may stand beside one of these. | `plan_files.py citations` |
 | `Context excerpts` | Quotes only, selected while the sources are open. | you |
+| `Mockup` design ref | Each subtask that builds or changes a screen of the settled mockup names the mockup file, relative to the spec folder, and the screen route. The mockup holds the look, layout, text and UX details that the PRD leaves out. | `plan_files.py citations` (the file exists) |

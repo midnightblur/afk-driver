@@ -890,6 +890,9 @@ def citation_answer(world, edit):
     ("(PRD §WE-01; SDD §8)", "(PRD §WE-01; PLAN.md decision D-404)", "C-UNRESOLVED"),
     ("SDD.md#§8 L7", "SDD.md#§99 L7", "C-UNRESOLVED"),
     ("adr/design/0001-join-table-for-export-runs.md", "adr/design/0009-gone.md", "C-UNRESOLVED"),
+    ("- SDD: SDD.md#§8 L7 — Module Decomposition — the one module\n",
+     "- SDD: SDD.md#§8 L7 — Module Decomposition — the one module\n- Mockup: prototype/gone.html#/list — the list screen\n",
+     "C-UNRESOLVED"),
     ("specs/PROJ-1/PRD.md", "specs/PROJ-1/OTHER.md", "C-PARENT"),
     ("## Parent SDD\nspecs/PROJ-1/SDD.md", "## Parent SDD\n", "C-PARENT"),
 ])
@@ -898,6 +901,19 @@ def test_a_citation_that_does_not_resolve_is_refused(world, old, new, code):
         assert old in text
         return text.replace(old, new)
     assert code in codes_of(citation_answer(world, edit))
+
+
+def test_a_mockup_design_ref_resolves_to_a_file_of_the_spec_folder(world):
+    (world.spec / "prototype").mkdir(exist_ok=True)
+    (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
+
+    def edit(text):
+        return text.replace("the one module\n", "the one module\n- Mockup: prototype/mockup.html#/list — the list screen\n", 1)
+    started = world.start()
+    plan = world.cut(started)
+    path = plan / "0001-export-rows.md"
+    path.write_text(edit(path.read_text("utf-8")), "utf-8")
+    assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
 
 
 def test_a_contract_with_no_sdd_citation_is_refused(world):

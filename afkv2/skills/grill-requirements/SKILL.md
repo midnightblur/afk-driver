@@ -38,6 +38,12 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    `raw_pending` true: an answer waits in `raw_file`, so go to step 7.
 
+   Then mark the grill live for a prototype run of the same ticket ([core/PARALLEL.md](../../core/PARALLEL.md)):
+
+   ```sh step=join
+   <python> "<this skill's folder>/../../scripts/parallel.py" join --ticket "<ticket key>" --session "<session>"
+   ```
+
 2. **Read the ticket.** Done when the file holds the ticket, every comment and every link you can read.
 
    ```sh step=read-ticket
@@ -54,7 +60,13 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    Use `--text-file <file>` in place of `--text` for text with quotes or line breaks. Row kinds and grammar: [GRILL-LOG-FORMAT.md](GRILL-LOG-FORMAT.md). A `Round 0` row holds 1 text, and `row` replaces it. After a take-over, write its old words first, then a blank line and the new input. Skipped: write no row. Done when the human answered and the claims are in the ledger.
 
-4. **Work one round.** Load [ROUNDS.md](ROUNDS.md), the page and answer rules of `/afkv2:use-lavish` ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)), and the page guide `/afkv2:visualize` ([../visualize/SKILL.md](../visualize/SKILL.md)). Verify claims, weigh the options, take every decision the rules allow, and write the `Ledger` rows as they change. Then write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps` and `replies` when they change, and the entries of the session's lists that changed ([ROUNDS.md](ROUNDS.md) "The session's content"). You never write page HTML. Done when every item carries a decision, or names why you could not take it.
+4. **Work one round.** First take the new notes of a prototype run of the same ticket, by [core/PARALLEL.md](../../core/PARALLEL.md) "The grill":
+
+   ```sh step=take-notes
+   <python> "<this skill's folder>/../../scripts/parallel.py" take-notes --ticket "<ticket key>"
+   ```
+
+   Load [ROUNDS.md](ROUNDS.md), the page and answer rules of `/afkv2:use-lavish` ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)), and the page guide `/afkv2:visualize` ([../visualize/SKILL.md](../visualize/SKILL.md)). Verify claims, weigh the options, take every decision the rules allow, and write the `Ledger` rows as they change. Then write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps` and `replies` when they change, and the entries of the session's lists that changed ([ROUNDS.md](ROUNDS.md) "The session's content"). You never write page HTML. Done when every item carries a decision, or names why you could not take it.
 
    An item has the page document fields, plus 4 fields of the input only:
 
@@ -144,6 +156,10 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    ```sh step=end
    <python> "<this skill's folder>/../use-lavish/scripts/page_round.py" end --doc "<doc>"
+   ```
+
+   ```sh step=leave
+   <python> "<this skill's folder>/../../scripts/parallel.py" leave --ticket "<ticket key>"
    ```
 
    Run the check in the guide's "Freestyle is the marked escape" section and report candidate components. Commit the spec folder and the glossary on the feature branch. Tell the human the next skill is `/afkv2:to-prd`. Done when the gate answered ok and the commit exists.

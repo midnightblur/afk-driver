@@ -139,10 +139,14 @@ def test_the_mockup_is_1_file_that_routes_by_its_hash():
 def test_every_verb_the_guides_name_exists():
     """Each `<script> <verb>` the guides name is a `cmd_<verb>` of that script; the notes loop calls `wait`."""
     scripts = HOME / "scripts"
-    named = re.findall(r"(\w+)\.py\"? (\w+)", _text(SKILL_MD) + _text(MOCKUP_MD))
+    named = re.findall(r"(\w+)\.py\"? ([\w-]+)", _text(SKILL_MD) + _text(MOCKUP_MD))
     assert ("mockup_show", "wait") in named, (f"input: SKILL.md + MOCKUP.md\nexpected: names mockup_show.py wait\n"
                                               f"actual: {sorted(set(named))}")
     for script, verb in named:
+        if script == "parallel":  # the shared exchange of core/PARALLEL.md, at the plugin root
+            choices = re.search(r"choices=\(([^)]*)\)", _text(PLUGIN / "scripts" / "parallel.py")).group(1)
+            assert f'"{verb}"' in choices, f"input: parallel.py\nexpected: verb {verb}\nactual: {choices}"
+            continue
         source = _text(scripts / f"{script}.py")
         assert re.search(rf"^def cmd_{verb}\(", source, re.M), (f"input: {script}.py\nexpected: def cmd_{verb}(\n"
                                                                 f"actual: {re.findall(r'^def (cmd_\w+)', source, re.M)}")
@@ -247,3 +251,13 @@ def test_each_data_element_holds_every_shape_of_its_data():
     _states(MOCKUP_MD, section, "never cut a value without a way to read it all")
     _states(MOCKUP_MD, section, "at least 1 record of each shape")
     _states(SKILL_MD, "## Steps", "Data-shape walk")
+
+# parallel mode (core/PARALLEL.md): a note on the look stays in the mockup; a note on behaviour goes to a live grill
+
+def test_a_look_note_stays_in_the_mockup_and_a_behaviour_note_goes_to_a_live_grill():
+    bound = "## Bound to the PRD"
+    _states(SKILL_MD, bound, "changes only the look, the layout, a text or a UX detail")
+    _states(SKILL_MD, bound, "It needs no grill")
+    _states(SKILL_MD, bound, "In parallel mode, a grill of the same ticket is live")
+    _states(SKILL_MD, "## Steps", "run `parallel-status`")
+    _states(SKILL_MD, "## Notes loop", "run `take-settled` first")

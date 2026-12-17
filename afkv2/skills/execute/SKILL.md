@@ -13,7 +13,7 @@ You run in a fresh subagent, from the worktree of the feature branch. The brief 
 
 ## Steps
 
-1. **Read.** Read the contract and `<plan>/DECISIONS.md`. `## Context excerpts` is your spec: open the parent PRD and SDD only for a question the excerpts leave open. A ruling in the brief binds over the contract. A decision entry binds over the passage it quotes.
+1. **Read.** Read the contract and `<plan>/DECISIONS.md`. `## Context excerpts` is your spec: open the parent PRD and SDD only for a question the excerpts leave open. A `Mockup:` line in `## Design refs`: open the mockup at that screen. It binds the look, layout, text and UX details of the screens you build, where the excerpts say nothing. A ruling in the brief binds over the contract. A decision entry binds over the passage it quotes.
 2. **Read the ground.** Read each symbol that `## Seams` and `## Consumes` name. Read the module's `AGENTS.md` and the rules that match the files ahead.
 3. **Build, test first.** For each behavior:
    1. Write the test. `red` with `behavior` and `command`: the test must fail, and only test files may have changed. On a plan with `> Rules: 2`, also give `row` (the `VR-NNN` of the contract's `Plan row` cell, or `—` for a test of a row that reads `—`) and `test` (`<file>::<name>`). The tier of the row sets `level`: `high` for a live tier, else `low`. A test of a `VR-NNN` row writes its proofs by [PROOFS.md](PROOFS.md).
