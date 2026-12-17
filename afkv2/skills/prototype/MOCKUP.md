@@ -48,6 +48,16 @@ Every screen holds each standard of the anchor: the `Standards` section of the c
 - A text that is for the reviewer and is not in the product is a note to the reviewer, such as "New in this release", "as today", "made-up data" or why a screen does not change. Give each note the class `mockup-note`, and 1 style that no product text uses, such as a dashed border in a colour the app does not use, a tinted background and the prefix "Mockup note: ". Never mix a note into a product text.
 - Show the key of that style on every screen: 1 element with the class `mockup-note` and the attribute `data-mockup-note-key`, such as in a top bar, that says that a text in this style is a note for the reviewer and is not in the product. `prototype_files.py check` refuses a mockup with no key (`no-note-key`).
 
+## Data shapes
+
+Each element that shows data holds every shape that data can take: an empty value, 1 item, a long list, a long text, a large number and many rows.
+
+- Never cut a value without a way to read it all. Wrap a long text, or show its start with an ellipsis and the full text in a tooltip. Show the first items of a long list and "+N more", with all items in a tooltip or an expand.
+- Size each column and cell for the largest number the data can hold, with its sign, separators and currency.
+- Give many rows the paging or the scroll of the anchor component.
+- An empty value shows the empty mark of the anchor, never a blank gap.
+- The made-up data holds at least 1 record of each shape for each element, so the developer sees it, such as a record with a long name and 3 linked items.
+
 ## Made-up data
 
 - In a mockup, every row is made up. Put the rows in 1 JSON script, such as `<script type="application/json" id="data">`, and render each screen from it.

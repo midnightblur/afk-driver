@@ -238,3 +238,12 @@ def test_help_text_sits_in_a_tooltip_and_reviewer_notes_have_their_own_style_and
     _states(MOCKUP_MD, section, "`mockup-note`")
     _states(MOCKUP_MD, section, "`data-mockup-note-key`")
     _states(MOCKUP_MD, "# Mockup rules", "Help text and notes to the reviewer")
+
+# each element that shows data holds every shape of that data, and the made-up data holds 1 record of each shape
+
+def test_each_data_element_holds_every_shape_of_its_data():
+    section = "## Data shapes"
+    _states(MOCKUP_MD, section, "an empty value, 1 item, a long list, a long text, a large number and many rows")
+    _states(MOCKUP_MD, section, "never cut a value without a way to read it all")
+    _states(MOCKUP_MD, section, "at least 1 record of each shape")
+    _states(SKILL_MD, "## Steps", "Data-shape walk")
