@@ -32,6 +32,10 @@ The standard components of the app change over time, so their look is read at ru
 - Never draw your own variant of a shape that the anchor has a component for. A different part is a decision: the developer asks for it, or the PRD needs it. Record it in the Decisions section, with why.
 - A shape that the anchor has no component for: build it from the tokens of the anchor, and name it in the Decisions section.
 
+## Standards of the app
+
+Every screen holds each standard of the anchor: the `Standards` section of the catalog README, else the same kinds of rule read from the source (`skills/design-system/CATALOG-FORMAT.md` "Standards", plugin root). Copy the measured values of each standard, also in each state a story shows, such as an input in error. A screen that breaks a standard is a decision: the developer asks for it, or the PRD needs it. Record it in the Decisions section, with why. A standard read from the source only: name it in the Decisions section.
+
 ## Behaviour
 
 - Each action of a story works against the in-file data: a row is added, a filter narrows the list, a form shows its errors.
