@@ -51,7 +51,7 @@ A standard is a rule of the app that holds across shapes, such as how a required
 |--------|-------|
 | `Standard` | the rule, in 1 sentence |
 | `Element` | the CSS selector of 1 live element that shows it |
-| `Measured` | its computed values: the colours, the font size and weight, `text-transform`, and for a tooltip or a message its markup |
+| `Measured` | its computed values: the colours, the borders, the font size and weight, `text-transform`, and for a tooltip or a message its markup |
 | `Source` | the live screen and the date of the measurement; for an `unchecked` row, the source file and line |
 | `State` | `checked`: measured on the live screen; `unchecked`: read from the source only |
 
