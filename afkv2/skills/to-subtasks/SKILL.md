@@ -16,6 +16,7 @@ The plan is `plan/` at the root of the run branch `<feature branch>-run`: `PLAN.
 | `PRD.md` and the requirement ADRs | written by `/afkv2:to-prd` | stop and name the file and `/afkv2:to-prd` |
 | `SDD.md` and the design ADRs | written by `/afkv2:propose-solution` | stop and name the file and `/afkv2:propose-solution` |
 | `VERIFICATION.md` | written by `/afkv2:propose-verification` | stop and name the file and `/afkv2:propose-verification` |
+| `PROTOTYPE.md` and the mockup, optional | written by `/afkv2:prototype` | plan as without it |
 
 Read only these files and the code. A requirement or a design point they leave out is a gap of the skill that writes them: name it, and send the human there.
 
@@ -31,11 +32,11 @@ Run each command from the worktree of the feature branch, at the repository root
    <python> "<this skill's folder>/scripts/plan_files.py" start --ticket "<ticket key>"
    ```
 
-   `missing-input`: stop and show `missing` and `writer`. `sdd-not-ready`: stop and show `problems` and `writer`. `not-feature-branch`: run from the worktree of the feature branch. The answer holds `spec_dir`, `prd`, `sdd`, `parent_prd`, `parent_sdd`, `requirement_adrs`, `design_adrs`, `run_branch`, `worktree`, `plan`, `plan_exists`, `doc`, `session`, `resume`, `raw_file` and `raw_pending`. It creates the run branch and its worktree when they do not exist. `raw_pending` true: an answer waits in `raw_file`, so go to step 9. `resume` true: take the page over by `/afkv2:use-lavish` "Take over a page" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)); this skill keeps no log, so it writes no row. Read `doc`, honour every steer in it, and continue at the first unfinished step.
+   `missing-input`: stop and show `missing` and `writer`. `sdd-not-ready`: stop and show `problems` and `writer`. `not-feature-branch`: run from the worktree of the feature branch. The answer holds `spec_dir`, `prd`, `sdd`, `parent_prd`, `parent_sdd`, `requirement_adrs`, `design_adrs`, `run_branch`, `worktree`, `plan`, `plan_exists`, `doc`, `session`, `resume`, `raw_file`, `raw_pending`, `prototype` and `prototype_exists`. It creates the run branch and its worktree when they do not exist. `raw_pending` true: an answer waits in `raw_file`, so go to step 9. `resume` true: take the page over by `/afkv2:use-lavish` "Take over a page" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)); this skill keeps no log, so it writes no row. Read `doc`, honour every steer in it, and continue at the first unfinished step.
 
-2. **Read the sources.** Read `prd`, `sdd`, `VERIFICATION.md` in `spec_dir` and each file in `requirement_adrs` and `design_adrs`, in a background subagent that returns the ids and the sections you can cite. Done when you hold the list of PRD ids, SDD sections, ADRs and plan rows.
+2. **Read the sources.** Read `prd`, `sdd`, `VERIFICATION.md` in `spec_dir` and each file in `requirement_adrs` and `design_adrs`, in a background subagent that returns the ids and the sections you can cite. `prototype_exists` true: also read `prototype`, its Screens table and its Decisions lines. The mockup holds the look, layout, text and UX details that the PRD leaves out. Done when you hold the list of PRD ids, SDD sections, ADRs, plan rows and mockup screens.
 
-3. **Cut the plan.** Follow [SLICING.md](SLICING.md). Write `<plan>/PLAN.md` by [PLAN-FORMAT.md](PLAN-FORMAT.md) and one `<plan>/NNNN-<slug>.md` per subtask by [SUBTASK-CONTRACT.md](SUBTASK-CONTRACT.md). Done when each settled requirement has a subtask and each subtask has its contract.
+3. **Cut the plan.** Follow [SLICING.md](SLICING.md). Write `<plan>/PLAN.md` by [PLAN-FORMAT.md](PLAN-FORMAT.md) and one `<plan>/NNNN-<slug>.md` per subtask by [SUBTASK-CONTRACT.md](SUBTASK-CONTRACT.md). With a mockup, each subtask that builds or changes a screen names it in a `- Mockup:` design ref, and quotes the Decisions lines of that screen in `## Context excerpts` ([SUBTASK-CONTRACT.md](SUBTASK-CONTRACT.md)). Done when each settled requirement and each mockup screen has a subtask, and each subtask has its contract.
 
 4. **Check the plan.** Done when both answers are ok. Each failure names its file and its rule.
 

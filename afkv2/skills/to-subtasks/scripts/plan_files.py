@@ -57,7 +57,9 @@ ADR_CITATION = re.compile(r"ADR-(\d{4})(?:\s+(design|requirements))?\b")
 PLAN_CITATION = re.compile(r"PLAN\.md decision (\S+)")
 DESIGN_REF_SDD = re.compile(r"SDD: \S*#§(\S+)")
 DESIGN_REF_ADR = re.compile(r"ADR: (\S+)")
-DESIGN_REF_MOCKUP = re.compile(r"Mockup: ([^\s#]+)")
+DESIGN_REF_MOCKUP = re.compile(r"Mockup: ([^\s#]+)(#\S*)?")
+PROTOTYPE = "PROTOTYPE.md"  # the settled mockup record; format: PROTOTYPE-FORMAT.md of /afkv2:prototype
+PROTOTYPE_CITATION = re.compile(r"PROTOTYPE \"([^\"]+)\"")
 
 
 def _git(cwd, *args):
@@ -158,6 +160,7 @@ def start(argv):
             "requirement_adrs": (spec_dir / "adr" / "requirements").as_posix(), "design_adrs": (spec_dir / "adr" / "design").as_posix(),
             "branch": branch, "run_branch": run_branch, "worktree": worktree, "created": created, "plan": plan.as_posix(),
             "plan_exists": (plan / "PLAN.md").is_file(), "doc": doc.as_posix(), "session": session, "resume": resume,
+            "prototype": (spec_dir / PROTOTYPE).as_posix(), "prototype_exists": (spec_dir / PROTOTYPE).is_file(),
             "raw_file": raw_file.as_posix(), "raw_pending": grill_start._raw_pending(raw_file, doc)}
 
 
@@ -182,6 +185,25 @@ class Sources:
         self.prd = cp.read_text(self.spec_dir / "PRD.md")
         self.sdd = _sdd_sections(cp.read_text(self.spec_dir / design_files.SDD_NAME))
         self.plan = cp.read_text(Path(plan) / "PLAN.md")
+        prototype = self.spec_dir / PROTOTYPE
+        self.prototype = cp.read_text(prototype).replace("\r\n", "\n") if prototype.is_file() else None
+
+    def prototype_section(self, name):
+        """The text of `## <name>` of PROTOTYPE.md; empty with no PROTOTYPE.md."""
+        found = re.search(rf"^## {re.escape(name)}\n(.*?)(?=^## |\Z)", self.prototype or "", re.M | re.S)
+        return found.group(1) if found else ""
+
+    def screens(self):
+        """The `<file>#<route>` of each row of the PROTOTYPE.md Screens table, in order, once each."""
+        routes = []
+        lines = [line for line in self.prototype_section("Screens").splitlines() if line.lstrip().startswith("|")]
+        header = cp.split_cells(lines[0]) if lines else []
+        for line in lines[2:] if "Mockup" in header else []:
+            cells = cp.split_cells(line)
+            cell = cells[header.index("Mockup")].strip("` ") if len(cells) > header.index("Mockup") else ""
+            if cell and cell not in routes:
+                routes.append(cell)
+        return routes
 
     def _prd_problem(self, part):
         ids = SECTION_ID.findall(part)
@@ -211,10 +233,14 @@ class Sources:
             return "SDD", self._sdd_problem(part)
         if ADR_CITATION.match(part):
             return "ADR", self._adr_problem(part)
+        prototype_part = PROTOTYPE_CITATION.match(part)
+        if prototype_part:
+            held = prototype_part.group(1) in " ".join(self.prototype_section("Decisions").split())
+            return "PROTOTYPE", None if held else f"`{part}`: no line of the PROTOTYPE.md Decisions section holds it"
         plan_part = PLAN_CITATION.match(part)
         if plan_part:
             return "PLAN", None if plan_part.group(1) in self.plan else f"`{part}` names no decision of PLAN.md"
-        return None, f"`{part}` is no citation; a citation names `PRD §<id>`, `SDD §<N>`, `ADR-NNNN` or `PLAN.md decision <id>`"
+        return None, f"`{part}` is no citation; a citation names `PRD §<id>`, `SDD §<N>`, `ADR-NNNN`, `PLAN.md decision <id>` or `PROTOTYPE \"<words of a Decisions line>\"`"
 
 
 def _acceptance_bullets(subtask):
@@ -244,8 +270,11 @@ def _design_ref_failures(subtask, sources, kinds):
     for bullet in subtask.bullets("Design refs"):
         sdd, adr, mockup = DESIGN_REF_SDD.match(bullet), DESIGN_REF_ADR.match(bullet), DESIGN_REF_MOCKUP.match(bullet)
         if mockup:
+            screens = sources.screens()
             if not (sources.spec_dir / mockup.group(1)).is_file():
                 failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no mockup file of the spec folder"))
+            elif sources.prototype is not None and "".join(mockup.groups("")) not in screens:
+                failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no screen of the PROTOTYPE.md Screens table"))
         elif sdd:
             kinds.add("SDD")
             if sdd.group(1) not in sources.sdd:
@@ -281,9 +310,17 @@ def _contract_citation_failures(subtask, sources):
     return failures
 
 
+def _mockup_failures(subtasks, sources):
+    """Each screen of the PROTOTYPE.md Screens table that no `- Mockup:` design ref names."""
+    named = {"".join(match.groups("")) for subtask in subtasks for bullet in subtask.bullets("Design refs")
+             for match in [DESIGN_REF_MOCKUP.match(bullet)] if match}
+    return [cp.failure("C-MOCKUP-UNCOVERED", "PLAN.md", f"no subtask names the screen {screen} in a `- Mockup:` design ref")
+            for screen in sources.screens() if screen not in named]
+
+
 def citation_failures(plan, spec_dir):
-    sources = Sources(spec_dir, plan)
-    return [item for subtask in cp.read_subtasks(plan) for item in _contract_citation_failures(subtask, sources)]
+    sources, subtasks = Sources(spec_dir, plan), cp.read_subtasks(plan)
+    return [item for subtask in subtasks for item in _contract_citation_failures(subtask, sources)] + _mockup_failures(subtasks, sources)
 
 
 def citations(argv):

@@ -14,3 +14,4 @@ A concern is one question that one reviewer answers. Pick from this table, or wr
 | security | Can an input reach a command, a query, a path or a secret? | it handles outside input, credentials or permissions |
 | design | Does the module shape hide its detail, and does it follow the SDD and the ADRs? | it adds a module or spans many files |
 | rules | Does it break a written rule of the instruction files on its path? | it touches a folder with its own rules |
+| mockup | Does each built screen match its `Mockup:` design ref and the `PROTOTYPE` excerpts: layout, text, states and UX? Read `<plan>/review/<subtask>.mockup.md` and its screenshots; open the mockup route in the browser driver for a difference it does not name | the contract has a `Mockup:` design ref |
