@@ -43,6 +43,20 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 <python> "<this skill's folder>/scripts/mockup_show.py" end --mockup "<mockup>"
 ```
 
+The parallel-mode verbs of [core/PARALLEL.md](../../core/PARALLEL.md):
+
+```sh step=parallel-status
+<python> "<this skill's folder>/../../scripts/parallel.py" status --ticket "<ticket key>"
+```
+
+```sh step=take-settled
+<python> "<this skill's folder>/../../scripts/parallel.py" take-settled --ticket "<ticket key>" --log "<spec dir>/GRILL-LOG.md"
+```
+
+```sh step=parallel-note
+<python> "<this skill's folder>/../../scripts/parallel.py" note --ticket "<ticket key>" --text-file "<note file>"
+```
+
 ## No screen, no mockup
 
 Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no story adds or changes a screen, stop with `no_ui`: the run writes no file, shows no mockup, starts no app and leaves the `INDEX.md` Prototype row as it is. Tell the developer that the feature has no screen to draw.
@@ -51,7 +65,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
 `<afkv2 data folder>` is `%LOCALAPPDATA%\afkv2`. `<run>` is the ticket key and the start time of the run, such as `ABC-12-20260101T0930`.
 
-1. **Start.** Run `start`. Add `--frontend "<name>"` when the developer names the frontend. Keep `spec_dir`, `prd`, `requirement_adrs`, `prototype_md`, `mockup_dir`, `frontend`, `anchor`, `catalog_unchecked`, `live` and `resume` of the answer. Then check for a screen by "No screen, no mockup". On a refusal:
+1. **Start.** Run `start`. Add `--frontend "<name>"` when the developer names the frontend. Keep `spec_dir`, `prd`, `requirement_adrs`, `prototype_md`, `mockup_dir`, `frontend`, `anchor`, `catalog_unchecked`, `live` and `resume` of the answer. Then check for a screen by "No screen, no mockup". Then run `parallel-status`: `grill_live` true puts the run in parallel mode, by [core/PARALLEL.md](../../core/PARALLEL.md) "The prototype". On a refusal:
 
    | Code | Next action |
    |------|-------------|
@@ -90,15 +104,16 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
 4. **Take the notes.** By "Notes loop".
 
-5. **Stop on a PRD gap.** A note or a story needs an answer that the PRD does not hold: stop with `prd_gap`, name the gap, and name `/afkv2:grill-requirements`.
+5. **Stop on a PRD gap.** A note or a story needs an answer that the PRD does not hold: stop with `prd_gap`, name the gap, and name `/afkv2:grill-requirements`. In parallel mode, send the note to the grill by "Bound to the PRD" instead, and go on.
 
 6. **Settle.** Only the developer settles a direction. Then:
    1. Delete the losing variants and the switcher bar from the mockup. Run `check` again.
    2. **Capability walk.** Click every story and acceptance criterion of the PRD through the mockup, from its entry screen. The Coverage table holds 1 row per story: `reachable`, or `gap` when the story or one of its criteria cannot be reached. Name each criterion that is a gap in the Decisions section.
    3. **Component walk.** Compare each region of the mockup with its anchor component. A region that drops a part of its anchor component, or changes its sizes, type or colours, is a difference: fix it, unless a line of the Decisions section names it with why.
-   4. **Fidelity pass.** With the app running, put each mockup side by side with the live screenshots, and fix each difference in the shell, the spacing, the type and the components. Record what you compared and each difference left. With no app running, mark the fidelity by the anchor: `catalog` when `catalog_unchecked` is empty, else `source-only`.
-   5. Write `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). The fidelity mark comes from the anchor and the fidelity pass.
-   6. Run `settle`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
+   4. **Data-shape walk.** For each element that shows data, find the record of each shape by MOCKUP.md "Data shapes" and look at it on its screen. Add a missing record to the made-up data, and fix each cut value, overflow or broken layout.
+   5. **Fidelity pass.** With the app running, put each mockup side by side with the live screenshots, and fix each difference in the shell, the spacing, the type and the components. Record what you compared and each difference left. With no app running, mark the fidelity by the anchor: `catalog` when `catalog_unchecked` is empty, else `source-only`.
+   6. Write `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). The fidelity mark comes from the anchor and the fidelity pass.
+   7. Run `settle`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
 
 7. **Close the run.** At the end of each run, also after a stop or a refusal:
    1. Run `end` when lavish shows a mockup.
@@ -121,8 +136,11 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
 The PRD and the requirement ADRs in `requirement_adrs` bind the mockup. Read both before the draft, and draw each settled point as they state it: every choice they allow, such as a single or a multiple pick, and no choice they rule out. Check each note against both before you act on it:
 
+The mockup owns the look, the layout, the text and the UX details of each screen; the PRD owns behaviour, rules, data, access and flows. Later skills read the mockup as a PRD input.
+
 | The note | Action |
 |----------|--------|
+| changes only the look, the layout, a text or a UX detail | edit the mockup, also where the PRD words it otherwise; name that difference in the Decisions section. It needs no grill |
 | fits the settled points | edit the mockup |
 | contradicts a settled point | make no edit for it. Reply with the point, quote it and cite its id: the acceptance criterion or the ADR number. Add an impact assessment of the change, by the list below. The developer withdraws the note, or changes the requirement |
 | asks what the requirements say | reply with the point and cite its id; draw it when the mockup does not show it |
@@ -137,6 +155,8 @@ The impact assessment reads the PRD, the requirement ADRs and `log`, and the cod
 
 The developer changes the requirement: write the note and the assessment to `<afkv2 data folder>/prototype/<ticket key>-requirement-change.md`, stop with `prd_change`, and name the file as the round 0 input of `/afkv2:grill-requirements`. The grill takes it as unverified input. The mockup keeps the settled point until the PRD changes.
 
+In parallel mode, a grill of the same ticket is live: a note that contradicts a settled point, or needs an answer the PRD does not hold, goes to that grill by [core/PARALLEL.md](../../core/PARALLEL.md) "The prototype", with the impact assessment. The run does not stop. A point the grill settled binds the mockup like the PRD.
+
 ## Notes loop
 
 Show the mockup in lavish only when the developer did not ask for chat only. Else, or when `show` refuses, take the notes in chat. lavish shows the entry screen; the developer clicks through to the others, all in the 1 file.
@@ -147,7 +167,7 @@ Each note names its element by the `selector`, the `tag` and the `text` that lav
 
 1. Run `show`. `no-host`: lavish is missing, at another version or on an unsafe host. Its reason holds the `file://` path: go on by "In chat". `status` `user-ended`: the developer ended this session in the browser, and lavish does not open it again: run `end`, and go on by "In chat". `tab` `reused`: lavish opened no new tab, because a tab showed the mockup before. When the developer does not see the mockup, run `end`, then `show`.
 2. Wait for the notes. On Claude, run `wait` with `--notes-file "<afkv2 data folder>/notes/<run>.json"` as a background command the harness tracks; its exit tells you the notes are in the notes file. On Codex, run `show` before you end each turn: the Stop hook waits only on the waiting record that `show` writes, and it clears the record after each wait. A later `show` reuses the open tab. Then end your turn, and the Stop hook hands back 1 line per note with its tag, selector and text.
-3. Read each note, check it by "Bound to the PRD", and give it an edit of the mockup or a reply.
+3. In parallel mode, run `take-settled` first, and draw each settled point by [core/PARALLEL.md](../../core/PARALLEL.md). Read each note, check it by "Bound to the PRD", and give it an edit of the mockup or a reply.
 4. Show the edited mockup: lavish reloads the saved file in the open session, so run no `show` for it. Write 1 Markdown line per note to a reply file, the edit made or the answer, and run `reply`.
 5. Go to step 2.
 

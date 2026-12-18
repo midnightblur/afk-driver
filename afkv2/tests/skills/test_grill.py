@@ -44,8 +44,8 @@ def check_document(doc):
     return check_format_1(doc)
 
 STEP = re.compile(r"^ *```sh step=([\w-]+)\n *(.*?)\n *```", re.S | re.M)
-STEP_ORDER = ["start", "read-ticket", "row", "build", "present", "wait", "reply", "ingest",
-              "apply-readings", "sync", "term", "gate", "end"]
+STEP_ORDER = ["start", "join", "read-ticket", "row", "take-notes", "build", "present", "wait", "reply", "ingest",
+              "apply-readings", "sync", "term", "gate", "end", "leave"]
 
 
 def skill_steps():
@@ -67,6 +67,7 @@ class World:
                              ("fake_config.py", "scripts/afkv2_config.py")):
             (self.plugin / target).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(FAKES / fake, self.plugin / target)
+        shutil.copy(SKILL_DIR.parents[1] / "scripts" / "parallel.py", self.plugin / "scripts" / "parallel.py")
         self.repo.mkdir()
         if config is not None:
             (self.repo / ".afkv2").mkdir()
@@ -836,7 +837,7 @@ def test_decided_row_carries_its_provenance(world):
 
 def full_rows(world, log):
     for kind, row in (("Policy", "developer: may export; guest denied; own orders; total required"),
-                      ("Staples", "none"), ("Examples", "WE-1 frequent, WE-2 edge, WE-3 risky"),
+                      ("Staples", "none"), ("Integrations", "none (searched: callers of the export path and its events)"), ("Examples", "WE-1 frequent, WE-2 edge, WE-3 risky"),
                       ("Devil", "pass ran; findings resolved")):
         world.run("row", log=log, kind=kind, text=row)
 
@@ -1113,7 +1114,7 @@ def test_exit_gate_lists_every_failure_and_passes_when_clean(world):
     answer = world.run("gate", expect=1, doc=doc, log=log)
     assert answer["error"]["code"] == "exit-gate"
     joined = "\n".join(answer["error"]["failures"])
-    for needed in ("orders have totals", "Order file", "Policy", "Staples", "Examples", "Devil"):
+    for needed in ("orders have totals", "Order file", "Policy", "Staples", "Integrations", "Examples", "Devil"):
         assert needed in joined
     assert "exit gate passed" not in Path(log).read_text("utf-8")
 
@@ -1345,3 +1346,23 @@ def test_a_ticket_key_the_prd_starts_a_line_with_keeps_its_ticket_title(monkeypa
     monkeypatch.setattr(page_links, "_jira_base", lambda: "https://acme.atlassian.net")
     links = page_links.links_for(["PROJ-1"], None, [], {"PROJ-9": "Price list"}, ticket="PROJ-1")
     assert links["titles"] == {"PROJ-9": "Price list", "AC-001": "The basket shows the total."}
+
+
+# parallel mode (core/PARALLEL.md): the grill takes each prototype note at each round, and its gate waits on unread notes
+
+def test_the_exit_gate_waits_until_the_grill_took_each_prototype_note(world):
+    started = settled_session(world)
+    log, doc = started["log"], started["doc"]
+    full_rows(world, log)
+    assert world.run("join", ticket_key="PROJ-1", session=started["session"])["grill_live"] is True
+    note = world.scratch / "note.md"
+    note.write_text("The header shows the first company and +N more", "utf-8")
+    parallel = world.plugin / "scripts" / "parallel.py"
+    done = subprocess.run([sys.executable, str(parallel), "note", "--ticket", "PROJ-1", "--text-file", str(note)],
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert json.loads(done.stdout)["id"] == "P-1"
+    failures = world.run("gate", expect=1, doc=doc, log=log)["error"]["failures"]
+    assert any("prototype-note-unread: P-1" in failure for failure in failures)
+    assert [entry["id"] for entry in world.run("take-notes", ticket_key="PROJ-1")["notes"]] == ["P-1"]
+    assert world.run("gate", doc=doc, log=log)["ok"] is True
+    assert world.run("leave", ticket_key="PROJ-1")["grill_live"] is False

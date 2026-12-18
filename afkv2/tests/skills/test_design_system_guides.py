@@ -90,6 +90,13 @@ def test_the_format_names_each_section_kind_and_state_check_reads():
     for name in (*catalog_files.SECTIONS, *catalog_files.COLUMNS, *catalog_files.KINDS, *catalog_files.STATES):
         assert f"`{name}`" in text, f"CATALOG-FORMAT.md does not name `{name}`"
     assert f"`{catalog_files.TOKENS}`" in text and f"`{catalog_files.README}`" in text
+    for name in (catalog_files.STANDARDS, *catalog_files.STANDARD_COLUMNS):
+        assert f"`{name}`" in text, f"CATALOG-FORMAT.md does not name `{name}`"
+
+
+def test_the_standards_are_measured_and_every_mockup_holds_them():
+    _states(SKILL_MD, "## Steps", "Measure each standard on the live screen")
+    _states(SKILLS / "prototype" / "MOCKUP.md", "## Standards of the app", "Every screen holds each standard")
 
 
 # --- VR-022 (PRD AC-026): a hands-off subagent opens no page, writes no file, and parks

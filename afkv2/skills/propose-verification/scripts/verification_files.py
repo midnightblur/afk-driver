@@ -34,6 +34,7 @@ PLUGIN = SKILL.parents[1]
 sys.path.insert(0, str(PLUGIN / "scripts"))
 sys.path.insert(0, str(SKILL.parent / "to-prd" / "scripts"))
 sys.path.insert(0, str(SKILL.parent / "use-lavish" / "scripts"))
+sys.path.insert(0, str(SKILL.parent / "propose-solution" / "scripts"))
 
 import afkv2_config  # noqa: E402
 import prd_files  # noqa: E402
@@ -486,6 +487,21 @@ def _check_boundaries(boundaries, rows):
     return checked
 
 
+def _check_integrations(sdd, boundaries, rows):
+    """Each integration of SDD §14 that sees a change has a boundary naming its consumer, with an active row at the API
+    level or higher (core/INTEGRATIONS.md)."""
+    import design_files
+    consumers = design_files.affected_integrations(sdd.read_text("utf-8")) if sdd.is_file() else []
+    by_id = {entry["id"]: entry for entry in rows}
+    for consumer in consumers:
+        named = [entry for entry in boundaries if consumer.lower() in entry["boundary"].lower()]
+        live = [by_id[rid] for entry in named for rid in entry["rows"] if rid in by_id and _live(by_id[rid])]
+        if not any(row["tier"] == "high" and consumer.lower() in f"{row['given']} {row['when']}".lower() for row in live):
+            raise Refusal("integration-uncovered", f"integration {consumer}: it sees a change, so it needs a boundary "
+                                                   "that names it, with an active row at the API level or higher whose "
+                                                   "given or when names it: the row runs its own calls")
+
+
 def _app_line(app, doc, repo_root, target):
     if app == "config":
         if not live_state(repo_root, target)["proven_here"]:
@@ -598,6 +614,7 @@ def write_verification(spec_dir, plan, doc, *, repo_root=None, target=None, sess
         raise Refusal("ac-no-high-row", f"{', '.join(missing)} has a user-visible outcome and no active high-level row",
                       criteria=missing)
     boundaries = _check_boundaries(plan.get("boundaries", []), rows)
+    _check_integrations(spec_dir / "SDD.md", boundaries, rows)
     examples = _check_examples(plan.get("examples", []), rows, *_definitions(spec_dir / "PRD.md", "WE-"))
     unsigned = _unsigned(doc)
     if unsigned:

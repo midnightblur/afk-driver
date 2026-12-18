@@ -32,6 +32,10 @@ The standard components of the app change over time, so their look is read at ru
 - Never draw your own variant of a shape that the anchor has a component for. A different part is a decision: the developer asks for it, or the PRD needs it. Record it in the Decisions section, with why.
 - A shape that the anchor has no component for: build it from the tokens of the anchor, and name it in the Decisions section.
 
+## Standards of the app
+
+Every screen holds each standard of the anchor: the `Standards` section of the catalog README, else the same kinds of rule read from the source (`skills/design-system/CATALOG-FORMAT.md` "Standards", plugin root). Copy the measured values of each standard, also in each state a story shows, such as an input in error. A screen that breaks a standard is a decision: the developer asks for it, or the PRD needs it. Record it in the Decisions section, with why. A standard read from the source only: name it in the Decisions section.
+
 ## Behaviour
 
 - Each action of a story works against the in-file data: a row is added, a filter narrows the list, a form shows its errors.
@@ -43,6 +47,16 @@ The standard components of the app change over time, so their look is read at ru
 - Always visible stay only labels, values, states, error messages and empty states. Put each other product text, such as additional information, an instruction or an explanation, in a contextual tooltip: an info icon beside its label or heading. The tooltip opens on hover and on keyboard focus, closes on Esc, and stays inside the viewport. Draw it from the tooltip of the anchor; with none, build it from the tokens of the anchor and name it in the Decisions section.
 - A text that is for the reviewer and is not in the product is a note to the reviewer, such as "New in this release", "as today", "made-up data" or why a screen does not change. Give each note the class `mockup-note`, and 1 style that no product text uses, such as a dashed border in a colour the app does not use, a tinted background and the prefix "Mockup note: ". Never mix a note into a product text.
 - Show the key of that style on every screen: 1 element with the class `mockup-note` and the attribute `data-mockup-note-key`, such as in a top bar, that says that a text in this style is a note for the reviewer and is not in the product. `prototype_files.py check` refuses a mockup with no key (`no-note-key`).
+
+## Data shapes
+
+Each element that shows data holds every shape that data can take: an empty value, 1 item, a long list, a long text, a large number and many rows.
+
+- Never cut a value without a way to read it all. Wrap a long text, or show its start with an ellipsis and the full text in a tooltip. Show the first items of a long list and "+N more", with all items in a tooltip or an expand.
+- Size each column and cell for the largest number the data can hold, with its sign, separators and currency.
+- Give many rows the paging or the scroll of the anchor component.
+- An empty value shows the empty mark of the anchor, never a blank gap.
+- The made-up data holds at least 1 record of each shape for each element, so the developer sees it, such as a record with a long name and 3 linked items.
 
 ## Made-up data
 

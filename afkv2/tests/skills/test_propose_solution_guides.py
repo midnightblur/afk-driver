@@ -256,3 +256,30 @@ def test_the_glossary_chain_puts_propose_verification_between_the_design_and_the
     glossary = (SKILLS.parent / "GLOSSARY.md").read_text("utf-8")
     chain = re.search(r"^The fixed order of skills that takes a ticket to a merged change: (.*?)\.", glossary, re.M).group(1)
     assert "propose-solution, propose-verification, to-subtasks" in chain, chain
+
+
+# --- every design finds the integrations of the change and keeps each working
+
+def test_the_integrations_aspect_points_to_its_columns_and_the_core_rule():
+    row = next(line for line in ASPECTS_MD.read_text("utf-8").splitlines() if "| `integrations` |" in line)
+    assert '"Integration columns"' in row and "core/INTEGRATIONS.md" in row
+    draft = (SKILL_DIR / "DRAFT.md").read_text("utf-8")
+    assert "### Integration columns" in draft
+    for column in ("Consumer", "Uses", "Found by", "Assumes", "Change it sees", "Keep smooth"):
+        assert f"| {column} |" in draft
+    sdd = (SKILL_DIR / "SDD-FORMAT.md").read_text("utf-8")
+    assert "**Integrations.**" in sdd and "Integration behavior (§14)" in sdd
+    rule = (SKILL_DIR.parent.parent / "core" / "INTEGRATIONS.md").read_text("utf-8")
+    for needed in ("endpoint", "client", "enum", "event", "Assumes", "Keep smooth"):
+        assert needed in rule
+
+
+def test_the_grill_and_the_verification_plan_point_to_the_integration_rule():
+    skills = SKILL_DIR.parent
+    rounds = (skills / "grill-requirements" / "ROUNDS.md").read_text("utf-8")
+    assert "**Integrations.**" in rounds and "core/INTEGRATIONS.md" in rounds
+    log_format = (skills / "grill-requirements" / "GRILL-LOG-FORMAT.md").read_text("utf-8")
+    assert "| Integrations |" in log_format and "`Integrations`" in log_format
+    draft = (skills / "propose-verification" / "DRAFT.md").read_text("utf-8")
+    assert "core/INTEGRATIONS.md" in draft and "`integration-uncovered`" in draft
+    assert "| `integration-uncovered` |" in (skills / "propose-verification" / "VERIFICATION-FORMAT.md").read_text("utf-8")

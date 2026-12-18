@@ -91,6 +91,8 @@ Scheduled exports.
 |------|-------------------|----------------|----------------|-------------|---------|
 | none | — | — | — | — | fits |
 
+**Integrations.** None (searched: callers of the order paths, clients, enums and events).
+
 ## §15 Requirements Trace
 
 | Requirement | Solution | Where | Fit |

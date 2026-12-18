@@ -39,7 +39,7 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
    | `pick-frontend` | ask the developer which of the listed names, and run `start` again with `--frontend` |
    | any other code | the repository config is missing or broken: stop, and give the developer the reason |
 
-2. **Inventory.** List the tokens and the repeating shapes of the frontend: the shell, the components and the page types. Read them in `frontend.source`; delegate the read to a subagent, and take back a digest with a file citation for each item. `catalog_exists` true: read the README and each card of `cards` first, and refresh them in place. A card whose shape is gone from the source: remove it only after the developer's yes.
+2. **Inventory.** List the tokens, the repeating shapes of the frontend (the shell, the components and the page types) and its standards by [CATALOG-FORMAT.md](CATALOG-FORMAT.md) "Standards". Read them in `frontend.source`; delegate the read to a subagent, and take back a digest with a file citation for each item. `catalog_exists` true: read the README and each card of `cards` first, and refresh them in place. A card whose shape is gone from the source: remove it only after the developer's yes.
 
 3. **Start the app.** With a `live` block in the answer:
    1. Probe the `address` of the block. It already answers before the start: start no app, because another server holds the address. Go on with no app, and record the cause for the report.
@@ -55,7 +55,9 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 
 5. **Check each card.** Measure first: with the browser driver, read the computed styles of the main elements of each shape on the live screen and on the card: the font family, size, weight and letter case, the line height, the colours, the padding, the height, the border and the radius. Fix each value that differs. Then put each card side by side with the live screenshot of its shape, and fix each difference in the spacing, the type, the colours and the layout. Then mark the card `checked`, with the screenshot it was compared with. A card with no screenshot, because no app ran or the shape did not show, stays `unchecked`.
 
-6. **Write the README** by [CATALOG-FORMAT.md](CATALOG-FORMAT.md): its Scope, 1 Cards row per card and its Refresh section.
+   Measure each standard on the live screen: bring its element into the state it describes, such as an input in error or a section complete, and read the values of the `Measured` column. A standard that does not show stays `unchecked`, with its source file and line.
+
+6. **Write the README** by [CATALOG-FORMAT.md](CATALOG-FORMAT.md): its Scope, 1 Cards row per card, 1 Standards row per standard and its Refresh section.
 
 7. **Run `check`.** On a refusal, fix each named file or problem, and run `check` again. Never report done before `check` answers ok: its secret scan covers every file of the catalog folder.
 

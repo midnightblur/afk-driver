@@ -23,6 +23,7 @@ from grill_common import Refusal  # noqa: E402
 TICKET = "PROJ-1"
 FINDING = {"cause": "finding", "text": "Wrote the part."}
 ROWS = (("Policy", "developer: may export; guest denied; own orders; total required"), ("Staples", "none"),
+        ("Integrations", "none (searched: callers of the export path and its events)"),
         ("Examples", "WE-1 frequent, WE-2 edge, WE-3 risky"), ("Devil", "pass ran; findings resolved"))
 
 
@@ -489,3 +490,23 @@ def test_the_end_check_takes_each_staples_file_on_its_command(monkeypatch):
     monkeypatch.setattr(grill_log, "gate", lambda doc, log, staples=(): seen.update(doc=doc, log=log, staples=staples))
     grill_log.main(["gate", "--log", "x", "--doc", "y", "--staples", "a/STAPLES.md", "--staples", "b/STAPLES.md"])
     assert seen == {"doc": "y", "log": "x", "staples": ["a/STAPLES.md", "b/STAPLES.md"]}
+
+
+# --- each integration of the change gets a row (core/INTEGRATIONS.md)
+
+@pytest.mark.parametrize("text", ["none (searched: callers of the export path)",
+                                  "billing module → success means closed; a move can close 1 step; it waits for closed"])
+def test_an_integrations_row_states_the_search_or_what_the_consumer_assumes(tmp_path, text):
+    log = tmp_path / "GRILL-LOG.md"
+    log.write_text("# Grill log\n\n## Requirements grill\n", "utf-8")
+    grill_log.write_row(str(log), "Integrations", text)
+    assert f"- Integrations: {text}" in log.read_text("utf-8")
+
+
+@pytest.mark.parametrize("text", ["none", "billing module → success means closed"])
+def test_an_integrations_row_with_no_search_or_no_keep_smooth_is_refused(tmp_path, text):
+    log = tmp_path / "GRILL-LOG.md"
+    log.write_text("# Grill log\n\n## Requirements grill\n", "utf-8")
+    with pytest.raises(Refusal) as refused:
+        grill_log.write_row(str(log), "Integrations", text)
+    assert refused.value.code == "bad-row"

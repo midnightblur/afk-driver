@@ -256,6 +256,46 @@ def test_check_answers_ok_with_3_checked_cards(repo, catalog):
     expect_field(ran, "cards", 3)
     expect_field(ran, "checked", 3)
     expect_field(ran, "unchecked", 0)
+    expect_field(ran, "standards", 0)
+
+
+# --- the standards of the app: rules that hold across shapes, each measured on the live screen
+
+STANDARDS = """
+## Standards
+
+| Standard | Element | Measured | Source | State |
+|----------|---------|----------|--------|-------|
+| A required input has its label in the primary colour | `.field.required label` | color rgb(4, 105, 200); font-size 14px; font-weight 500 | live screen /orders/new, 2026-01-05 | checked |
+| An error shows in a tooltip on hover | `.tooltip.error` | background rgb(244, 67, 54); color rgb(255, 255, 255) | frontend/web/forms/Field.vue:12 | unchecked |
+"""
+
+
+def add_standards(catalog, block=STANDARDS):
+    edit(catalog / "README.md", "## Refresh", block.strip() + "\n\n## Refresh")
+
+
+def test_check_counts_the_standards_and_the_unchecked_ones(repo, catalog):
+    add_standards(catalog)
+    ran = run(repo, "check", "--frontend", "web")
+    expect_ok(ran)
+    expect_field(ran, "standards", 2)
+    expect_field(ran, "unchecked_standards", 1)
+
+
+@pytest.mark.parametrize("old, new, words", [
+    ("| Standard | Element | Measured | Source | State |", "| Standard | Element | Measured | State |",
+     "the Standards table has no column Source"),
+    ("| `.field.required label` |", "| |", "standard A required input has its label in the primary colour: no Element"),
+    ("| frontend/web/forms/Field.vue:12 | unchecked |", "| frontend/web/forms/Field.vue:12 | done |", "state `done`"),
+    ("| live screen /orders/new, 2026-01-05 | checked |", "| — | checked |",
+     "checked, but it names no Source"),
+])
+def test_check_names_each_problem_of_the_standards(repo, catalog, old, new, words):
+    add_standards(catalog, STANDARDS.replace(old, new))
+    ran = run(repo, "check", "--frontend", "web")
+    expect_refusal(ran, "bad-catalog")
+    expect_any_problem(ran, words)
 
 
 # --- check refuses bad-catalog (VR-019) ---------------------------------------------------------------------------

@@ -20,6 +20,7 @@ The title line `# Design catalog — <frontend name>`, then these sections, each
 |---------|-------|
 | `Scope` | the frontend name, its source folder and the app address used for the screenshots |
 | `Cards` | the table below, 1 row per card |
+| `Standards` | optional: the table of "Standards", 1 row per standard |
 | `Refresh` | how to run `/afkv2:design-system` again for this frontend |
 
 The `Cards` table:
@@ -41,3 +42,17 @@ Each card file has 1 row. `tokens.css` needs no row. A file the table does not n
 ```
 
 The screenshots stay in the afkv2 data folder and are deleted at the end of the run. The names are the record of the comparison.
+
+## Standards
+
+A standard is a rule of the app that holds across shapes, such as how a required input is marked, where an error shows, how a section shows its state, the letter case of text, or how the main action of a screen looks. 1 row per standard:
+
+| Column | Holds |
+|--------|-------|
+| `Standard` | the rule, in 1 sentence |
+| `Element` | the CSS selector of 1 live element that shows it |
+| `Measured` | its computed values: the colours, the borders, the font size and weight, `text-transform`, and for a tooltip or a message its markup |
+| `Source` | the live screen and the date of the measurement; for an `unchecked` row, the source file and line |
+| `State` | `checked`: measured on the live screen; `unchecked`: read from the source only |
+
+`check` answers `standards` and `unchecked_standards`.

@@ -890,6 +890,9 @@ def citation_answer(world, edit):
     ("(PRD §WE-01; SDD §8)", "(PRD §WE-01; PLAN.md decision D-404)", "C-UNRESOLVED"),
     ("SDD.md#§8 L7", "SDD.md#§99 L7", "C-UNRESOLVED"),
     ("adr/design/0001-join-table-for-export-runs.md", "adr/design/0009-gone.md", "C-UNRESOLVED"),
+    ("- SDD: SDD.md#§8 L7 — Module Decomposition — the one module\n",
+     "- SDD: SDD.md#§8 L7 — Module Decomposition — the one module\n- Mockup: prototype/gone.html#/list — the list screen\n",
+     "C-UNRESOLVED"),
     ("specs/PROJ-1/PRD.md", "specs/PROJ-1/OTHER.md", "C-PARENT"),
     ("## Parent SDD\nspecs/PROJ-1/SDD.md", "## Parent SDD\n", "C-PARENT"),
 ])
@@ -898,6 +901,104 @@ def test_a_citation_that_does_not_resolve_is_refused(world, old, new, code):
         assert old in text
         return text.replace(old, new)
     assert code in codes_of(citation_answer(world, edit))
+
+
+def test_a_mockup_design_ref_resolves_to_a_file_of_the_spec_folder(world):
+    (world.spec / "prototype").mkdir(exist_ok=True)
+    (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
+
+    def edit(text):
+        return text.replace("the one module\n", "the one module\n- Mockup: prototype/mockup.html#/list — the list screen\n", 1)
+    started = world.start()
+    plan = world.cut(started)
+    path = plan / "0001-export-rows.md"
+    path.write_text(edit(path.read_text("utf-8")), "utf-8")
+    assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
+
+
+PROTOTYPE = """# Prototype — PROJ-1
+
+> Frontend: web
+> Fidelity: source-only
+> Date: 2026-01-05
+
+## Screens
+
+| Screen | Mockup | Entry point | Stories |
+|--------|--------|-------------|---------|
+| Export list | prototype/mockup.html#/list | menu, Exports | 1 |
+| Export dialog | prototype/mockup.html#/dialog | Exports, New | 1 |
+
+## Coverage
+
+| Story | Path | State |
+|-------|------|-------|
+| 1 | menu → Exports | reachable |
+
+## Fidelity
+
+source
+
+## Decisions
+
+- The list shows the newest export first, with its day in bold.
+- The dialog validates each field when it loses focus. Implies: a touched state per field.
+
+## PRD gaps
+
+none
+"""
+
+
+def with_prototype(world):
+    (world.spec / "prototype").mkdir(exist_ok=True)
+    (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
+    (world.spec / "PROTOTYPE.md").write_text(PROTOTYPE, "utf-8")
+
+
+def mockup_plan(world, refs):
+    """A cut plan whose first contract carries each `- Mockup:` line of `refs`."""
+    started = world.start()
+    plan = world.cut(started)
+    path = plan / "0001-export-rows.md"
+    lines = "".join(f"- Mockup: {ref} — the screen\n" for ref in refs)
+    path.write_text(path.read_text("utf-8").replace("the one module\n", "the one module\n" + lines, 1), "utf-8")
+    return started, plan, path
+
+
+def test_start_answers_the_prototype_of_the_spec_folder(world):
+    assert world.start()["prototype_exists"] is False
+    with_prototype(world)
+    started = world.start()
+    assert (started["prototype_exists"], Path(started["prototype"])) == (True, world.spec / "PROTOTYPE.md")
+
+
+def test_each_screen_of_the_settled_mockup_has_a_subtask_with_its_mockup_ref(world):
+    with_prototype(world)
+    _, plan, _ = mockup_plan(world, ["prototype/mockup.html#/list"])
+    answer = world.run("citations", expect=1, plan=plan, spec_dir=world.spec)
+    failures = answer["error"]["failures"]
+    assert [item["code"] for item in failures] == ["C-MOCKUP-UNCOVERED"]
+    assert "prototype/mockup.html#/dialog" in failures[0]["reason"]
+    _, plan, _ = mockup_plan(world, ["prototype/mockup.html#/list", "prototype/mockup.html#/dialog"])
+    assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
+
+
+def test_a_mockup_ref_to_a_route_the_screens_table_lacks_is_refused(world):
+    with_prototype(world)
+    _, plan, _ = mockup_plan(world, ["prototype/mockup.html#/list", "prototype/mockup.html#/dialog",
+                                     "prototype/mockup.html#/gone"])
+    assert "C-UNRESOLVED" in codes_of(world.run("citations", expect=1, plan=plan, spec_dir=world.spec))
+
+
+def test_an_excerpt_cites_a_decision_line_of_prototype_md_by_its_words(world):
+    with_prototype(world)
+    _, plan, path = mockup_plan(world, ["prototype/mockup.html#/list", "prototype/mockup.html#/dialog"])
+    good = '> (PROTOTYPE "validates each field when it loses focus") The dialog validates each field when it loses focus.\n'
+    path.write_text(path.read_text("utf-8").replace("## Context excerpts\n", "## Context excerpts\n" + good, 1), "utf-8")
+    assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
+    path.write_text(path.read_text("utf-8").replace("loses focus\")", "is typed in\")", 1), "utf-8")
+    assert "C-UNRESOLVED" in codes_of(world.run("citations", expect=1, plan=plan, spec_dir=world.spec))
 
 
 def test_a_contract_with_no_sdd_citation_is_refused(world):
@@ -993,6 +1094,43 @@ def test_the_digest_ignores_the_division_line_and_the_date_and_line_ends(world):
     assert plan_files.plan_digest(started["plan"]) == before
     path.write_text(text.replace("The export rows", "Other title"), "utf-8")
     assert plan_files.plan_digest(started["plan"]) != before
+
+
+def test_the_digest_ignores_the_status_and_blocked_by_cells_of_the_tracker(world):
+    started = world.committed_plan()
+    before = plan_files.plan_digest(started["plan"])
+    path = world.plan_file(started)
+    text = path.read_text("utf-8")
+    moved = text.replace("| The export rows | pending | — |", "| The export rows | verifying | — |")
+    moved = moved.replace("| pending | 0001-export-rows |", "| blocked(waits on 0001-export-rows) | 0001-export-rows, x |")
+    assert moved != text
+    path.write_text(moved, "utf-8")
+    assert plan_files.plan_digest(started["plan"]) == before
+    path.write_text(text.replace("| static, unit | — |", "| static | — |"), "utf-8")
+    assert plan_files.plan_digest(started["plan"]) != before
+
+
+def test_a_status_commit_after_the_division_keeps_the_sign(world):
+    started = world.committed_plan()
+    world.division(started)
+    world.sign(started)
+    path = world.plan_file(started)
+    path.write_text(path.read_text("utf-8").replace("| The export rows | pending |", "| The export rows | developing |"), "utf-8")
+    world.run("commit", plan=started["plan"], message="0001 developing")
+    assert world.approve(started)["approved"] == date.today().isoformat()
+
+
+def test_division_and_approve_leave_the_run_files_of_a_walk_alone(world):
+    started = world.committed_plan()
+    review = Path(started["plan"]) / "review"
+    review.mkdir()
+    (review / "0001-export-rows.tdd.json").write_text("{}", "utf-8")
+    (Path(started["plan"]) / "JOURNAL.md").write_text("# Journal\n", "utf-8")
+    world.division(started)
+    world.sign(started)
+    world.approve(started)
+    assert sorted(git(started["worktree"], "status", "--porcelain", "--untracked-files=all").splitlines()) == [
+        "?? plan/JOURNAL.md", "?? plan/review/0001-export-rows.tdd.json"]
 
 
 # The approval.
@@ -1715,3 +1853,15 @@ def test_slicing_and_the_walk_name_the_after_merge_subtask():
     assert "after-merge subtask" in slicing and "`## After merge`" in slicing
     walk_guide = (SKILL_DIR.parent / "autopilot" / "SKILL.md").read_text("utf-8")
     assert "`after_merge`" in walk_guide
+
+
+# the mockup reaches the build: execute reads it in the browser and compares, review checks it, the change proves it
+
+def test_the_mockup_reaches_the_build_the_review_and_the_change():
+    skills = Path(__file__).resolve().parents[2] / "skills"
+    execute = (skills / "execute" / "SKILL.md").read_text("utf-8")
+    assert "open the mockup at that route in the browser driver" in execute
+    assert "<plan>/review/<subtask>.mockup.md" in execute
+    assert "| mockup | Does each built screen match its `Mockup:` design ref" in (skills / "code-review" / "CONCERNS.md").read_text("utf-8")
+    assert "`ran` `side by side with the mockup`" in (skills / "create-change-request" / "SKILL.md").read_text("utf-8")
+    assert "`prototype_exists` true: also read `prototype`" in (skills / "to-subtasks" / "SKILL.md").read_text("utf-8")
