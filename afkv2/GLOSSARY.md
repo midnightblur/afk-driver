@@ -1,6 +1,6 @@
 # afkv2
 
-Workflow vocabulary of the afkv2 plugin (AFK 2.0 beta): the words its skills, plans and pages use. Domain vocabulary of a consuming repository stays in that repository's own glossaries.
+Workflow vocabulary of the afkv2 plugin (AFK 2.0): the words its skills, plans and pages use. Domain vocabulary of a consuming repository stays in that repository's own glossaries.
 
 ## Chain and lanes
 
@@ -9,7 +9,7 @@ The fixed order of skills that takes a ticket to a merged change: grill-requirem
 `Related:` Lane, Chain smoke run
 
 **Lane**:
-The size class of a piece of work — small, medium or large — that decides which chain steps it runs. The beta ships only the medium lane; the rule that picks a lane arrives with the second lane.
+The size class of a piece of work — small, medium or large — that decides which chain steps it runs. 2.0 ships the medium lane and the small lane (`/afkv2:small-change`). The developer picks the lane by the skill they start; `/afkv2:small-change` proposes the medium lane when the work grows.
 `Related:` Chain
 
 **Chain smoke run**:
