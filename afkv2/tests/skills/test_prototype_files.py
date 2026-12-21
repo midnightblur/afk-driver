@@ -752,3 +752,26 @@ def test_settle_refuses_no_note_key_and_keeps_the_index(repo):
     expect_refusal(ran, 1, "no-note-key")
     expect(ran.answer["error"]["file"], "prototype/orders.html", ran.given)
     expect(prototype_row(repo), FIXTURE_ROW, ran.given)
+
+
+# parallel mode (core/PARALLEL.md): the prototype settles only after the grill ended and took each note
+
+def _parallel(*args):
+    script = Path(__file__).resolve().parents[2] / "scripts" / "parallel.py"
+    done = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, encoding="utf-8",
+                          stdin=subprocess.DEVNULL, timeout=60)
+    return json.loads(done.stdout)
+
+
+def test_settle_refuses_while_the_grill_is_live_or_holds_an_unread_note(repo, tmp_path):
+    _parallel("join", "--ticket", TICKET, "--session", "s-1")
+    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    expect_refusal(ran, 1, "grill-live")
+    note = tmp_path / "note.md"
+    note.write_text("Allow 5 approval levels", "utf-8")
+    _parallel("note", "--ticket", TICKET, "--text-file", str(note))
+    _parallel("leave", "--ticket", TICKET)
+    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    expect_refusal(ran, 1, "notes-unread")
+    _parallel("take-notes", "--ticket", TICKET)
+    expect_ok(run(repo, "settle", "--ticket", TICKET, pinned=True))

@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "use-lavish" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from grill_common import Parser, Refusal, page_documents, read_json, serve, write_text  # noqa: E402
 from round_document import (ASKING, _carried, _components, card_notes, current_round,  # noqa: E402
@@ -31,9 +32,12 @@ import pass_history  # noqa: E402
 from pass_history import GIT_LIMIT_S, RUN_SUFFIX, last_pass, last_pass_row  # noqa: E402,F401
 
 SECTION = "## Requirements grill"
-KEYED_KINDS = {"Ledger", "Term", "Policy", "Staples", "Spinoff", "Takeover"}
+KEYED_KINDS = {"Ledger", "Term", "Policy", "Staples", "Integrations", "Spinoff", "Takeover"}
 SINGLE_KINDS = {"Round 0", "Examples", "Devil", "Escape"}
-REQUIRED_KINDS = ("Policy", "Staples", "Examples", "Devil")
+REQUIRED_KINDS = ("Policy", "Staples", "Integrations", "Examples", "Devil")
+# An Integrations row (core/INTEGRATIONS.md): the search that found none, or what the consumer assumes, the change it
+# sees and how it keeps working.
+INTEGRATIONS_ROW = re.compile(r"^(none \(searched: \S.*\)|[^→]+ → [^;]+; [^;]+; \S.*)$")
 # A pending row may cite what is read so far: the claim is half read, half inferred.
 STATUS_ROW = re.compile(r"^.+ → (pending( \(.+\))?|(verified|refuted) \(.+\)|unverified-external\b.*)$")
 # A takeover row: the round and the time of one entry of `session.takeovers`, as take-over answers them.
@@ -99,6 +103,9 @@ def write_row(log, kind, text):
     if kind in ("Ledger", "Term") and not STATUS_ROW.match(value):
         raise Refusal("bad-row", f"a {kind} row reads `<text> → pending [(<citation>)] | verified (<citation>) | "
                                  f"refuted (<citation>) | unverified-external (<who acknowledged>)`: {text!r}")
+    if kind == "Integrations" and not INTEGRATIONS_ROW.match(value):
+        raise Refusal("bad-row", "an Integrations row reads `none (searched: <what you searched>)` or `<consumer> → "
+                                 f"<what it assumes>; <the change it sees>; <how it keeps working>`: {text!r}")
     if kind == "Takeover" and not TAKEOVER_ROW.match(value):
         raise Refusal("bad-row", f"a Takeover row reads `R<n> · <at>`, the round and the time take-over answers: {text!r}")
     row = f"- {kind}: {value}"
@@ -313,11 +320,22 @@ def _staple_failures(blocks, staples):
     return failures
 
 
+def _parallel_failures(doc):
+    """Each prototype note of the ticket that the grill has not taken (core/PARALLEL.md)."""
+    import parallel
+    ticket = doc["session"].get("ticket") or doc["session"].get("feature")
+    try:
+        unread = parallel.unread_notes(ticket) if ticket else []
+    except parallel.Refusal as refusal:
+        return [f"prototype-notes-unknown: {refusal.reason}"]
+    return [f"prototype-note-unread: {note['id']}: run take-notes, and grill the note" for note in unread]
+
+
 def gate(doc_path, log, staples=()):
     doc = format_1(read_json(doc_path))
     head, blocks, tail = _split(log)
     failures = (_doc_failures(doc) + (_v2_failures(doc) if is_version_2(doc) else []) + _log_failures(blocks)
-                + _staple_failures(blocks, staples))
+                + _staple_failures(blocks, staples) + _parallel_failures(doc))
     if failures:
         raise Refusal("exit-gate", f"{len(failures)} exit-gate checks failed", failures=failures)
     today, session = datetime.now(timezone.utc).strftime("%Y-%m-%d"), doc["session"]["id"]

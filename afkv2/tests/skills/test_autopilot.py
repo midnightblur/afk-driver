@@ -466,3 +466,54 @@ def test_the_autopilot_skill_has_its_frontmatter_and_names_every_verb_and_input(
     source = (AFKV2 / "skills" / "autopilot" / "scripts" / "walk.py").read_text(encoding="utf-8")
     for code in re.findall(r'Refusal\("([a-z-]+)"', source):
         assert f"`{code}`" in text
+
+
+# --- unpark: the developer answered a parked call -------------------------------------------------------------------
+
+PARK = {"reason": "one-way door", "fork": "the schema", "options": "A vs B", "recommendation": "A"}
+
+
+def test_unpark_records_the_answer_and_sets_the_subtask_and_its_dependents_back_to_pending(diamond):
+    walk.VERBS["park"]({"plan": str(diamond.plan), "subtask": "0001-a", **PARK})
+    answer = walk.VERBS["unpark"]({"plan": str(diamond.plan), "subtask": "0001-a", "answer": "B: keep the old table"})
+    assert answer["id"] == "D-2" and answer["pending"] == ["0001-a", "0002-b", "0003-c", "0004-d"] and answer["still_blocked"] == {}
+    assert {item: diamond.status_of(item) for item in ("0001-a", "0002-b", "0003-c", "0004-d")} == dict.fromkeys(
+        ("0001-a", "0002-b", "0003-c", "0004-d"), "pending")
+    ledger = (diamond.plan / "DECISIONS.md").read_text(encoding="utf-8")
+    assert "## D-2 — unparked: the schema" in ledger and "decided by developer (0001-a)" in ledger
+    assert "- Answer: B: keep the old table" in ledger and "- Supersedes: D-1" in ledger
+    assert "| developer | 0001-a | unparked(D-2) — " in (diamond.plan / "JOURNAL.md").read_text(encoding="utf-8")
+    assert git(diamond.run, "status", "--porcelain") == ""
+    assert walk.VERBS["next"]({"plan": str(diamond.plan)})["subtask"] == "0001-a"
+
+
+def test_unpark_keeps_a_dependent_blocked_by_another_parked_subtask(diamond):
+    walk.VERBS["park"]({"plan": str(diamond.plan), "subtask": "0002-b", **PARK})
+    walk.VERBS["park"]({"plan": str(diamond.plan), "subtask": "0003-c", **PARK})
+    answer = walk.VERBS["unpark"]({"plan": str(diamond.plan), "subtask": "0002-b", "answer": "A"})
+    assert answer["pending"] == ["0002-b"] and answer["still_blocked"] == {"0004-d": "0003-c"}
+    assert diamond.status_of("0004-d") == "blocked(waits on 0003-c)"
+
+
+@pytest.mark.parametrize("status, code", [("pending", "not-parked"), ("blocked(waits on 0001-a)", "inherited")])
+def test_unpark_refuses_a_subtask_that_is_not_the_parked_one(diamond, status, code):
+    plan_contract.write_status(diamond.plan, "0002-b", status)
+    with pytest.raises(walk.Refusal) as refused:
+        walk.VERBS["unpark"]({"plan": str(diamond.plan), "subtask": "0002-b", "answer": "A"})
+    assert refused.value.code == code
+
+
+def test_next_after_the_run_end_writes_one_run_resumed_line(diamond):
+    walk.VERBS["park"]({"plan": str(diamond.plan), "subtask": "0001-a", **PARK})
+    walk.VERBS["end"]({"plan": str(diamond.plan)})
+    walk.VERBS["unpark"]({"plan": str(diamond.plan), "subtask": "0001-a", "answer": "A"})
+    walk.VERBS["next"]({"plan": str(diamond.plan)})
+    walk.VERBS["next"]({"plan": str(diamond.plan)})
+    journal = (diamond.plan / "JOURNAL.md").read_text(encoding="utf-8")
+    assert journal.count("| autopilot | run | run resumed — ") == 1
+    assert git(diamond.run, "status", "--porcelain") == ""
+
+
+def test_the_autopilot_skill_names_unpark():
+    text = (AFKV2 / "skills" / "autopilot" / "SKILL.md").read_text(encoding="utf-8")
+    assert "`unpark`" in text and "`not-parked`" in text and "`inherited`" in text

@@ -20,7 +20,7 @@ Starting this skill authorizes commits and pushes on the feature branch, commits
 
 ## Steps
 
-1. **Find the plan.** `locate`. It adds the worktree of `<feature branch>-run` when none exists.
+1. **Find the plan.** `locate`. It adds the worktree of `<feature branch>-run` when none exists. When the developer answered a parked subtask: `unpark` with `subtask` and `answer`, the developer's words. It records the answer in DECISIONS.md and sets the subtask and each dependent that waits only on it back to `pending`; `still_blocked` names each dependent that waits on another parked subtask. Never edit a Status cell by hand.
 2. **Pass the gate.** `check` with `plan` and optional `app`. A refusal lists each failure in `error.failures`: show every one to the developer and stop. `v1-plan` names 2 options: finish on v1, or slice again with `/afkv2:to-subtasks`. The gate writes nothing.
 3. **Walk.** Repeat until `next` answers `finished: true`:
    1. `status` of `ci_watch.py` in `/afkv2:create-change-request`, with the `change` that `start` answered, when the run has a change. A red CI gets one line to the developer; the walk goes on.
@@ -78,6 +78,7 @@ You are the orchestrator, and the rule is yours: an executor never rules its own
 | `not-ended` | the last journal line is not the run end | `end`, then `archive` |
 | `subtask-in-flight`, `blocked-by`, `parked`, `already-done`, `after-merge` | this subtask cannot start now | `next` names the one that can |
 | `contract-mismatch`, `gate-cannot-run` | a consumed anchor is missing, or a gate cannot run | `park` |
+| `not-parked`, `inherited` | `unpark` names a subtask that is not parked, or one that waits on the parked subtask in `parked` | `unpark` the parked one |
 | `not-running`, `not-finished`, `change-differs` | an executor's verb went wrong | the executor reads them; see `/afkv2:execute` |
 | `not-finished` of `run` | a failure with a `subtask` is not done; a failure with `subtask: null` names uncommitted changes in the feature worktree | a subtask: step 3. Uncommitted changes: step 5, and name the files to the developer |
 | `gate-cap-reached`, `no-verification` | 3 gate runs failed, or the spec folder has no VERIFICATION.md | step 5; the run waits for the developer |

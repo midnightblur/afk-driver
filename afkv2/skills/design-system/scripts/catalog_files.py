@@ -38,6 +38,8 @@ KINDS = ("token", "component", "shell", "page")
 STATES = ("checked", "unchecked")
 NO_SCREENSHOT = ("", "-", "—", "none")
 TOKENS = "tokens.css"
+STANDARDS = "Standards"
+STANDARD_COLUMNS = ("Standard", "Element", "Measured", "Source", "State")
 
 
 def _relative(value):
@@ -102,6 +104,32 @@ def cards_of(readme):
     return [{column.lower(): _cell(row, column) for column in COLUMNS} for row in prototype_files._table(body)]
 
 
+def standards_of(readme):
+    """(header, rows) of the optional README Standards table; ([], []) with no section or no table."""
+    body = dict(prototype_files._sections(readme.replace("\r\n", "\n"))).get(STANDARDS, "")
+    lines = [line.strip() for line in body.splitlines() if line.strip().startswith("|")]
+    header = [cell.strip() for cell in lines[0].strip("|").split("|")] if lines else []
+    return header, [{column: _cell(row, column) for column in STANDARD_COLUMNS} for row in prototype_files._table(body)]
+
+
+def _standard_problems(readme):
+    header, rows = standards_of(readme)
+    missing = [column for column in STANDARD_COLUMNS if header and column not in header]
+    if missing:
+        return [f"the Standards table has no column {', '.join(missing)}"]
+    problems = []
+    for row in rows:
+        name = row["Standard"] or "a row"
+        problems += [f"standard {name}: no {column}" for column in ("Standard", "Element", "Measured")
+                     if row[column].lower() in NO_SCREENSHOT]
+        if row["State"] not in STATES:
+            problems.append(f"standard {name}: state `{row['State']}` is not one of {', '.join(STATES)}")
+        elif row["State"] == "checked" and row["Source"].lower() in NO_SCREENSHOT:
+            problems.append(f"standard {name}: checked, but it names no Source: the live screen and the date it was "
+                            "measured on")
+    return problems
+
+
 def _catalog(argv):
     """(config, frontend entry, catalog folder) of the run."""
     parser = Parser(add_help=False)
@@ -147,6 +175,7 @@ def catalog_problems(catalog_dir):
     sections = dict(prototype_files._sections(prototype_files._read(readme).replace("\r\n", "\n")))
     problems += [f"no section `## {section}` in {README}" for section in SECTIONS if section not in sections]
     cards = cards_of(prototype_files._read(readme))
+    problems += _standard_problems(prototype_files._read(readme))
     if "Cards" in sections and not cards:
         problems.append("the Cards table has no row")
     seen = set()
@@ -194,7 +223,9 @@ def cmd_check(argv):
         raise Refusal("secrets", f"a secret shape at {where}: a catalog holds made-up data only", hits=hits)
     cards = cards_of(prototype_files._read(catalog_dir / README))
     checked = sum(card["state"] == "checked" for card in cards)
-    return {"ok": True, "cards": len(cards), "checked": checked, "unchecked": len(cards) - checked}
+    standards = standards_of(prototype_files._read(catalog_dir / README))[1]
+    return {"ok": True, "cards": len(cards), "checked": checked, "unchecked": len(cards) - checked,
+            "standards": len(standards), "unchecked_standards": sum(row["State"] != "checked" for row in standards)}
 
 
 VERBS = {"start": cmd_start, "add-frontend": cmd_add_frontend, "check": cmd_check}

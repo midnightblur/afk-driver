@@ -412,6 +412,8 @@ def test_start_launches_both_tools_each_in_its_own_worktree_and_pane(runner, doc
     assert trees[0] != trees[1] and all(tree.parent == runner.root / "repo-worktrees" for tree in trees)
     assert [args for args in runner.commands("worktree", "add")] == [
         ["worktree", "add", "--detach", str(tree), BASE] for tree in trees]
+    adds = [runner.timeouts[index] for index, call in enumerate(runner.calls) if call[1:3] == ["worktree", "add"]]
+    assert adds == [engine.WORKTREE_S, engine.WORKTREE_S] and engine.WORKTREE_S >= 1800
     assert all((tree / "BRIEF.md").read_text("utf-8") == BRIEF_TEXT for tree in trees)
     splits = runner.commands("pane", "split")
     assert [split[split.index("--cwd") + 1] for split in splits] == [str(tree) for tree in trees]

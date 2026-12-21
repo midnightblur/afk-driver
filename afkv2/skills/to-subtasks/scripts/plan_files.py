@@ -44,6 +44,9 @@ RUN_FOLDER = "plan"
 SPEC_FILES = {"PRD.md", "SDD.md", "GRILL-LOG.md", "INDEX.md", VERIFICATION, "DESIGN-BRIEF.md"}
 SPEC_FOLDERS = {"adr", "pages"}
 UNSTAMPED_LINES = (cp.DIVISION_MARK, "> Last updated:")
+# A walk writes these tracker cells and these files while the developer reads the division.
+RUN_COLUMNS = ("Status", "Blocked by")
+WALK_FILES = re.compile(rf"{RUN_FOLDER}/(?:JOURNAL\.md|review/.+)")
 GIT_LIMIT_S = 120
 TAG = r"\(((?:[^()\"]|\"[^\"]*\")*)\)"
 BULLET_TAG = re.compile(TAG + r"\s*$")
@@ -54,6 +57,9 @@ ADR_CITATION = re.compile(r"ADR-(\d{4})(?:\s+(design|requirements))?\b")
 PLAN_CITATION = re.compile(r"PLAN\.md decision (\S+)")
 DESIGN_REF_SDD = re.compile(r"SDD: \S*#§(\S+)")
 DESIGN_REF_ADR = re.compile(r"ADR: (\S+)")
+DESIGN_REF_MOCKUP = re.compile(r"Mockup: ([^\s#]+)(#\S*)?")
+PROTOTYPE = "PROTOTYPE.md"  # the settled mockup record; format: PROTOTYPE-FORMAT.md of /afkv2:prototype
+PROTOTYPE_CITATION = re.compile(r"PROTOTYPE \"([^\"]+)\"")
 
 
 def _git(cwd, *args):
@@ -154,6 +160,7 @@ def start(argv):
             "requirement_adrs": (spec_dir / "adr" / "requirements").as_posix(), "design_adrs": (spec_dir / "adr" / "design").as_posix(),
             "branch": branch, "run_branch": run_branch, "worktree": worktree, "created": created, "plan": plan.as_posix(),
             "plan_exists": (plan / "PLAN.md").is_file(), "doc": doc.as_posix(), "session": session, "resume": resume,
+            "prototype": (spec_dir / PROTOTYPE).as_posix(), "prototype_exists": (spec_dir / PROTOTYPE).is_file(),
             "raw_file": raw_file.as_posix(), "raw_pending": grill_start._raw_pending(raw_file, doc)}
 
 
@@ -178,6 +185,25 @@ class Sources:
         self.prd = cp.read_text(self.spec_dir / "PRD.md")
         self.sdd = _sdd_sections(cp.read_text(self.spec_dir / design_files.SDD_NAME))
         self.plan = cp.read_text(Path(plan) / "PLAN.md")
+        prototype = self.spec_dir / PROTOTYPE
+        self.prototype = "\n".join(cp.read_text(prototype).splitlines()) if prototype.is_file() else None
+
+    def prototype_section(self, name):
+        """The text of `## <name>` of PROTOTYPE.md; empty with no PROTOTYPE.md."""
+        found = re.search(rf"^## {re.escape(name)}\n(.*?)(?=^## |\Z)", self.prototype or "", re.M | re.S)
+        return found.group(1) if found else ""
+
+    def screens(self):
+        """The `<file>#<route>` of each row of the PROTOTYPE.md Screens table, in order, once each."""
+        routes = []
+        lines = [line for line in self.prototype_section("Screens").splitlines() if line.lstrip().startswith("|")]
+        header = cp.split_cells(lines[0]) if lines else []
+        for line in lines[2:] if "Mockup" in header else []:
+            cells = cp.split_cells(line)
+            cell = cells[header.index("Mockup")].strip("` ") if len(cells) > header.index("Mockup") else ""
+            if cell and cell not in routes:
+                routes.append(cell)
+        return routes
 
     def _prd_problem(self, part):
         ids = SECTION_ID.findall(part)
@@ -207,10 +233,14 @@ class Sources:
             return "SDD", self._sdd_problem(part)
         if ADR_CITATION.match(part):
             return "ADR", self._adr_problem(part)
+        prototype_part = PROTOTYPE_CITATION.match(part)
+        if prototype_part:
+            held = prototype_part.group(1) in " ".join(self.prototype_section("Decisions").split())
+            return "PROTOTYPE", None if held else f"`{part}`: no line of the PROTOTYPE.md Decisions section holds it"
         plan_part = PLAN_CITATION.match(part)
         if plan_part:
             return "PLAN", None if plan_part.group(1) in self.plan else f"`{part}` names no decision of PLAN.md"
-        return None, f"`{part}` is no citation; a citation names `PRD §<id>`, `SDD §<N>`, `ADR-NNNN` or `PLAN.md decision <id>`"
+        return None, f"`{part}` is no citation; a citation names `PRD §<id>`, `SDD §<N>`, `ADR-NNNN`, `PLAN.md decision <id>` or `PROTOTYPE \"<words of a Decisions line>\"`"
 
 
 def _acceptance_bullets(subtask):
@@ -238,8 +268,14 @@ def _tag_failures(where, tag, sources, kinds):
 def _design_ref_failures(subtask, sources, kinds):
     failures, where = [], f"{subtask.id}.md ## Design refs"
     for bullet in subtask.bullets("Design refs"):
-        sdd, adr = DESIGN_REF_SDD.match(bullet), DESIGN_REF_ADR.match(bullet)
-        if sdd:
+        sdd, adr, mockup = DESIGN_REF_SDD.match(bullet), DESIGN_REF_ADR.match(bullet), DESIGN_REF_MOCKUP.match(bullet)
+        if mockup:
+            screens = sources.screens()
+            if not (sources.spec_dir / mockup.group(1)).is_file():
+                failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no mockup file of the spec folder"))
+            elif sources.prototype is not None and "".join(mockup.groups("")) not in screens:
+                failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no screen of the PROTOTYPE.md Screens table"))
+        elif sdd:
             kinds.add("SDD")
             if sdd.group(1) not in sources.sdd:
                 failures.append(cp.failure("C-UNRESOLVED", where, f"`{bullet}` names no section of the SDD"))
@@ -274,9 +310,17 @@ def _contract_citation_failures(subtask, sources):
     return failures
 
 
+def _mockup_failures(subtasks, sources):
+    """Each screen of the PROTOTYPE.md Screens table that no `- Mockup:` design ref names."""
+    named = {"".join(match.groups("")) for subtask in subtasks for bullet in subtask.bullets("Design refs")
+             for match in [DESIGN_REF_MOCKUP.match(bullet)] if match}
+    return [cp.failure("C-MOCKUP-UNCOVERED", "PLAN.md", f"no subtask names the screen {screen} in a `- Mockup:` design ref")
+            for screen in sources.screens() if screen not in named]
+
+
 def citation_failures(plan, spec_dir):
-    sources = Sources(spec_dir, plan)
-    return [item for subtask in cp.read_subtasks(plan) for item in _contract_citation_failures(subtask, sources)]
+    sources, subtasks = Sources(spec_dir, plan), cp.read_subtasks(plan)
+    return [item for subtask in subtasks for item in _contract_citation_failures(subtask, sources)] + _mockup_failures(subtasks, sources)
 
 
 def citations(argv):
@@ -313,15 +357,16 @@ def _not_run_files(top):
     return wrong
 
 
-def commit_plan(plan, message):
+def commit_plan(plan, message, only=RUN_FOLDER):
+    """Commits `only`, `plan/` by default, on the run branch."""
     top = _run_root(plan)
     wrong = _not_run_files(top)
     if wrong:
         raise Refusal("not-a-run-file", f"the run branch holds only `{RUN_FOLDER}/` with run files, and no spec-folder file: {wrong}", files=wrong)
-    if not _git(top, "status", "--porcelain", "--", RUN_FOLDER):
+    if not _git(top, "status", "--porcelain", "--", only):
         return {"ok": True, "committed": False, "head": _git(top, "rev-parse", "HEAD")}
-    _git(top, "add", "--", RUN_FOLDER)
-    _git(top, "commit", "-q", "-m", message)
+    _git(top, "add", "--", only)
+    _git(top, "commit", "-q", "-m", message, "--", only)
     return {"ok": True, "committed": True, "head": _git(top, "rev-parse", "HEAD")}
 
 
@@ -335,12 +380,28 @@ def commit(argv):
 
 # The division.
 
+def _without_run_cells(lines):
+    """The lines with the RUN_COLUMNS cells of the progress tracker emptied: a walk writes them."""
+    out, columns, in_tracker = [], [], False
+    for line in lines:
+        if line.startswith("## "):
+            in_tracker, columns = line.strip() == cp.TRACKER_HEADING, []
+        elif in_tracker and line.lstrip().startswith("|"):
+            cells = cp.split_cells(line)
+            if not columns:
+                columns = [index for index, cell in enumerate(cells) if cell in RUN_COLUMNS]
+            elif not all(cp.SEPARATOR.fullmatch(cell) for cell in cells):
+                line = "|".join("" if index in columns else cell for index, cell in enumerate(cells))
+        out.append(line)
+    return out
+
+
 def plan_digest(plan):
-    """8 characters over PLAN.md and the contracts; the division line and the date do not count."""
+    """8 characters over PLAN.md and the contracts; the division line, the date and the RUN_COLUMNS cells do not count."""
     plan, digest = Path(plan), hashlib.sha256()
     for path in [plan / "PLAN.md", *cp.contract_paths(plan)]:
         lines = cp.read_text(path).split("\n")
-        kept = [line for line in lines if not line.startswith(UNSTAMPED_LINES)] if path.name == "PLAN.md" else lines
+        kept = _without_run_cells([line for line in lines if not line.startswith(UNSTAMPED_LINES)]) if path.name == "PLAN.md" else lines
         digest.update(path.name.encode("utf-8") + b"\0" + "\n".join(kept).encode("utf-8") + b"\0")
     return digest.hexdigest()[:8]
 
@@ -358,7 +419,7 @@ def _without_division_line(plan):
     kept = [line for line in text.split("\n") if not line.startswith(cp.DIVISION_MARK)]
     if len(kept) != text.count("\n") + 1:
         write_text(path, "\n".join(kept))
-        commit_plan(plan, "plan: the division goes back to the developer")
+        commit_plan(plan, "plan: the division goes back to the developer", f"{RUN_FOLDER}/PLAN.md")
 
 
 def _gates_of(subtask):
@@ -420,7 +481,8 @@ def build_division_round(plan, doc_path, session, ticket, why, replace=False):
     if missing or set(why) - {item.id for item in subtasks}:
         raise Refusal("bad-why", f"give one sentence per subtask on why the cut is there; missing: {missing}, unknown: {sorted(set(why) - {item.id for item in subtasks})}")
     _without_division_line(plan)
-    dirty = _git(_run_root(plan), "status", "--porcelain", "--", RUN_FOLDER)
+    dirty = [line for line in _git(_run_root(plan), "status", "--porcelain", "--untracked-files=all", "--", RUN_FOLDER).splitlines()
+             if not WALK_FILES.fullmatch(line[3:].strip('"'))]
     if dirty:
         raise Refusal("plan-not-committed", f"commit the plan first; the developer approves a committed plan: {dirty}")
     doc_path = Path(doc_path)
@@ -482,7 +544,7 @@ def approve_division(plan, doc_path, spec_dir):
     if not division_state["approved"]:
         day = date.today().isoformat()
         write_text(path, _with_division_line(cp.read_text(path), day))
-    committed = commit_plan(plan, f"plan: division approved {day}")
+    committed = commit_plan(plan, f"plan: division approved {day}", f"{RUN_FOLDER}/PLAN.md")
     index = Path(spec_dir) / "INDEX.md"
     if index.is_file():
         branch = _git(run_top, "rev-parse", "--abbrev-ref", "HEAD")

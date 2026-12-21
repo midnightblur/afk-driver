@@ -18,6 +18,7 @@
 ## Design refs
 - SDD: SDD.md#§<N> <heading words> — <what it binds>
 - ADR: adr/design/NNNN-<name>.md — <what it binds>
+- Mockup: prototype/<file>#/<screen route> — <the screen it builds>; only for a subtask that builds a screen of the mockup
 
 ## Scope
 - <glob>
@@ -53,6 +54,7 @@
 <word-for-word quotes the executor works from, each with its citation>
 > (PRD §AC-NNN) <quote>
 > (SDD §<N> row "<row name>") <quote>
+> (PROTOTYPE "<words of the Decisions line>") <the Decisions line of PROTOTYPE.md>
 
 ## Parent PRD
 <the `parent_prd` path that `start` answered>
@@ -81,5 +83,6 @@ If a binding decision in the SDD or an ADR is wrong, cannot be built or contradi
 | `Verification` check cell | A command in a code span, a method, or `not applicable: <reason>`. A command is POSIX shell syntax: it runs in `/bin/sh`, and in Git Bash on Windows. | `check_plan.py` |
 | a gate the repository cannot run | Write its check cell as `not applicable: <reason>`, with these exact words and a reason. `/afkv2:execute` does not run that row. A live tier (`api`, `e2e`, `browser`, `e2e/browser`, `ui-e2e`, `acceptance`) cannot run when the `> App:` line of PLAN.md reads `none`; `none · <card id>` lets it run ([PLAN-FORMAT.md](PLAN-FORMAT.md)). On a `> Rules: 2` plan a live tier never reads `not applicable:`. A command cannot run when its program is not on the PATH. | `check_plan.py`; lockstep copy of `NOT_APPLICABLE` and `LIVE_TIERS` in `start_gate.py` of `/afkv2:autopilot` |
 | a path in a check cell | The Scope of this subtask or of a subtask it waits on owns the path, or the file is already on the feature branch. | `check_plan.py` |
-| `Acceptance` citation | Each bullet ends with a citation that resolves: `PRD §<id>`, `SDD §<N>` with optional `row "<text>"`, `ADR-NNNN design` or `ADR-NNNN requirements`. Parts are separated by `;`. `PLAN.md decision <id>` may stand beside one of these. | `plan_files.py citations` |
+| `Acceptance` citation | Each bullet ends with a citation that resolves: `PRD §<id>`, `SDD §<N>` with optional `row "<text>"`, `ADR-NNNN design`, `ADR-NNNN requirements` or `PROTOTYPE "<words>"`. Parts are separated by `;`. `PLAN.md decision <id>` may stand beside one of these. | `plan_files.py citations` |
 | `Context excerpts` | Quotes only, selected while the sources are open. | you |
+| `Mockup` design ref | Each subtask that builds a screen of the settled mockup, new or existing, names the mockup file, relative to the spec folder, and the screen route, as it appears in the PROTOTYPE.md Screens table. Each screen of that table has at least 1 such subtask. The mockup holds the look, layout, text and UX details that the PRD leaves out; the contract quotes each Decisions line of its screens in `## Context excerpts`, cited `PROTOTYPE "<words of the line>"`. | `plan_files.py citations`: the file exists, the route is a Screens row (`C-UNRESOLVED`), each Screens row is named (`C-MOCKUP-UNCOVERED`), a `PROTOTYPE` citation is in the Decisions section |

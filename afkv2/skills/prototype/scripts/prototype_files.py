@@ -31,6 +31,7 @@ sys.path.insert(0, str(SKILL.parent / "design-system" / "scripts"))
 
 import afkv2_config  # noqa: E402
 import notices  # noqa: E402
+import parallel  # noqa: E402
 import prd_files  # noqa: E402
 from grill_common import Parser, Refusal, serve  # noqa: E402
 from page_home import ticket_slug  # noqa: E402
@@ -346,10 +347,26 @@ def _written_files(spec_dir):
     return [(path, path.relative_to(spec_dir).as_posix()) for path in files]
 
 
+def _parallel_problems(ticket):
+    """A live grill of the ticket, or a prototype note it has not taken, holds the settle (core/PARALLEL.md)."""
+    try:
+        live, _ = parallel.grill_live(ticket)
+        unread = parallel.unread_notes(ticket)
+    except parallel.Refusal as refusal:
+        raise Refusal(refusal.code, refusal.reason) from None
+    if live:
+        raise Refusal("grill-live", "a grill of this ticket is live and may still change the requirements: settle after "
+                                    "its exit gate and the PRD it changes")
+    if unread:
+        raise Refusal("notes-unread", f"the grill has not taken the prototype notes {', '.join(n['id'] for n in unread)}: "
+                                      "run the grill again", notes=[n["id"] for n in unread])
+
+
 def cmd_settle(argv):
     parser = Parser(add_help=False)
     parser.add_argument("--ticket", required=True)
     args = parser.parse_args(argv)
+    _parallel_problems(args.ticket)
     config = _config()
     spec_dir = _spec(config, args.ticket)
     index, prototype_md = spec_dir / "INDEX.md", spec_dir / FILE_NAME

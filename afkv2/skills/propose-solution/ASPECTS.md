@@ -16,6 +16,7 @@ Ask these before the draft, in this order. The build refuses any other order. `d
 | 10 | `other-teams` | Other teams' modules | Which modules outside the ownership config does this touch? | `graph` of the code area, with the owner of each module |
 | 11 | `large-data` | Large data | Which tables or lists can grow large? Every size, cost and fix stands only in the `sec-performance` section; this card points there and repeats none of them. | `table` of the tables and lists that can grow; each row points to the Performance section by its title, never by its id, and that section comes in the draft rounds |
 | 12 | `external-reads` | External reads | Which reads from an external system does the design make, and what is the read scope of each, by DRAFT.md "External read columns"? Flag each read of 1 call per record in a loop or a batch: it reads all records of 1 kind in 1 call by an id list. | `table` of today's external reads, with the columns of DRAFT.md "External read columns", each read of 1 call per record chipped |
+| 13 | `integrations` | Integrations | Which modules outside the service depend on a process the change alters, what does each assume, and how does each keep working? Find them by `core/INTEGRATIONS.md` (plugin root); record each by DRAFT.md "Integration columns". | `table` of today's integrations, with the columns of DRAFT.md "Integration columns" |
 
 ## How to ask
 

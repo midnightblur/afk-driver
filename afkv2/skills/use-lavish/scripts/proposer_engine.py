@@ -70,6 +70,7 @@ DRAFT, CRITIQUE, BRIEF = "DRAFT.md", "CRITIQUE.md", "BRIEF.md"
 START_MS, PROMPT_MS, ENTER_MS = "90000", "30000", "30000"
 ENTER_PAUSE_S = 2
 COMMAND_S = 120
+WORKTREE_S = 1800  # git worktree add checks out every file: a large monorepo takes minutes
 INPUT_LINES = 6
 PREFIX = 40
 MARKERS = (">", "›", "❯")
@@ -292,8 +293,8 @@ def _herdr_ok(runner, *args, timeout=COMMAND_S):
     return _parsed(out) or {}
 
 
-def _git(runner, *args):
-    return runner.run(["git", *args])
+def _git(runner, *args, timeout=COMMAND_S):
+    return runner.run(["git", *args], timeout=timeout)
 
 
 # The state file.
@@ -460,7 +461,7 @@ def start(adapter, doc, brief_path, base, runner):
         entry = {"tool": tool, "agent": agent_name(adapter.prefix, stem, tool), "pane": None, "worktree": str(worktree), "created": False}
         state["proposers"].append(entry)
         _save(adapter, doc, state)
-        code, _, err = _git(runner, "worktree", "add", "--detach", str(worktree), base)
+        code, _, err = _git(runner, "worktree", "add", "--detach", str(worktree), base, timeout=WORKTREE_S)
         if code != 0:
             raise Refusal("worktree-failed", f"{tool}: git worktree add: {err.strip()}")
         entry["created"] = True

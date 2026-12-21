@@ -10,6 +10,7 @@ The rules for each draft, each critique and the reconciled plan. The row fields 
 - Map each active worked example of the PRD to the rows that run its data. An example no row can run is a gap: name why, and the best alternative proof.
 - Give each row its highest-value level ([LEVELS.md](LEVELS.md)). Never pick a higher level for comfort, and never a lower level that cannot see the outcome.
 - Name the data and the environment of each row. `then` is what you should see, so a judge can compare to it, and what its proofs show ([../execute/PROOFS.md](../execute/PROOFS.md)).
+- Each integration of SDD §14 whose `Change it sees` is not `none` (`core/INTEGRATIONS.md`, plugin root) is a boundary named after its consumer, with an active row at the API level or higher that runs the caller's own sequence of calls, as the caller runs them, and whose `then` checks what the caller reads, not only a success answer. The boundary and the row's `given` or `when` name the consumer by its short name: the `Consumer` text before the first `:`. `write` refuses an affected integration with no such boundary and row (`integration-uncovered`).
 - List each service boundary that the change crosses. The repository has a contract test there: add or update an active `contract` row. It has none: propose a ticket to set one up, and keep an active `api` row or higher as the floor.
 
 ## Critical algorithms

@@ -13,6 +13,7 @@ The checkpoint of a grill, in the spec folder. A row is overwritten as its state
 | Term | `term` | `- Term: <term> → pending \| verified (<glossary path>)` |
 | Policy | `row` | `- Policy: <actor or story> → permitted <roles>; denied <roles>; scope <slice or unscoped>; validation <rules>` |
 | Staples | `row` | `- Staples: none`, `- Staples: <staple> → in \| out, <reason>` (1 row per staple, `<staple>` its exact `###` heading), or `- Staples: candidate <name> → <why>` |
+| Integrations | `row` | `- Integrations: none (searched: <what you searched>)`, or `- Integrations: <consumer> → <what it assumes>; <the change it sees>; <how it keeps working>`, 1 row per consumer (`core/INTEGRATIONS.md`, plugin root) |
 | Examples | `row` | `- Examples: <id, case and data of each worked example>` |
 | Spinoff | `row` | `- Spinoff: <summary> → <pain>; <why it is out>` |
 | Devil | `row` | `- Devil: pass ran by <provider>/<model> of each pass; <each finding and how it resolved>` |
@@ -37,7 +38,7 @@ A `sync` overwrites the rows it writes, and removes an exit gate row, because th
 `gate` checks the mechanical part and lists every failure:
 
 - every `Ledger` row is `verified` or `unverified-external`; no `Term` row is `pending`;
-- `Policy`, `Staples`, `Examples` and `Devil` rows exist;
+- `Policy`, `Staples`, `Integrations`, `Examples` and `Devil` rows exist;
 - each active staple of each `--staples` file has a `Staples` row (`staple-unresolved`);
 - the current round has an answer; no asking card of it is `open`, `blocked` or `needs_reading`; no returned card waits for a new card.
 - on a version 2 page: no question for others is open (`question-open`), and each dropped question has a reason (`drop-no-reason`); with a story or a worked example on the page, every story has a worked example (`story-without-example`), and frequent, edge and risky each have one (`kind-missing`).
