@@ -1,12 +1,10 @@
-"""The Claude CLI on the path: its version against its release channel, and Fable as the advisor.
+"""The Claude CLI on the path: its version against its release channel, and the advisor value of an earlier setup.
 
 Codex is out of scope: nothing here reads or writes under the Codex folder.
-Facts (Claude Code docs, 2026-11-12): the advisor needs the `advisorModel` setting
-(code.claude.com/docs/en/advisor); a plugin cannot ship that key, because plugin settings
-keep only `agent` and `subagentStatusLine` (plugins-reference "settings"); Fable 5.2 needs
-v2.1.321 or later; `autoUpdatesChannel` is `latest` (default) or `stable` (setup); on some
-plans an interactive session uses Fable only after the one-time usage-credits consent of
-`/model fable`, and that command also saves Fable as the main model (model-config).
+Facts (Claude Code docs): Fable 5.2, the default Claude judge (`scripts/other_provider.py`), needs v2.1.321 or
+later; `autoUpdatesChannel` is `latest` (default) or `stable` (setup). The advisor is deprecated and turns off in
+January 2027 (code.claude.com/docs/en/advisor, read 2026-12-21), so setup no longer sets it and removes the
+`advisorModel` value that an earlier setup set.
 """
 
 from __future__ import annotations
@@ -17,22 +15,13 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, Mapping
 
-from places import Places, backup_once, has_backup, write_atomic
+from places import Places, has_backup, write_atomic
 import tools
 
 ADVISOR = "fable"
 FABLE_MIN_VERSION = (2, 1, 321)
 RELEASES = "https://downloads.claude.ai/claude-code-releases/{channel}"  # not documented: a miss is a warning
 CHANNELS = ("latest", "stable")
-PROBE_MAIN_MODEL = "sonnet"  # accepts a Fable advisor (advisor docs, "Choose an advisor model")
-PROBE_PROMPT = "Answer only: ok"
-BLOCKING_ENV = {
-    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "turns the advisor off",
-    "DISABLE_TELEMETRY": "stops the feature-flag fetch that the advisor needs",
-    "CLAUDE_CODE_USE_BEDROCK": "Amazon Bedrock has no advisor",
-    "CLAUDE_CODE_USE_VERTEX": "Google Cloud's Agent Platform has no advisor",
-    "CLAUDE_CODE_USE_FOUNDRY": "Microsoft Foundry has no advisor",
-}
 UPDATE_COMMANDS = ("claude update", "winget upgrade Anthropic.ClaudeCode", "brew upgrade claude-code",
                    "npm install -g @anthropic-ai/claude-code@latest")
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -97,7 +86,7 @@ def check_version(places: Places, run: tools.Runner, env: Mapping[str, str], fet
                 **({"warning": "the newest release could not be read; only the Fable minimum was checked"}
                    if not newest else {})}
     if channel == "stable" and newest and newest < FABLE_MIN_VERSION:
-        return _error("channel-too-old", f"the stable channel serves {_text(newest)}, and Fable as the advisor needs "
+        return _error("channel-too-old", f"the stable channel serves {_text(newest)}, and Fable 5.2, the default Claude judge, needs "
                       f"{_text(FABLE_MIN_VERSION)}: set autoUpdatesChannel to latest with /config, then run setup "
                       "again", **answer)
     got = run([cli, "update"], env=env, timeout=600)
@@ -110,10 +99,9 @@ def check_version(places: Places, run: tools.Runner, env: Mapping[str, str], fet
                   "method, then run setup again", commands=list(UPDATE_COMMANDS), **answer)
 
 
-# ================================================================== advisor
+# ================================================================== advisor leftovers
 
-def answer_file(places: Places) -> Path:
-    """The developer's advisor answer, apart from the install record, so that switch-back keeps a no."""
+def _answer_file(places: Places) -> Path:
     return places.data / "advisor-answer.txt"
 
 
@@ -121,139 +109,41 @@ def _backup(places: Places) -> Path:
     return places.backup / "advisor" / "settings.json"
 
 
-def read_answer(places: Places) -> str | None:
-    path = answer_file(places)
-    return path.read_text(encoding="utf-8").strip() or None if path.exists() else None
-
-
-def _record(places: Places, text: str) -> None:
-    write_atomic(answer_file(places), (text + "\n").encode("utf-8"))
-
-
-def blockers(places: Places, env: Mapping[str, str]) -> list[str]:
-    """Environment values that keep the advisor off, from the process and the user settings `env`."""
-    settings_env = _settings(places.claude_user_settings).get("env") or {}
-    found = []
-    for name, why in BLOCKING_ENV.items():
-        value = env.get(name) or (settings_env.get(name) if isinstance(settings_env, dict) else None)
-        if value and str(value) not in ("0", "false"):
-            found.append(f"{name} is set: it {why}")
-    return found
-
-
-def overrides(repo: Path | None) -> list[str]:
-    """Project and local settings outrank the user file. Managed settings are not read here."""
-    if repo is None:
-        return []
-    found = []
-    for layer in (repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"):
-        value = _settings(layer).get("advisorModel")
-        if value is not None and value != ADVISOR:
-            found.append(f"{layer} sets advisorModel to {value!r}, which outranks the user settings")
-    return found
-
-
-def status(places: Places, repo: Path | None, run: tools.Runner, env: Mapping[str, str]) -> str:
-    """`not-used` (no claude program), `declined`, `ask`, `consent` (set, the consent step is open) or `done`."""
-    if not run.which("claude", env):
-        return "not-used"
-    answer = read_answer(places)
-    if answer == "declined":
-        return "declined"
-    if _settings(places.claude_user_settings).get("advisorModel") != ADVISOR:
-        return "ask"
-    return "done" if answer and answer.startswith("consent-done") else "consent"
-
-
-def probe(run: tools.Runner, cli: str, env: Mapping[str, str]) -> dict:
-    """1 print-mode call with the Fable advisor: a launch check. Claude Code refuses at launch, with an exit code
-    or a line about the advisor, an advisor it cannot use. An API refusal later drops the advisor without a
-    message, so a pass does not prove that a session consults Fable."""
-    got = run([cli, "-p", "--model", PROBE_MAIN_MODEL, "--advisor", ADVISOR, "--max-turns", "1", PROBE_PROMPT],
-              env=env, timeout=300)
-    said = "\n".join(line for line in (got.out + "\n" + got.err).splitlines() if "advis" in line.lower())
-    if got.code != 0 or said:
-        return {"ok": False, "reason": (said or (got.err or got.out).strip())[:400]}
-    return {"ok": True}
-
-
-def set_advisor(places: Places, repo: Path | None, run: tools.Runner, env: Mapping[str, str], answer: str) -> dict:
-    """Act on the developer's answer. Yes: run the launch check, then back up the user settings once, set
-    `advisorModel` to Fable, and return the consent steps the developer types in a Claude session. A re-run
-    asks nothing new and keeps the main model recorded first."""
-    cli = run.which("claude", env)
-    if not cli:
-        return {"ok": True, "action": "not-used", "reason": "no claude program on the path"}
-    if answer == "no":
-        _record(places, "declined")
-        return {"ok": True, "action": "declined"}
-    found = blockers(places, env)
-    if found:
-        return _error("advisor-blocked", "; ".join(found) + ". Remove it, then run this step again")
-    proof = probe(run, cli, env)
-    if not proof["ok"]:
-        return _error("proof-failed", proof["reason"])
-    settings_path = places.claude_user_settings
-    settings = _settings(settings_path)
-    action = "already-set"
-    if settings.get("advisorModel") != ADVISOR:
-        backup_once(settings_path, _backup(places))
-        settings["advisorModel"] = ADVISOR
-        write_atomic(settings_path, (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-        action = "set"
-    record = read_answer(places) or ""
-    if record.startswith("consent-done"):
-        consent = "done"
-    else:
-        if not record.startswith("consent-open"):
-            record = f"consent-open {settings.get('model') or ''}".strip()
-            _record(places, record)
-        consent = consent_steps(record.partition(" ")[2] or None)
-    return {"ok": True, "action": action, "launch_check": proof, "overrides": overrides(repo), "consent": consent}
-
-
-def consent_steps(previous: str | None) -> list[str]:
-    back = f"/model {previous}" if previous else "/model default"
-    return ["/model fable", "if Claude Code asks about usage credits, choose to continue on Fable", back]
-
-
-def consent_done(places: Places) -> dict:
-    """Record the consent step after the developer typed it; refuse while the main model is still Fable and
-    it was not Fable before."""
-    answer = read_answer(places) or ""
-    if not answer.startswith(("consent-open", "consent-done")):
-        return _error("no-advisor", "set the advisor first: setup.py advisor --answer yes")
-    previous = answer.partition(" ")[2] or None
-    model = _settings(places.claude_user_settings).get("model")
-    if model != previous and "fable" in str(model or "") and "fable" not in str(previous or ""):
-        return _error("model-not-restored", f"the main model is still {model!r}; type "
-                      f"{consent_steps(previous)[-1]} in the Claude session, then run this step again")
-    _record(places, f"consent-done {previous or ''}".strip())
-    return {"ok": True, "action": "consent-done", "model": model}
-
-
-def restore(places: Places) -> str:
-    """Switch-back: put back the user's own `advisorModel` when the key still holds Fable; keep every other
-    key of the file as the harness left it."""
-    saved = _backup(places)
-    if not has_backup(saved):
-        return "no-backup"
+def remove_advisor(places: Places) -> str:
+    """Take out the `advisorModel` value that the removed advisor step set, then delete that step's answer file
+    and settings backup. Setup owns the value when it is still Fable and a backup or a yes (`consent-...`) is on
+    record. Answers restored (the backup held an earlier value), removed, kept-changed (another value after a
+    yes), not-ours (Fable with no yes on record), absent (no key) or failed (unreadable settings; nothing is
+    deleted). Only the one key of the user settings changes."""
+    answer_path, saved = _answer_file(places), _backup(places)
+    answer = answer_path.read_text(encoding="utf-8").strip() if answer_path.exists() else ""
+    backed_up = has_backup(saved)
     path = places.claude_user_settings
     try:
-        before = _settings(saved).get("advisorModel") if saved.exists() else None
         settings = _settings(path)
-        action = "kept-changed"
-        if settings.get("advisorModel") == ADVISOR:
-            if before is None:
-                settings.pop("advisorModel")
-            else:
-                settings["advisorModel"] = before
-            write_atomic(path, (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-            action = "restored"
+        before = _settings(saved) if saved.exists() else {}
     except (ValueError, OSError):
         return "failed"
-    for leftover in (saved, saved.with_name(saved.name + ".absent")):
+    value = settings.get("advisorModel")
+    if value is None:
+        action = "absent"
+    elif value != ADVISOR:
+        action = "kept-changed" if backed_up or answer.startswith("consent-") else "not-ours"
+    elif not backed_up and not answer.startswith("consent-"):
+        action = "not-ours"
+    else:
+        if before.get("advisorModel") is not None:
+            settings["advisorModel"] = before["advisorModel"]
+            action = "restored"
+        else:
+            settings.pop("advisorModel")
+            action = "removed"
+        try:
+            write_atomic(path, (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        except OSError:
+            return "failed"
+    for leftover in (answer_path, saved, saved.with_name(saved.name + ".absent")):
         leftover.unlink(missing_ok=True)
-    if read_answer(places) != "declined":
-        answer_file(places).unlink(missing_ok=True)
+    if saved.parent.exists() and not any(saved.parent.iterdir()):
+        saved.parent.rmdir()
     return action

@@ -1,4 +1,4 @@
-"""The Claude CLI step and the Fable advisor step, through an in-process fake of the claude program."""
+"""The Claude CLI step and the removal of the old advisor value, through an in-process fake of the claude program."""
 
 import json
 
@@ -18,7 +18,6 @@ class ClaudeRunner(FakeRunner):
         self.paths["claude"] = "/home/me/.local/bin/claude"
         self.version = "2.1.322"
         self.update_to = None
-        self.probe = tools.Result(0, "ok\n")
 
     def __call__(self, argv, env=None, timeout=300):
         if str(argv[0]).endswith("claude"):
@@ -30,8 +29,6 @@ class ClaudeRunner(FakeRunner):
                     old, self.version = self.version, self.update_to
                     return tools.Result(0, f"Successfully updated from {old} to version {self.version}\n")
                 return tools.Result(0, "Claude is up to date!\n")
-            if argv[1] == "-p":
-                return self.probe
         return super().__call__(argv, env, timeout)
 
     def claude_calls(self, verb):
@@ -90,6 +87,7 @@ def test_a_stable_channel_below_the_fable_minimum_is_refused(places, claude, env
     claude.version = "2.1.311"
     answer = claude_cli.check_version(places, claude, env, releases())
     assert answer["error"]["code"] == "channel-too-old" and not claude.claude_calls("update")
+    assert "default Claude judge" in answer["error"]["reason"] and "advisor" not in answer["error"]["reason"]
 
 
 def test_an_unreadable_release_pointer_checks_only_the_fable_minimum(places, claude, env):
@@ -106,99 +104,125 @@ def test_no_claude_program_needs_nothing(places, claude, env):
         "reason": "no claude program on the path: Claude Code is not used here"}
 
 
-# ================================================================== advisor
+# ================================================================== advisor leftovers
 
-def test_yes_sets_fable_keeps_other_keys_and_returns_the_consent_steps(places, claude, env, repo):
-    write_settings(places, model="opus[1m]", advisorModel="opus", theme="dark")
-    answer = claude_cli.set_advisor(places, repo, claude, env, "yes")
-    assert answer["ok"] and answer["action"] == "set"
-    assert settings(places) == {"model": "opus[1m]", "advisorModel": "fable", "theme": "dark"}
-    assert answer["consent"][0] == "/model fable" and answer["consent"][-1] == "/model opus[1m]"
-    assert claude_cli.status(places, repo, claude, env) == "consent"
-    assert claude.claude_calls("-p")[0][4:6] == ["--advisor", "fable"]
+def seed(places, answer=None, backup=None):
+    """The records of the removed advisor step: its answer file and its one-time settings backup.
+    `backup` is a dict (the saved settings) or "absent" (no settings file then)."""
+    if answer is not None:
+        places.data.mkdir(parents=True, exist_ok=True)
+        (places.data / "advisor-answer.txt").write_text(answer + "\n", encoding="utf-8")
+    if backup is not None:
+        folder = places.backup / "advisor"
+        folder.mkdir(parents=True, exist_ok=True)
+        if backup == "absent":
+            (folder / "settings.json.absent").write_bytes(b"")
+        else:
+            (folder / "settings.json").write_text(json.dumps(backup), encoding="utf-8")
 
 
-def test_fable_already_set_leaves_the_file_bytes_alone(places, claude, env, repo):
+def no_records(places):
+    return not (places.data / "advisor-answer.txt").exists() and not (places.backup / "advisor").exists()
+
+
+def test_setup_removes_the_advisor_it_set_through_main(places, claude, env, repo, capsys, monkeypatch):
+    """The proof: the developer's own state, through the real entry point. The release pointer is offline."""
+    def offline(*_a, **_k):
+        raise OSError("no network in tests")
+    monkeypatch.setattr(claude_cli.urllib.request, "urlopen", offline)
+    write_settings(places, model="opus[1m]", advisorModel="fable", theme="dark")
+    seed(places, answer="consent-done opus[1m]")
+    system = setup.System(run=claude, windows=False, is_terminal=lambda: True)
+    capsys.readouterr()
+    assert setup.main(["claude-cli"], env=env, system=system) == 0
+    assert json.loads(capsys.readouterr().out)["advisor"] == "removed"
+    assert settings(places) == {"model": "opus[1m]", "theme": "dark"} and no_records(places)
+    assert setup.main(["status", "--repo", str(repo)], env=env, system=system) == 0
+    assert "advisor" not in json.loads(capsys.readouterr().out)
+    assert setup.main(["advisor", "--answer", "yes", "--repo", str(repo)], env=env, system=system) == 2
+    capsys.readouterr()
+    assert setup.main(["claude-cli"], env=env, system=system) == 0
+    assert json.loads(capsys.readouterr().out)["advisor"] == "absent"
+
+
+def test_an_earlier_value_in_the_backup_comes_back(places):
+    write_settings(places, advisorModel="fable", theme="light")
+    seed(places, answer="consent-done", backup={"advisorModel": "opus", "theme": "dark"})
+    assert claude_cli.remove_advisor(places) == "restored"
+    assert settings(places) == {"advisorModel": "opus", "theme": "light"} and no_records(places)
+
+
+def test_a_backup_without_the_key_removes_it(places):
+    write_settings(places, model="sonnet", advisorModel="fable")
+    seed(places, answer="consent-open sonnet", backup={"model": "sonnet"})
+    assert claude_cli.remove_advisor(places) == "removed" and settings(places) == {"model": "sonnet"}
+
+
+def test_an_absent_settings_backup_removes_the_key(places):
+    write_settings(places, advisorModel="fable", theme="dark")
+    seed(places, answer="consent-done", backup="absent")
+    assert claude_cli.remove_advisor(places) == "removed"
+    assert settings(places) == {"theme": "dark"} and no_records(places)
+
+
+def test_an_open_consent_with_no_backup_removes_the_key(places):
+    write_settings(places, advisorModel="fable")
+    seed(places, answer="consent-open sonnet")
+    assert claude_cli.remove_advisor(places) == "removed" and settings(places) == {}
+
+
+def test_a_fable_value_with_no_record_is_not_setups(places):
     write_settings(places, advisorModel="fable")
     before = places.claude_user_settings.read_bytes()
-    assert claude_cli.set_advisor(places, repo, claude, env, "yes")["action"] == "already-set"
+    assert claude_cli.remove_advisor(places) == "not-ours"
     assert places.claude_user_settings.read_bytes() == before
 
 
-def test_no_is_recorded_and_writes_no_setting(places, claude, env, repo):
-    assert claude_cli.set_advisor(places, repo, claude, env, "no")["action"] == "declined"
-    assert not places.claude_user_settings.exists()
-    assert claude_cli.status(places, repo, claude, env) == "declined"
+def test_a_declined_answer_keeps_the_key_and_drops_the_record(places):
+    write_settings(places, advisorModel="fable")
+    seed(places, answer="declined")
+    assert claude_cli.remove_advisor(places) == "not-ours"
+    assert settings(places) == {"advisorModel": "fable"} and no_records(places)
 
 
-@pytest.mark.parametrize("probe", [tools.Result(1, "", "Fable needs your consent: run /model fable"),
-                                   tools.Result(0, '"fable" cannot advise this model. The advisor will not be used\nok')])
-def test_a_refused_advisor_fails_the_proof(places, claude, env, repo, probe):
-    claude.probe = probe
+def test_a_value_the_developer_changed_stays(places):
     write_settings(places, advisorModel="opus")
+    seed(places, answer="consent-done", backup="absent")
     before = places.claude_user_settings.read_bytes()
-    answer = claude_cli.set_advisor(places, repo, claude, env, "yes")
-    assert answer["error"]["code"] == "proof-failed"
+    assert claude_cli.remove_advisor(places) == "kept-changed"
+    assert places.claude_user_settings.read_bytes() == before and no_records(places)
+
+
+def test_no_key_answers_absent_and_drops_the_record(places):
+    write_settings(places, theme="dark")
+    seed(places, answer="declined")
+    assert claude_cli.remove_advisor(places) == "absent" and no_records(places)
+
+
+def test_nothing_at_all_creates_nothing(places):
+    assert claude_cli.remove_advisor(places) == "absent"
+    assert not places.claude_user_settings.exists() and not places.backup.exists()
+
+
+def test_an_unreadable_settings_file_keeps_every_record(places):
+    places.claude_user_settings.parent.mkdir(parents=True, exist_ok=True)
+    places.claude_user_settings.write_text("{not json", encoding="utf-8")
+    seed(places, answer="consent-done", backup="absent")
+    assert claude_cli.remove_advisor(places) == "failed"
+    assert (places.data / "advisor-answer.txt").exists() and (places.backup / "advisor").exists()
+
+
+def test_a_second_run_changes_nothing(places):
+    write_settings(places, model="opus[1m]", advisorModel="fable")
+    seed(places, answer="consent-done opus[1m]")
+    claude_cli.remove_advisor(places)
+    before = places.claude_user_settings.read_bytes()
+    assert claude_cli.remove_advisor(places) == "absent"
     assert places.claude_user_settings.read_bytes() == before
-    assert claude_cli.status(places, repo, claude, env) == "ask"
 
 
-def test_a_re_run_keeps_the_main_model_recorded_first(places, claude, env, repo):
-    write_settings(places, model="opus[1m]")
-    claude_cli.set_advisor(places, repo, claude, env, "yes")
-    places.claude_user_settings.write_text(json.dumps(settings(places) | {"model": "claude-fable-5-2"}),
-                                           encoding="utf-8")
-    assert claude_cli.set_advisor(places, repo, claude, env, "yes")["consent"][-1] == "/model opus[1m]"
-    assert claude_cli.consent_done(places)["error"]["code"] == "model-not-restored"
-
-
-def test_an_environment_blocker_writes_nothing(places, claude, env, repo):
-    answer = claude_cli.set_advisor(places, repo, claude, {**env, "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1"}, "yes")
-    assert answer["error"]["code"] == "advisor-blocked" and not places.claude_user_settings.exists()
-
-
-def test_a_project_value_that_outranks_the_user_file_is_reported(places, claude, env, repo):
-    (repo / ".claude").mkdir()
-    (repo / ".claude" / "settings.json").write_text('{"advisorModel": "opus"}', encoding="utf-8")
-    assert "outranks" in claude_cli.set_advisor(places, repo, claude, env, "yes")["overrides"][0]
-
-
-def test_consent_done_refuses_while_the_main_model_is_still_fable(places, claude, env, repo):
-    write_settings(places, model="opus[1m]")
-    claude_cli.set_advisor(places, repo, claude, env, "yes")
-    data = settings(places) | {"model": "fable"}
-    places.claude_user_settings.write_text(json.dumps(data), encoding="utf-8")
-    assert claude_cli.consent_done(places)["error"]["code"] == "model-not-restored"
-    places.claude_user_settings.write_text(json.dumps(data | {"model": "opus[1m]"}), encoding="utf-8")
-    assert claude_cli.consent_done(places)["ok"]
-    assert claude_cli.status(places, repo, claude, env) == "done"
-    assert claude_cli.set_advisor(places, repo, claude, env, "yes")["consent"] == "done"
-
-
-def test_switch_back_puts_back_only_the_advisor_value(places, claude, env, repo):
-    write_settings(places, advisorModel="opus")
-    claude_cli.set_advisor(places, repo, claude, env, "yes")
-    places.claude_user_settings.write_text(json.dumps(settings(places) | {"theme": "light"}), encoding="utf-8")
-    assert claude_cli.restore(places) == "restored"
-    assert settings(places) == {"advisorModel": "opus", "theme": "light"}
-    assert claude_cli.restore(places) == "no-backup"
-
-
-def test_switch_back_drops_a_key_the_developer_never_had(places, claude, env, repo):
-    write_settings(places, model="sonnet")
-    claude_cli.set_advisor(places, repo, claude, env, "yes")
-    assert claude_cli.restore(places) == "restored" and settings(places) == {"model": "sonnet"}
-
-
-def test_the_advisor_step_writes_nothing_for_codex(places, claude, env, repo):
-    claude_cli.set_advisor(places, repo, claude, env, "yes")
+def test_the_cleanup_writes_nothing_for_codex(places):
+    write_settings(places, advisorModel="fable")
+    seed(places, answer="consent-done", backup="absent")
+    claude_cli.remove_advisor(places)
     assert not places.codex_dir.exists()
-
-
-def test_the_verbs_answer_through_main(places, claude, env, repo, capsys):
-    system = setup.System(run=claude, windows=False, is_terminal=lambda: True)
-    assert setup.main(["advisor", "--repo", str(repo)], env=env, system=system) == 2
-    assert setup.main(["advisor", "--answer", "yes", "--repo", str(repo)], env=env, system=system) == 0
-    capsys.readouterr()
-    assert setup.main(["status", "--repo", str(repo)], env=env, system=system) == 0
-    assert json.loads(capsys.readouterr().out)["advisor"] == "consent"
