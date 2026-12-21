@@ -4,6 +4,8 @@
 `open` writes the tooltip block into the page first; `open --plain` opens the file as it is.
 A reply to the page comes from a file only (`--agent-reply-file`): no reply text crosses a command line.
 A server the host starts outlives this process; a killed process takes the host command down.
+The host runs in the home folder, with absolute paths: the server it starts keeps that folder as its own,
+and a worktree held that way cannot be removed.
 
 Exit codes of the launcher itself (nothing upstream ran). Each one leads to the Markdown fallback:
     64   refused: an operation or argument outside the grammar, a missing or non-HTML page,
@@ -236,7 +238,7 @@ def parent_of(pid: int) -> int | None:
         kernel.CloseHandle(process)
 
 
-def start_batch(command: list[str], **streams):
+def start_batch(command: list[str], **options):
     """`.cmd` path: run cmd.exe suspended in a watch job that reports each new process, bind every
     process cmd.exe starts to the lifetime job as its notice arrives, then resume cmd.exe.
 
@@ -258,7 +260,7 @@ def start_batch(command: list[str], **streams):
     port = checked(kernel.CreateIoCompletionPort(wintypes.HANDLE(-1), None, 0, 1), "completion port")
     link = Port(key=None, port=port)
     checked(kernel.SetInformationJobObject(watch, 7, ctypes.byref(link), ctypes.sizeof(link)), "watch job notice")
-    child = subprocess.Popen(command, creationflags=0x4, **streams)  # CREATE_SUSPENDED
+    child = subprocess.Popen(command, creationflags=0x4, **options)  # CREATE_SUSPENDED
     handle = int(child._handle)
     if not (kernel.AssignProcessToJobObject(watch, handle) and kernel.AssignProcessToJobObject(lifetime, handle)):
         error = ctypes.get_last_error()
@@ -278,11 +280,25 @@ def start_batch(command: list[str], **streams):
     return child, (lifetime, watch, port)
 
 
-def _spawn(command: list[str], **streams):
+def host_folder() -> str:
+    """The folder the host and its shared server run in: no worktree, and nothing gc removes."""
+    return str(Path.home())
+
+
+def _absolute(argv: list[str]) -> list[str]:
+    """`argv` with its page and its `--agent-reply-file` value absolute, against the caller's folder."""
+    out = [argv[0], os.path.abspath(argv[1]), *argv[2:]]
+    if "--agent-reply-file" in out[2:-1]:
+        at = out.index("--agent-reply-file", 2) + 1
+        out[at] = os.path.abspath(out[at])
+    return out
+
+
+def _spawn(command: list[str], **options):
     """The child and whatever keeps its lifetime job open; Unbound when a `.cmd` cannot be bound."""
     if command[0].lower().endswith((".cmd", ".bat")):
-        return start_batch(command, **streams)
-    child = subprocess.Popen(command, **streams)
+        return start_batch(command, **options)
+    child = subprocess.Popen(command, **options)
     return child, bind_child_lifetime(child.pid)
 
 
@@ -299,6 +315,7 @@ def run(argv: list[str]) -> tuple[int, str]:
     argv, plain = _plain(argv)
     try:
         target = plan(argv)
+        argv = _absolute(argv)
         command = upstream(argv[1:] if argv[0] == "open" else argv)
     except Refused as problem:
         return 64, f"refused: {problem}"
@@ -311,7 +328,8 @@ def run(argv: list[str]) -> tuple[int, str]:
             return 65, str(problem)
     with tempfile.TemporaryFile() as out:
         try:
-            child, jobs = _spawn(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL)  # noqa: F841
+            child, jobs = _spawn(command, cwd=host_folder(), stdin=subprocess.DEVNULL, stdout=out,  # noqa: F841
+                                 stderr=subprocess.DEVNULL)
         except Unbound as problem:
             return 69, f"refused to run the batch shim: {problem}"
         try:

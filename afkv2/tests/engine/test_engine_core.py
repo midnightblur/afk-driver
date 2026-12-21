@@ -1110,6 +1110,19 @@ def test_exit_69_when_the_batch_path_cannot_be_bound(tmp_path, monkeypatch):
     assert launcher.run(["end", "p.html"])[0] == 69
 
 
+def test_the_batch_path_runs_the_host_in_the_home_folder(tmp_path, monkeypatch):
+    seen = {}
+
+    def batch(command, **options):
+        seen.update(command=command, cwd=options.get("cwd"))
+        raise launcher.Unbound("recorded")
+    monkeypatch.setattr(launcher, "upstream", lambda args: ["x.cmd", *args])
+    monkeypatch.setattr(launcher, "start_batch", batch)
+    monkeypatch.chdir(tmp_path)
+    launcher.run(["end", "p.html"])
+    assert seen == {"command": ["x.cmd", "end", str(tmp_path / "p.html")], "cwd": str(Path.home())}
+
+
 def fake_host_script(tmp_path, body):
     script = tmp_path / "fake_host.py"
     script.write_text(body, "utf-8")
