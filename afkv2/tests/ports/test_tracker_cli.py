@@ -42,7 +42,7 @@ def reader(tmp_path, monkeypatch):
 def test_the_verb_set_is_exactly_the_contract():
     assert set(cli.VERBS) == {"issue-get", "issue-search", "md-to-adf", "adf-text", "attachment-list",
                               "attachment-put", "attachment-delete", "description-put", "block-text", "comment-put",
-                              "meeting-comments", "meeting-comment-put"}
+                              "link-put", "meeting-comments", "meeting-comment-put"}
 
 
 @pytest.mark.parametrize("verb", ["create", "transition", "comment", "tracker_create", "tracker_transition",
@@ -59,6 +59,14 @@ def test_no_write_function_for_create_or_transition_exists_and_the_comment_write
             assert not hasattr(owner, name)
     assert [name for name in dir(jira) if "comment" in name and callable(getattr(jira, name))
             and not name.startswith("_")] == ["comment_put", "meeting_comment_put", "meeting_comments"]
+
+
+@pytest.mark.parametrize("kind, module", [("jira", jira), ("github-issues", github_issues)])
+def test_link_put_goes_to_the_tracker_of_the_kind(capsys, monkeypatch, kind, module):
+    seen = []
+    monkeypatch.setattr(module, "link_put", lambda payload: seen.append(payload) or {"ok": True, "link_id": "1"})
+    code, answer = call(capsys, "link-put", json.dumps({"key": "7", "tracker": kind}))
+    assert code == 0 and answer["link_id"] == "1" and seen[0]["key"] == "7"
 
 
 @pytest.mark.parametrize("kind, module", [("jira", jira), ("github-issues", github_issues)])

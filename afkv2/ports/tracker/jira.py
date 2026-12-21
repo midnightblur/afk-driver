@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from typing import NamedTuple
 
-from . import adf, meeting, proof, v1_facts
+from . import adf, change_link, meeting, proof, v1_facts
 from .envelope import Refusal, code_for_status, need, ok
 
 TIMEOUT_SECONDS = 60
@@ -176,6 +176,17 @@ class Jira:
         body = json.dumps({"body": document}).encode()
         self._req("PUT", f"/rest/api/3/issue/{_segment(key)}/comment/{_segment(comment_id)}", data=body,
                   headers={"Content-Type": "application/json"})
+
+    def put_remote_link(self, key, url, title):
+        """(created, link id). Jira matches the globalId: the same url updates its link, and sets null each field not sent."""
+        body = json.dumps({"globalId": url, "object": {"url": url, "title": title}}).encode()
+        answer = self._req("POST", f"/rest/api/3/issue/{_segment(key)}/remotelink", data=body,
+                           headers={"Content-Type": "application/json"})
+        created = getattr(answer, "status", None) == 201
+        data = json.loads(answer.read())
+        if not (isinstance(data, dict) and data.get("id") is not None):
+            raise ValueError("the remote link answer names no link id")
+        return created, str(data["id"])
 
     def myself(self):
         """The account of the credentials."""
@@ -597,6 +608,14 @@ def comment_put(payload):
     names, media_ids = _attach_pictures(jira, key, paths, receipt)
     comment_id = jira.post_comment(key, _comment_document(body, media_ids))
     return ok(comment_id=comment_id, url=_comment_url(jira, key, comment_id), attached=names, posted=True)
+
+
+@_rest
+def link_put(payload):
+    key, url, title = change_link.request(payload)
+    jira = client()
+    created, link_id = jira.put_remote_link(key, url, title)
+    return ok(link_id=link_id, url=f"{jira.base}/browse/{_segment(key)}", posted=created)
 
 
 _INLINE = {"text", "hardBreak", "mention", "emoji", "inlineCard", "date", "status", "placeholder"}
