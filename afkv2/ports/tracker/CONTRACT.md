@@ -18,13 +18,14 @@ Exit 0 is ok. Exit 1 is a refusal. Exit 2 is unreadable input (`bad-payload`, `u
 | `attachment-delete` | `id` | `id, filename, deleted`; when Jira no longer has it, `deleted` is false and `filename` is null | Jira |
 | `description-put` | Jira: `key, adf, expect_hash, receipt, preview`; optional `whole` (true: `adf` becomes the whole description, with no block lines). GitHub: `key, markdown, expect_hash, receipt, preview`; optional `whole` (true: `markdown` becomes the whole body, with no block lines), `tracker`, `repo` | `key, replaced, block`; `replaced` is `afkv2`, `v1` (Jira only), or null for a first publish or a `whole` write over a body with no block | both |
 | `comment-put` | `key, body, pictures, receipt`; optional `tracker`, `repo` | `comment_id, url, attached, posted`; `posted` is false when a comment with the receipt already exists, and `attached` is then empty | both |
+| `link-put` | `key, url` (the change), `title`; optional `tracker`, `repo` | `link_id, url, posted`. Jira: 1 remote link with the change url as its `globalId`; `url` is the ticket. GitHub: 1 comment that starts `afkv2 change <url>`; `url` is the comment. `posted` is false when the ticket holds the link already: Jira then writes the title again | both |
 | `block-text` | `markdown` | `block_text`: the GitHub canonical form | GitHub |
 | `meeting-comments` | `key`; optional `tracker`, `repo` | `comments`: one `{title, comment_id, comment_hash, own, url, created, text}` per meeting comment, oldest meeting first: by the date of the title, then by `created`. GitHub reads every page of the REST comment list | both |
 | `meeting-comment-put` | `key, title, receipt, expect_hash` (may be null) and Jira `adf` (the expand content) or GitHub `markdown`; optional `tracker`, `repo` | `comment_id, url, action, comment_hash`; `action` is `posted`, `edited` or `unchanged` | both |
 
-The port has no create or transition verb. Its comment verbs are `comment-put` (the proof comment) and `meeting-comment-put`.
+The port has no create or transition verb. Its comment verbs are `comment-put` (the proof comment) and `meeting-comment-put`. `link-put` adds the link of a change to its ticket.
 
-`issue-get`, `issue-search`, `description-put`, `comment-put`, `meeting-comments` and `meeting-comment-put` take the kind from the payload `tracker`, then from `tracker.kind` in the answer of `afkv2/scripts/afkv2_config.py read`. The kinds are `jira` and `github-issues`. Without a payload `tracker` and `repo`, `repo` comes from `tracker.repo` in the same answer. A GitHub key that names another repository than `repo` refuses `bad-payload`.
+`issue-get`, `issue-search`, `description-put`, `comment-put`, `link-put`, `meeting-comments` and `meeting-comment-put` take the kind from the payload `tracker`, then from `tracker.kind` in the answer of `afkv2/scripts/afkv2_config.py read`. The kinds are `jira` and `github-issues`. Without a payload `tracker` and `repo`, `repo` comes from `tracker.repo` in the same answer. A GitHub key that names another repository than `repo` refuses `bad-payload`.
 
 ## The publish contract
 

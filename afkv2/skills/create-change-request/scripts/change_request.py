@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ci_watch import (  # noqa: E402
-    Refusal, call_forge, change_ref, envelope, error_of, forge_answer, gate_record, need, ok, passed_on, refusal_of, shell,
+    Refusal, call_forge, call_tracker, change_ref, envelope, error_of, forge_answer, gate_record, need, ok, passed_on, refusal_of, shell,
     write_parts)
 
 ROLES = ("assignee", "reviewer")
@@ -180,17 +180,40 @@ def _refuse_another_target(payload, view):
         raise Refusal("target-differs", f"change {view['id']} targets {view['target']}, not {payload['target']}", target=view["target"])
 
 
+def _ticket(payload):
+    ticket = payload.get("ticket")
+    if ticket is not None and not _is_text(ticket):
+        raise _bad(f"`ticket` must be a ticket key, not {ticket!r}")
+    return ticket.strip() if ticket else None
+
+
+def _link_ticket(ticket, answer, title):
+    """Add the change url to its ticket. The change exists already, so a failed link is an answer field, not a refusal."""
+    if not answer.get("url"):
+        return {"key": ticket, "linked": False, "code": "no-url", "reason": f"the forge gave no url for change {answer['id']}"}
+    reply = call_tracker("link-put", {"key": ticket, "url": answer["url"], "title": title or f"Change {answer['id']}"})
+    if reply.get("ok"):
+        return {"key": ticket, "linked": True, "posted": bool(reply.get("posted")), "url": reply.get("url") or ""}
+    error = error_of(reply)
+    return {"key": ticket, "linked": False, "code": error.get("code") or "command-failed",
+            "reason": error.get("reason") or "tracker link-put gave no reason"}
+
+
 def open_change(payload):
-    """Create the Draft change of the branch, or write the description of its open change."""
+    """Create the Draft change of the branch, or write the description of its open change; then link it from its ticket."""
     body = build_body(payload)
+    ticket = _ticket(payload)
     view = _existing(payload)
     if view is None:
         answer = _create(payload, body)
+        title = payload["title"].strip()
     else:
         _refuse_another_target(payload, view)
         forge_answer("change-update-body", payload, id=view["id"], body=body)
         answer = ok(id=view["id"], url=view.get("url") or "", draft=bool(view.get("draft")), created=False)
+        title = view.get("title")
     write_parts(str(answer["id"]), _proofs(payload), _found(payload))
+    answer["ticket_link"] = _link_ticket(ticket, answer, title) if ticket else None
     return answer
 
 

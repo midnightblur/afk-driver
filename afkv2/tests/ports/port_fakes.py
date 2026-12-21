@@ -11,8 +11,9 @@ PORTS = Path(__file__).resolve().parents[2] / "ports"
 
 
 class FakeResp:
-    def __init__(self, body=b"", location=None):
+    def __init__(self, body=b"", location=None, status=200):
         self._body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.status = status
         self.headers = {"Location": location} if location is not None else {}
 
     def read(self):

@@ -1,5 +1,5 @@
-"""GitHub issues through gh: reads ported from v1, the managed PRD block of the issue body, comment-put and the
-meeting comments."""
+"""GitHub issues through gh: reads ported from v1, the managed PRD block of the issue body, comment-put, link-put and
+the meeting comments."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import json
 import re
 from urllib.parse import urlparse
 
-from . import meeting, proof, shell
+from . import change_link, meeting, proof, shell
 from .envelope import Refusal, need, ok
 from .jira import preview_for
 
@@ -227,12 +227,19 @@ def _comment_id(url, fallback=None):
     return found.group(1) if found else fallback
 
 
-def _existing(repo, number, receipt):
+def _first_comment(repo, number, first_line):
+    """The first comment of the issue whose first line is `first_line`, or None."""
     data = shell.json_answer("gh", ["issue", "view", number, *_repo_args(repo), "--json", "comments"])
     comments = data.get("comments") if isinstance(data, dict) else None
     if not isinstance(comments, list):
         raise Refusal("bad-answer", "gh issue view answered no comment list")
-    return next((item for item in comments if isinstance(item, dict) and proof.holds_receipt(item.get("body"), receipt)), None)
+    return next((item for item in comments if isinstance(item, dict) and proof.first_line(item.get("body")) == first_line), None)
+
+
+def _posted_url(output):
+    """gh issue comment prints the url of the new comment on its last line."""
+    lines = output.strip().splitlines()
+    return lines[-1].strip() if lines else ""
 
 
 def _attach_arg(path):
@@ -246,15 +253,27 @@ def comment_put(payload):
     _check_files(paths)
     _check_gh()
     _check_repo(repo)
-    found = _existing(repo, number, receipt)
+    found = _first_comment(repo, number, proof.FIRST_LINE + receipt)
     if found:
         return ok(comment_id=_comment_id(found.get("url"), found.get("id")), url=found.get("url"), attached=[], posted=False)
     args = ["issue", "comment", number, *_repo_args(repo), "--body-file", "-"]
     for path in paths:
         args += ["--attach", _attach_arg(path)]
-    url = shell.checked("gh", args, stdin_text=body).strip().splitlines()
-    url = url[-1].strip() if url else ""
+    url = _posted_url(shell.checked("gh", args, stdin_text=body))
     return ok(comment_id=_comment_id(url), url=url, attached=[path.name for path in paths], posted=True)
+
+
+def link_put(payload):
+    """GitHub issues have no link object: 1 comment per change url, found again by its first line."""
+    key, url, title = change_link.request(payload)
+    repo, number = _repo_and_number({**payload, "key": key})
+    first_line = change_link.marker(url)
+    found = _first_comment(repo, number, first_line)
+    if found:
+        return ok(link_id=_comment_id(found.get("url"), found.get("id")), url=found.get("url"), posted=False)
+    posted = _posted_url(shell.checked("gh", ["issue", "comment", number, *_repo_args(repo), "--body-file", "-"],
+                                       stdin_text=f"{first_line}\n\n{title}\n"))
+    return ok(link_id=_comment_id(posted), url=posted, posted=True)
 
 
 def _meeting_parts(body):

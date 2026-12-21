@@ -15,7 +15,7 @@ The skill ends at Ready and the offer of gc. A human merges the change.
 | change id | the invocation; else the `id` in the answer of `open`. Give the same form in each command: a url and a number read as 2 watches |
 | plan folder, which holds the subtask contracts | the invocation, with the full path in the worktree of the run branch. A change with no plan has none |
 | gate record | the invocation: the `path` that the end gate or the small lane answered. Ship needs it, except for a plan with no `> Rules: 2` line |
-| ticket key | the invocation; else the parent ticket of the plan. None: the proof comment goes on the change |
+| ticket key | the invocation; else the parent ticket of the plan. None: the change gets no ticket link, and the proof comment goes on the change |
 
 ## The commands
 
@@ -38,7 +38,9 @@ Run this when the branch has its first commits, and again at ship.
    | `mergeability` | the case that this change can merge now: the merge facts, what it can break, and how to undo it |
    | `self_critique` | one pass, one text: read `git diff <target>...HEAD` and the parts as the reviewer. Name the weakest point. Fix what costs little, and write what stays |
 
-4. **Open.** `open` with the parts; for a new change also `title` and `target`. Done when the answer holds `id`. `created: true` is a new Draft change. `created: false` wrote the description of the branch's open change; `draft: false` before ship means a change is open for review too early: report it to the developer.
+4. **Open.** `open` with the parts, and `ticket` when the ticket key is known; for a new change also `title` and `target`. Done when the answer holds `id`. `created: true` is a new Draft change. `created: false` wrote the description of the branch's open change; `draft: false` before ship means a change is open for review too early: report it to the developer.
+
+`ticket_link` of the answer: after each open with `ticket`, the tracker's `link-put` adds the change url to the ticket, with no ship mark. It is null with no `ticket`. `linked: true` is done; `posted: false` means the ticket held the link already. `linked: false` names `code` and `reason`, and the change is still open: report the reason to the developer in 1 line; the next `open` tries again.
 
 `open` replaces the whole description. A person's note goes in a comment. The title, the target, the assignee and the reviewers are set only when the change is created. `open` keeps the proof lines and found bugs it wrote in the git folder: `mark-ready` checks those.
 
