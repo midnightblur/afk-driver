@@ -848,35 +848,22 @@ def test_check_reads_only_the_plugin_tree_never_a_spec_folder_outside_it(tree, c
         assert any(p.startswith(f"{name}:") for p in problems), problems
 
 
-def test_codex_marketplace_lists_afkv2_beside_the_v1_plugin():
+def test_codex_marketplace_lists_only_afkv2():
     marketplace = json.loads((PLUGIN.parent / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
-    entries = {entry["name"]: entry for entry in marketplace["plugins"]}
-    policy = {"installation": "AVAILABLE", "authentication": "ON_USE"}
-    assert entries[V1] == {
-        "name": V1,
-        "source": {"source": "local", "path": "./"},
-        "policy": policy,
-        "category": "Developer Tools",
-    }
-    assert entries["afkv2"] == {
+    assert marketplace["plugins"] == [{
         "name": "afkv2",
         "source": {"source": "local", "path": "./afkv2"},
-        "policy": policy,
+        "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
         "category": "Developer Tools",
-    }
+    }]
 
 
-def test_marketplace_lists_afkv2_beside_the_v1_plugin():
+def test_marketplace_lists_only_afkv2_at_the_manifest_version():
     marketplace = json.loads((PLUGIN.parent / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
-    entries = {entry["name"]: entry for entry in marketplace["plugins"]}
-    v1_manifest = json.loads((PLUGIN.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    assert entries[V1] == {
-        "name": V1,
-        "source": "./",
-        "version": v1_manifest["version"],
-        "description": v1_manifest["description"],
-    }
-    assert entries["afkv2"]["source"] == "./afkv2"
+    assert [entry["name"] for entry in marketplace["plugins"]] == ["afkv2"]
+    entry = marketplace["plugins"][0]
+    assert entry["source"] == "./afkv2"
     for manifest in plugin_check.MANIFESTS:
         data = json.loads((PLUGIN / manifest).read_text(encoding="utf-8"))
-        assert data["version"] == entries["afkv2"]["version"]
+        assert data["version"] == entry["version"]
+        assert data["description"] == entry["description"]
