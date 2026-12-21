@@ -8,7 +8,7 @@
     {
       "name": "afkv2",
       "source": "./afkv2",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "description": "AFK 2.0: a ticket-to-change workflow for Claude Code and Codex CLI, with the core behaviors loaded by a session-start hook."
     }
   ]

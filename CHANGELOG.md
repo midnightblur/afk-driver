@@ -12,6 +12,12 @@ release page.
 
 The 1.x history of the retired `afk` plugin is in `CHANGELOG.md` on the branch `v1`.
 
+## [2.0.1] - 2026-12-21
+
+### Fixed
+
+- `/afkv2:explain`: its description now names the skill, what it does and when to use it.
+
 ## [2.0.0] - 2026-12-21
 
 First stable release of afkv2, the rewrite of AFK. It replaces the `afk` 1.x plugin.
