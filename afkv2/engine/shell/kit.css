@@ -1,0 +1,431 @@
+/* Inlined into every rendered page, never fetched. Dark-first; `data-theme="light"` on <html> paints the light set.
+ * One fixed semantic colour set, each colour paired with a text or shape cue. */
+
+:root {
+  color-scheme: dark;
+  --bg: #14161a;
+  --surface: #1c1f26;
+  --surface-2: #23272f;
+  --line: #333944;
+  --fg: #e6e9ef;
+  --fg-dim: #a7b0be;
+  --settled: #4ade80;
+  --open: #fbbf24;
+  --blocked: #f87171;
+  --neutral: #94a3b8;
+  --accent: #7dd3fc;
+  --focus: #7dd3fc;
+  /* YOU: one fixed strong colour; a value set colours by position, an ordered set from --afkv2-scale. */
+  --afkv2-you: #f472b6;
+  --afkv2-scale: #a78bfa;
+  --afkv2-set-1: #60a5fa;
+  --afkv2-set-2: #34d399;
+  --afkv2-set-3: #fbbf24;
+  --afkv2-set-4: #f87171;
+  --afkv2-set-5: #a78bfa;
+  --afkv2-set-6: #22d3ee;
+  --afkv2-set-7: #fb923c;
+  --afkv2-set-8: #a3e635;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fbfbfd;
+  --surface: #ffffff;
+  --surface-2: #f2f4f8;
+  --line: #d8dde6;
+  --fg: #14161a;
+  --fg-dim: #545c6a;
+  --settled: #15803d;
+  --open: #b45309;
+  --blocked: #b91c1c;
+  --neutral: #52606d;
+  --accent: #0369a1;
+  --focus: #0369a1;
+  --afkv2-you: #be185d;
+  --afkv2-scale: #6d28d9;
+  --afkv2-set-1: #1d4ed8;
+  --afkv2-set-2: #047857;
+  --afkv2-set-3: #b45309;
+  --afkv2-set-4: #b91c1c;
+  --afkv2-set-5: #6d28d9;
+  --afkv2-set-6: #0e7490;
+  --afkv2-set-7: #c2410c;
+  --afkv2-set-8: #4d7c0f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 1.5rem 1.5rem 7rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.afkv2-page { max-width: 62rem; margin: 0 auto; }
+
+.afkv2-title { margin: 0 0 1.25rem; font-size: 1.35rem; overflow-wrap: anywhere; }
+
+h2, h3, h4 { line-height: 1.3; }
+
+/* No bare h4 rule: card headings are h4. Style headings by class, never by level. */
+
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+       font-size: .88em; background: var(--surface-2); padding: .1em .35em;
+       border-radius: 3px; }
+
+a { color: var(--accent); }
+
+/* --- sections ---------------------------------------------------------- */
+
+.afkv2-section { margin: 2rem 0; }
+.afkv2-section > h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
+
+.afkv2-round {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--afkv2-round, var(--open));
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 1.1rem 1.25rem;
+  margin: 1.5rem 0;
+}
+.afkv2-round > .afkv2-h { margin: 0 0 .75rem; font-size: 1.1rem; }
+
+.afkv2-round-header { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
+.afkv2-where { margin: 0; font-weight: 600; }
+.afkv2-settled-last, .afkv2-next p { margin: .25rem 0; color: var(--fg-dim); }
+.afkv2-next { margin-top: .75rem; }
+
+.afkv2-cards { display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem; }
+
+/* --- cards ------------------------------------------------------------- */
+
+.afkv2-card {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--neutral);
+  border-radius: 6px;
+  background: var(--surface-2);
+  padding: .85rem 1rem;
+}
+.afkv2-card-body > .afkv2-h { margin: 0 0 .5rem; font-size: 1rem; font-weight: 700;
+                     letter-spacing: normal; text-transform: none; color: var(--fg); }
+.afkv2-card--decided { border-left-color: var(--accent); }
+.afkv2-card--debate { border-left-color: var(--open); }
+.afkv2-card--confirm { border-left-color: var(--open); }
+.afkv2-card--signoff { border-left-color: var(--blocked); }
+.afkv2-card--settled { border-left-color: var(--settled); }
+.afkv2-card[data-afkv2-state="blocked"] { border-left-color: var(--blocked); }
+
+/* The session rail collapses a card by adding this class; only the heading,
+ * which is always the first child of the card body, stays visible. */
+.afkv2-card.afkv2-collapsed > *:not(.afkv2-card-body),
+.afkv2-card.afkv2-collapsed > .afkv2-card-body > *:not(.afkv2-h) { display: none; }
+
+.afkv2-fields { margin: .5rem 0 0; }
+.afkv2-fields dt { font-size: .78rem; letter-spacing: .05em; text-transform: uppercase;
+                 color: var(--fg-dim); margin-top: .6rem; }
+.afkv2-fields dd { margin: .15rem 0 0; }
+.afkv2-fields ul { margin: .15rem 0; padding-left: 1.1rem; }
+
+.afkv2-context { margin: 0 0 .6rem; }
+.afkv2-context + .afkv2-context { margin-top: -.2rem; }
+.afkv2-why-beat { margin: 0 0 .35rem; }
+.afkv2-third { color: var(--accent); }
+.afkv2-undecided { color: var(--fg-dim); }
+.afkv2-hl { color: var(--blocked); font-family: ui-monospace, monospace; }
+
+.afkv2-degraded {
+  margin: 0 0 .5rem;
+  padding: .5rem .65rem;
+  border: 1px dashed var(--open);
+  border-radius: 4px;
+  color: var(--open);
+}
+
+/* --- option grid ------------------------------------------------------- */
+
+.afkv2-grid-wrap { overflow-x: auto; margin: .5rem 0; }
+.afkv2-grid { border-collapse: collapse; width: 100%; font-size: .92rem; }
+.afkv2-grid caption { text-align: left; color: var(--fg-dim); padding-bottom: .3rem; }
+.afkv2-grid th, .afkv2-grid td {
+  border: 1px solid var(--line); padding: .4rem .55rem; text-align: left;
+  vertical-align: top; white-space: pre-wrap;
+}
+.afkv2-grid thead th { background: var(--surface); }
+.afkv2-rec { color: var(--accent); font-weight: 600; font-size: .75rem; }
+
+/* --- answer surface ---------------------------------------------------- */
+
+.afkv2-answer { margin-top: .85rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+
+.afkv2-choice { border: 0; margin: 0; padding: 0; }
+/* `display: block` takes the legend out of the fieldset's border-anchored slot,
+ * where its box overlaps the first option row and trips the layout audit. */
+.afkv2-choice { display: flow-root; }
+.afkv2-choice legend { display: block; width: 100%; float: none;
+                     margin: 0 0 .3rem;
+                     font-size: .78rem; letter-spacing: .05em; text-transform: uppercase;
+                     color: var(--fg-dim); padding: 0; }
+/* The marks of a card stand on one line; a long option label wraps to the next. */
+.afkv2-opt { display: inline-flex; gap: .4rem; align-items: flex-start; padding: .2rem 0; margin-right: 1.25rem; cursor: pointer; }
+.afkv2-opt input { margin-top: .25rem; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* --- copy bar: the fallback without lavish ------------------------------ */
+
+.afkv2-copy { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap;
+              margin-top: 1rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+.afkv2-copy-hint { flex: 1 1 100%; margin: 0; color: var(--fg-dim); font-size: .88rem; }
+.afkv2-copy button {
+  font: inherit; padding: .35rem .8rem; border-radius: 5px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); cursor: pointer;
+}
+.afkv2-copy-status { color: var(--fg-dim); font-size: .88rem; }
+
+/* --- rounds: each round has its own colour ------------------------------ */
+
+.afkv2-round-past { margin: 1.5rem 0; }
+.afkv2-maps:empty, .afkv2-notes-replies:empty { display: none; }
+.afkv2-section-h { margin: 1.5rem 0 .75rem; font-size: 1.05rem; }
+
+.afkv2-round-chip {
+  display: inline-block; padding: .05rem .45rem; border-radius: 999px;
+  background: var(--afkv2-round, var(--accent)); color: #111418;
+  font: 700 .75rem/1.5 ui-monospace, monospace;
+}
+
+/* --- round banner ------------------------------------------------------- */
+
+.afkv2-banner {
+  margin: 0 0 1rem; padding: .85rem 1rem; border: 1px solid var(--line);
+  border-top: 4px solid var(--afkv2-round, var(--accent)); border-radius: 6px;
+  background: var(--surface);
+}
+.afkv2-banner > h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+/* The 3 lists stack; a window wide enough for 3 columns sets them side by side. What changed spans them. */
+.afkv2-banner-lists { display: grid; gap: .75rem 1.25rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) {
+  .afkv2-banner-lists { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.afkv2-banner-changed { grid-column: 1 / -1; }
+.afkv2-banner-list > h3 {
+  margin: 0 0 .2rem; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-dim);
+}
+.afkv2-banner-list ul { margin: 0; padding-left: 1.1rem; }
+.afkv2-none { margin: 0; color: var(--fg-dim); }
+
+/* --- what changed this round: the round mark at the edge of each changed element -- */
+
+/* An element that shows the words after its title (afkv2-changed) needs no edge; any other changed element keeps it. */
+[data-afkv2-fresh]:not(:has(.afkv2-changed)) { box-shadow: -6px 0 0 0 var(--open); }
+.afkv2-changed {
+  display: inline-block; padding: 0 .45rem; border: 1px solid var(--open); border-radius: 999px;
+  font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--open);
+}
+
+/* --- what changed in a card that carries an earlier card (shell/card_diff.py) --- */
+
+.afkv2-diff-line { margin: 0 0 .5rem; font-size: .85rem; color: var(--fg-dim); }
+mark.afkv2-new {
+  background: color-mix(in srgb, var(--open) 24%, transparent); color: inherit;
+  border-radius: 2px; padding: 0 .1em;
+  /* A note on the text lands on its holder: the mark adds no level to the note's element. */
+  pointer-events: none;
+}
+mark.afkv2-new * { pointer-events: auto; }
+[data-afkv2-new="1"] {
+  outline: 2px solid color-mix(in srgb, var(--open) 60%, transparent); outline-offset: 2px;
+}
+
+/* --- back after a jump: the rail holds the button; without a rail it floats at the top left --- */
+
+body > #afkv2-back {
+  position: fixed; top: 10px; left: 10px; z-index: 2147483645;
+  background: #111827; color: #f3f4f6; border: 1px solid rgba(255,255,255,.25);
+  border-radius: 6px; padding: 5px 10px; cursor: pointer; font: 12.5px/1.4 system-ui, sans-serif;
+}
+#afkv2-back[hidden] { display: none; }
+
+/* --- card additions ----------------------------------------------------- */
+
+.afkv2-card { border-left-color: var(--afkv2-round, var(--neutral)); }
+.afkv2-card[data-afkv2-state="settled"] { border-left-color: var(--settled); }
+.afkv2-state { font-size: .72rem; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-dim); }
+.afkv2-state--open { color: var(--open); }
+.afkv2-state--blocked { color: var(--blocked); }
+.afkv2-state--settled_by_mark, .afkv2-state--settled_by_note { color: var(--settled); }
+.afkv2-settled { margin: 0 0 .5rem; color: var(--fg-dim); }
+.afkv2-settled--note { color: var(--settled); font-style: italic; }
+.afkv2-body > :first-child { margin-top: 0; }
+.afkv2-text > p { margin: 0 0 .4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.afkv2-children { margin: .25rem 0; }
+.afkv2-card .afkv2-h { display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; }
+
+/* --- readable cards: a title, short lines, space between blocks, folds --- */
+
+.afkv2-card-title { font-size: 1.05rem; }
+.afkv2-kind { padding: 0 .45rem; border: 1px solid var(--line); border-radius: 999px;
+              font-size: .72rem; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-dim); }
+.afkv2-card-id { margin-left: auto; font: 400 .72rem ui-monospace, monospace; color: var(--fg-dim); }
+.afkv2-body .afkv2-text > p, .afkv2-md > p, .afkv2-md > ul, .afkv2-settled { max-width: 75ch; }
+.afkv2-body > * + *, .afkv2-children > * + *, .afkv2-fold-body > * + * { margin-top: .75rem; }
+.afkv2-md > p, .afkv2-md > ul { margin: 0 0 .6rem; overflow-wrap: anywhere; }
+.afkv2-md > ul { padding-left: 1.2rem; }
+.afkv2-md > :last-child { margin-bottom: 0; }
+.afkv2-fold > summary { cursor: pointer; color: var(--accent); }
+.afkv2-fold[open] > summary { margin-bottom: .5rem; }
+
+/* --- chip and styled text: 4 semantic tones, never colour alone ---------- */
+
+.afkv2-chip {
+  display: inline-block; margin: .1rem .25rem .1rem 0; padding: .05rem .5rem; border-radius: 999px;
+  border: 1px solid var(--line); font-size: .85rem;
+}
+.afkv2-tone--removed { color: var(--blocked); text-decoration: line-through; }
+.afkv2-chip.afkv2-tone--removed { border-color: var(--blocked); }
+.afkv2-tone--kept { color: var(--neutral); }
+.afkv2-chip.afkv2-tone--kept { background: var(--surface); }
+.afkv2-tone--new { color: var(--accent); }
+.afkv2-chip.afkv2-tone--new { border-color: var(--accent); background: var(--surface-2); }
+.afkv2-tone--proposed { color: var(--fg); }
+.afkv2-chip.afkv2-tone--proposed { border-style: dashed; }
+.afkv2-text.afkv2-tone--proposed { border: 1px dashed var(--line); border-radius: 4px; padding: .25rem .5rem; }
+/* State and certainty tones: a chip only; each has its own colour, border and symbol (afkv2-chip-mark). */
+.afkv2-chip-mark { margin-right: .3em; font-weight: 700; }
+.afkv2-chip.afkv2-tone--open { color: var(--open); border-color: var(--open); }
+.afkv2-chip.afkv2-tone--blocked { color: var(--blocked); border-color: var(--blocked); background: var(--surface-2); }
+.afkv2-chip.afkv2-tone--settled { color: var(--settled); border-color: var(--settled); }
+.afkv2-chip.afkv2-tone--measured { color: var(--accent); border-color: var(--accent); }
+.afkv2-chip.afkv2-tone--inferred { color: var(--fg); border-style: dashed; border-color: var(--accent); }
+.afkv2-chip.afkv2-tone--estimated { color: var(--fg); border-style: dotted; border-color: var(--neutral); }
+.afkv2-chip.afkv2-tone--unverified { color: var(--open); border-style: dashed; border-color: var(--open); }
+.afkv2-chip.afkv2-tone--you { color: var(--afkv2-you); border-color: var(--afkv2-you); font-weight: 700; }
+/* A value chip: its word on a tint of its value's colour, a border in that colour. */
+.afkv2-chip.afkv2-value { --value-tint: var(--afkv2-value, var(--neutral)); color: var(--fg); border-color: var(--value-tint);
+  background: color-mix(in srgb, var(--value-tint) 22%, var(--surface)); }
+/* A sequence message's tone: its word after the text; a removed message's line is dashed. */
+.afkv2-seq-tone { margin-left: .35em; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
+.afkv2-seq-msg.afkv2-tone--removed .afkv2-seq-line { border-top-style: dashed; border-top-color: var(--blocked); }
+.afkv2-seq-msg.afkv2-tone--new .afkv2-seq-line { border-top-color: var(--accent); }
+/* A human act on a diagram part: a YOU badge in the YOU colour at the top right. A part with a tip shows it on hover. */
+.afkv2-you { position: relative; }
+.afkv2-you::before {
+  content: "YOU"; position: absolute; top: -.55rem; right: .35rem; padding: 0 .3rem; border-radius: 3px;
+  background: var(--afkv2-you); color: var(--bg); font: 700 .62rem/1.3 system-ui, sans-serif; letter-spacing: .05em;
+}
+.afkv2-box.afkv2-you, .afkv2-run-step.afkv2-you { border-color: var(--afkv2-you); }
+.afkv2-box.afkv2-you { position: absolute; }
+.afkv2-box.afkv2-you::before { top: 2px; right: 2px; }
+/* The badge sits where a map box's head line ends with its round: the head ends before the badge. */
+.afkv2-box.afkv2-you .afkv2-node-head { padding-right: 2.1rem; }
+/* A sequence message marked YOU: its line and arrowhead in the YOU colour, over a tone colour. */
+.afkv2-seq-msg.afkv2-you .afkv2-seq-line { border-top-color: var(--afkv2-you); }
+.afkv2-seq-msg--right.afkv2-you .afkv2-seq-line::after { border-left-color: var(--afkv2-you); }
+.afkv2-seq-msg--self.afkv2-you .afkv2-seq-line { border-color: var(--afkv2-you); }
+.afkv2-seq-msg--left.afkv2-you .afkv2-seq-line::after, .afkv2-seq-msg--self.afkv2-you .afkv2-seq-line::after { border-right-color: var(--afkv2-you); }
+[data-afkv2-tip]:not(.afkv2-tip) { cursor: help; }
+
+/* --- points: one card per point, its notes on top, its history folded --- */
+
+/* A muted chip keeps the fill of its round, so every chip of a round shows the same colour; only its weight drops. */
+.afkv2-round-chip--past { font-weight: 400; }
+/* The write-in box shows only while the write-in radio is picked. */
+.afkv2-writein { display: none; margin: .5rem 0 0; }
+.afkv2-choice:has(input[value="write-in"]:checked) .afkv2-writein { display: block; }
+.afkv2-writein > span { display: block; color: var(--fg-dim); font-size: .85rem; margin-bottom: .25rem; }
+.afkv2-writein > textarea {
+  box-sizing: border-box; width: 100%; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg); font: inherit; resize: vertical;
+}
+.afkv2-nr-table.afkv2-nr-table--card { margin: 0 0 .75rem; }
+.afkv2-nr-table--card th:nth-child(2) { width: 18%; }
+.afkv2-nr-table--card th:nth-child(3) { width: 36%; }
+.afkv2-history { margin-top: .85rem; padding-top: .5rem; border-top: 1px dashed var(--line); }
+.afkv2-history > summary, .afkv2-earlier-banners > summary { cursor: pointer; color: var(--accent); }
+.afkv2-history > .afkv2-cards { margin-top: .6rem; }
+.afkv2-history .afkv2-card { background: var(--surface); }
+.afkv2-settled-points .afkv2-card { padding: .6rem 1rem; }
+.afkv2-settled-points > .afkv2-cards { gap: .5rem; }
+.afkv2-earlier-banners { margin: 1.5rem 0; }
+.afkv2-earlier-banners > .afkv2-banner { margin-top: .75rem; }
+
+/* --- labelled text: a small label line, then the words ------------------ */
+
+.afkv2-labelled > .afkv2-label {
+  display: flex; gap: .5rem; align-items: center; margin: 0 0 .15rem;
+  font-size: .75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-dim);
+}
+.afkv2-badge { margin: 0; padding: 0 .45rem; font-size: .72rem; letter-spacing: normal; text-transform: none;
+               color: var(--fg); background: var(--surface); }
+.afkv2-labelled > .afkv2-md > ul { margin-top: 0; }
+
+/* --- freestyle: the page marks each use --------------------------------- */
+
+.afkv2-freestyle { margin: .5rem 0; padding: .5rem .65rem; border: 1px dashed var(--open); border-radius: 4px; }
+.afkv2-freestyle > figcaption { margin-bottom: .35rem; font-size: .78rem; color: var(--open); }
+.afkv2-freestyle-body { overflow-x: auto; }
+
+
+/* --- page format 2: sections, worked examples, questions for others ----- */
+
+.afkv2-v2-sections, .afkv2-v2-examples, .afkv2-v2-questions { margin: 2rem 0; }
+.afkv2-v2-section, .afkv2-v2-example, .afkv2-v2-question {
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px;
+  background: var(--surface); padding: .85rem 1rem; margin: 0 0 1rem; scroll-margin-top: 1rem;
+}
+.afkv2-v2-h { display: inline-block; margin: 0 .5rem .5rem 0; font-size: 1rem; vertical-align: middle; }
+.afkv2-v2-h + .afkv2-chip, .afkv2-v2-h ~ .afkv2-v2-open-count { vertical-align: middle; }
+/* A section no question has reached yet: a dashed edge and its state word. */
+.afkv2-v2-section[data-afkv2-state="not_reached"] { border-left-style: dashed; border-left-color: var(--neutral); }
+.afkv2-v2-state { color: var(--fg-dim); }
+.afkv2-v2-open-count { color: var(--open); border-color: var(--open); }
+/* A merged or removed section stays as 1 dim line. */
+.afkv2-v2-gone { padding: .45rem 1rem; border-left-color: var(--neutral); background: transparent; }
+.afkv2-v2-gone-line { margin: 0; color: var(--fg-dim); }
+.afkv2-v2-links { margin: .6rem 0 0; font-size: .88rem; color: var(--fg-dim); }
+.afkv2-v2-link { margin-right: .35rem; }
+/* The change list: newest first, never folded; each line its round and its cause. */
+.afkv2-v2-changes {
+  list-style: none; margin: .75rem 0 0; padding: .5rem 0 0; border-top: 1px dashed var(--line);
+  font-size: .85rem; color: var(--fg-dim);
+}
+.afkv2-v2-change { margin: .15rem 0; }
+/* A change line's round is the round chip (shell/rounds.py), in the regular weight of a past round. */
+.afkv2-v2-change-round { font-weight: 400; }
+.afkv2-v2-change-cause { font-weight: 600; }
+.afkv2-v2-change[data-afkv2-cause="note"] .afkv2-v2-change-cause,
+.afkv2-v2-change[data-afkv2-cause="answer"] .afkv2-v2-change-cause { color: var(--afkv2-you); }
+/* A worked example: its kind as a word in its chip, and as the colour of its edge. */
+.afkv2-v2-example[data-afkv2-kind="frequent"] { border-left-color: var(--settled); }
+.afkv2-v2-example[data-afkv2-kind="edge"] { border-left-color: var(--open); }
+.afkv2-v2-example[data-afkv2-kind="risky"] { border-left-color: var(--blocked); }
+.afkv2-v2-kind { font-weight: 600; }
+.afkv2-v2-example[data-afkv2-kind="frequent"] .afkv2-v2-kind { color: var(--settled); border-color: var(--settled); }
+.afkv2-v2-example[data-afkv2-kind="edge"] .afkv2-v2-kind { color: var(--open); border-color: var(--open); }
+.afkv2-v2-example[data-afkv2-kind="risky"] .afkv2-v2-kind { color: var(--blocked); border-color: var(--blocked); }
+/* The labelled parts of an example and a question. */
+.afkv2-v2-part { margin: .6rem 0 0; }
+.afkv2-v2-part-h {
+  margin: 0 0 .15rem; font-size: .75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--fg-dim);
+}
+.afkv2-v2-part ul { margin: 0; padding-left: 1.1rem; }
+/* A question for others: who to ask, its outcome, and its ticks. */
+.afkv2-v2-question { border-left-color: var(--open); }
+.afkv2-v2-question[data-afkv2-state="answered"] { border-left-color: var(--settled); }
+.afkv2-v2-question[data-afkv2-state="dropped"] { border-left-color: var(--neutral); }
+.afkv2-v2-who { margin: 0 0 .35rem; font-size: .88rem; color: var(--fg-dim); }
+.afkv2-v2-outcome { margin: .6rem 0 0; padding: .35rem .6rem; border-radius: 4px; background: var(--surface-2); }
+.afkv2-v2-ticks { display: flow-root; margin: .75rem 0 0; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: 4px; }
+.afkv2-v2-ticks legend { display: block; float: none; width: 100%; margin: 0 0 .3rem; padding: 0;
+  font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-dim); }
+.afkv2-v2-tick { display: inline-flex; gap: .4rem; align-items: flex-start; margin-right: 1.25rem; padding: .15rem 0; cursor: pointer; }
+.afkv2-v2-hint { margin: .35rem 0 0; font-size: .85rem; color: var(--fg-dim); }
+.afkv2-v2-filter { display: block; margin: 0 0 .75rem; font-size: .9rem; }
+.afkv2-who-filter {
+  font: inherit; margin-left: .35rem; padding: .15rem .4rem; border-radius: 4px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--fg);
+}

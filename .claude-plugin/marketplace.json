@@ -3,13 +3,13 @@
   "owner": {
     "name": "midnightblur"
   },
-  "description": "AFK Toolkit — harness-agnostic workflow skills, agents, hooks, and adapters for Claude Code and Codex CLI.",
+  "description": "AFK Toolkit: the afkv2 ticket-to-change workflow plugin for Claude Code and Codex CLI.",
   "plugins": [
     {
-      "name": "afk",
-      "source": "./",
-      "version": "1.16.1",
-      "description": "Harness-agnostic AFK workflow toolkit: requirements grilling, design, planning, test-first execution, verification, review, and delivery skills, with pluggable tracker / forge / notes / build-gate adapters."
+      "name": "afkv2",
+      "source": "./afkv2",
+      "version": "2.0.0",
+      "description": "AFK 2.0: a ticket-to-change workflow for Claude Code and Codex CLI, with the core behaviors loaded by a session-start hook."
     }
   ]
 }

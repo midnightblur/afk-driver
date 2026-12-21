@@ -1,20 +1,15 @@
-# The release gate, run where it cannot be skipped.
-#
-# A tag push is the moment the version becomes public, so the equality check
-# runs there; a pull request runs it too, against the version the branch
-# claims, so a manifest that drifted is caught before the tag exists.
+# The release gate on a pull request: the version files must agree before the
+# merge that releases them. The release workflow runs the same gate on the tag.
 name: release-gate
 
 on:
-  push:
-    tags:
-      - 'v*'
   pull_request:
     paths:
       - '.claude-plugin/**'
-      - '.codex-plugin/**'
+      - 'afkv2/.claude-plugin/**'
+      - 'afkv2/.codex-plugin/**'
       - 'CHANGELOG.md'
-      - 'hooks/release-gate.sh'
+      - '.github/scripts/release_gate.py'
 
 jobs:
   version-agreement:
@@ -22,22 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install afk-python
-        # The setup bootstrap: the pinned uv and CPython, the locked packages, no system Python.
-        run: |
-          sh skills/afk/setup/scripts/bootstrap.sh install
-          echo "${XDG_DATA_HOME:-$HOME/.local/share}/afk/python/afk-bin" >> "$GITHUB_PATH"
-
-      - name: Resolve the version under test
-        id: version
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            # No tag yet: gate the version the branch's own manifest claims, so
-            # the four files still have to agree with each other.
-            echo "tag=v$(afk-python -c 'import json;print(json.load(open(".claude-plugin/plugin.json"))["version"])')" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
 
       - name: Version agreement
-        run: bash hooks/release-gate.sh "${{ steps.version.outputs.tag }}"
+        run: python .github/scripts/release_gate.py "v$(python -c 'import json;print(json.load(open("afkv2/.claude-plugin/plugin.json"))["version"])')"

@@ -5,10 +5,10 @@
   },
   "plugins": [
     {
-      "name": "afk",
+      "name": "afkv2",
       "source": {
         "source": "local",
-        "path": "./"
+        "path": "./afkv2"
       },
       "policy": {
         "installation": "AVAILABLE",

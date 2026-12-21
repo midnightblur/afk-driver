@@ -11,7 +11,6 @@ downloads/
 eggs/
 .eggs/
 lib/
-!hooks/lib/
 lib64/
 parts/
 sdist/
@@ -58,7 +57,7 @@ Thumbs.db
 # Claude Code local working dir (TODO backlog, agent handoffs, job scratch)
 .claude/*
 # The wiring ledger is the one tracked file under it: an IOU nobody can read
-# is not a declaration. `hooks/wiring-gate.sh` parses it.
+# is not a declaration.
 !.claude/wiring-ious.md
 
 # Secrets — never commit
@@ -67,8 +66,3 @@ Thumbs.db
 *.pem
 *.key
 secrets/
-
-# Per-developer overlay of the repository's AFK configuration — non-secret
-# values only (tracker-assignee, forge-reviewer, worktree-base-path), but it is
-# per machine, so it never belongs in git. See CONFIG.md.
-.afk/config.local.yaml
