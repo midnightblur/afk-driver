@@ -2,8 +2,10 @@
 from pathlib import Path
 
 SKILL_MD = Path(__file__).resolve().parents[2] / "skills" / "explain" / "SKILL.md"
-DESCRIPTION = ("call a native subagent, give it al the necessary context, have it in plain terms, explain to me in great "
-               "details, optionally with examples and/or use /afkv2:visualize")
+DESCRIPTION = ("/afkv2:explain — hands a topic to an explainer agent in its own herdr pane beside this one, with the"
+               " context of this conversation. The explainer talks with the developer directly, in plain terms and i"
+               "n detail, with worked examples and pages by /afkv2:visualize, while this session goes on with its wo"
+               "rk. Use to have a question, a concept, a change, a decision or a piece of code explained.")
 
 
 def frontmatter():
@@ -12,10 +14,10 @@ def frontmatter():
     return dict(line.split(": ", 1) for line in head.strip().splitlines())
 
 
-def test_only_the_human_invokes_it_and_the_description_is_the_owners_words():
+def test_only_the_human_invokes_it_and_the_description_names_the_skill_and_its_use():
     fields = frontmatter()
     assert fields["name"] == "explain"
-    assert fields["description"] == f'"{DESCRIPTION}"'
+    assert fields["description"] == DESCRIPTION
     assert fields["disable-model-invocation"] == "true"
 
 

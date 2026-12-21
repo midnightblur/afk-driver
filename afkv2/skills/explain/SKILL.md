@@ -1,6 +1,6 @@
 ---
 name: explain
-description: "call a native subagent, give it al the necessary context, have it in plain terms, explain to me in great details, optionally with examples and/or use /afkv2:visualize"
+description: /afkv2:explain — hands a topic to an explainer agent in its own herdr pane beside this one, with the context of this conversation. The explainer talks with the developer directly, in plain terms and in detail, with worked examples and pages by /afkv2:visualize, while this session goes on with its work. Use to have a question, a concept, a change, a decision or a piece of code explained.
 disable-model-invocation: true
 ---
 
