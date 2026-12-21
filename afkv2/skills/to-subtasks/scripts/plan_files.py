@@ -186,7 +186,7 @@ class Sources:
         self.sdd = _sdd_sections(cp.read_text(self.spec_dir / design_files.SDD_NAME))
         self.plan = cp.read_text(Path(plan) / "PLAN.md")
         prototype = self.spec_dir / PROTOTYPE
-        self.prototype = cp.read_text(prototype).replace("\r\n", "\n") if prototype.is_file() else None
+        self.prototype = "\n".join(cp.read_text(prototype).splitlines()) if prototype.is_file() else None
 
     def prototype_section(self, name):
         """The text of `## <name>` of PROTOTYPE.md; empty with no PROTOTYPE.md."""
