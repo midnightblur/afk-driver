@@ -301,6 +301,57 @@ def test_open_creates_a_draft_with_the_people_when_the_branch_has_no_change(repo
     assert sent["body"] == change_request.build_body(PARTS)
 
 
+@pytest.fixture
+def tracker(monkeypatch):
+    """Stands in for the tracker command; `open` imports the name, so both modules get the fake."""
+    fake = Forge()
+    monkeypatch.setattr(ci_watch, "call_tracker", fake)
+    monkeypatch.setattr(change_request, "call_tracker", fake)
+    return fake
+
+
+def created():
+    return {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/7", "draft": True}}
+
+
+def test_open_with_a_ticket_links_the_new_change_from_the_ticket(repo, forge, tracker, capsys):
+    forge.answers = created()
+    tracker.answers = {"link-put": {"ok": True, "link_id": "1", "url": "https://j.test/browse/PROJ-1", "posted": True}}
+    code, answer = run(change_request, capsys, "open", **parts(ticket="PROJ-1"))
+    assert code == 0 and answer["created"] is True
+    assert tracker.calls == [("link-put", {"key": "PROJ-1", "url": "https://f.test/7", "title": "Add the widget"})]
+    assert answer["ticket_link"] == {"key": "PROJ-1", "linked": True, "posted": True, "url": "https://j.test/browse/PROJ-1"}
+
+
+def test_open_of_an_open_change_links_it_again_with_its_forge_title(repo, forge, tracker, capsys):
+    forge.answers = {"change-view": {**VIEW, "title": "Widget export"}}
+    tracker.answers = {"link-put": {"ok": True, "link_id": "1", "url": "u", "posted": False}}
+    code, answer = run(change_request, capsys, "open", **parts(ticket="PROJ-1"))
+    assert code == 0 and answer["created"] is False and answer["ticket_link"]["posted"] is False
+    assert tracker.calls[0][1]["title"] == "Widget export"
+
+
+def test_open_with_no_ticket_makes_no_tracker_call(repo, forge, tracker, capsys):
+    forge.answers = created()
+    code, answer = run(change_request, capsys, "open", **PARTS)
+    assert code == 0 and answer["ticket_link"] is None and tracker.calls == []
+
+
+def test_a_refused_link_leaves_the_change_open_and_its_parts_kept(repo, forge, tracker, capsys):
+    forge.answers = created()
+    tracker.answers = {"link-put": {"ok": False, "error": {"code": "forbidden", "reason": "no link permission"}}}
+    code, answer = run(change_request, capsys, "open", **parts(ticket="PROJ-1"))
+    assert code == 0 and answer["id"] == "7"
+    assert answer["ticket_link"] == {"key": "PROJ-1", "linked": False, "code": "forbidden", "reason": "no link permission"}
+    assert ci_watch.read_parts("7") is not None
+
+
+@pytest.mark.parametrize("ticket", [" ", 7, ["PROJ-1"]])
+def test_a_ticket_that_is_no_key_reaches_no_forge(repo, forge, tracker, capsys, ticket):
+    unreadable(change_request, capsys, "open", **parts(ticket=ticket))
+    assert forge.calls == [] and tracker.calls == []
+
+
 def test_open_refuses_a_change_that_did_not_open_as_draft(repo, forge, capsys):
     forge.answers = {"change-view": [NOT_FOUND, {**VIEW, "draft": False}], "change-create-draft": {"ok": True, "id": "7", "url": "u", "draft": True}}
     assert refused(change_request, capsys, "open", **PARTS)["code"] == "not-draft"
