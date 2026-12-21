@@ -1,5 +1,4 @@
-# afkv2 tests: Windows only, 4 shards. This branch carries no v1 change, so it runs no v1 tests
-# and no v1 plugin-source gates.
+# afkv2 tests: Windows only, 4 shards.
 name: tests
 
 on:
@@ -37,10 +36,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install afk-python
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File skills/afk/setup/scripts/bootstrap.ps1 install --test
-          echo "$LOCALAPPDATA\\afk\\python\\afk-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install the Python packages the tests import
+        run: python -m pip install --disable-pip-version-check pytest markdown-it-py openpyxl
 
       - name: Install jq and ripgrep
         run: |
@@ -48,11 +49,10 @@ jobs:
           command -v rg >/dev/null 2>&1 || choco install ripgrep -y --no-progress
 
       - name: Set a git identity for test repositories
-        # Name and address tokens stay under 3 characters: the genericity gate treats longer ones as author handles.
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.invalid"
 
       - name: afkv2 tests
         # The slowest tests are listed, so the shards can be rebalanced.
-        run: afk-python -m pytest ${{ matrix.shard.paths }} -q -rs --durations=15
+        run: python -m pytest ${{ matrix.shard.paths }} -q -rs --durations=15

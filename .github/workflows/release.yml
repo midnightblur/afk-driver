@@ -1,13 +1,10 @@
 # Release on delivery.
 #
-# A merge to main that changes the plugin version is a release: this job runs
+# A merge to main that changes the afkv2 version is a release: this job runs
 # the release gate on the merged commit, tags it `v<version>`, and publishes a
 # GitHub release whose notes are that version's CHANGELOG.md section. A tag
 # pushed by hand gets the same gate and release page. A version that already
 # has a tag and a release is left alone, so re-runs are safe.
-#
-# A tag pushed with GITHUB_TOKEN starts no other workflow, so this job runs the
-# gate itself before it tags.
 name: release
 
 on:
@@ -15,7 +12,7 @@ on:
     branches:
       - main
     paths:
-      - '.claude-plugin/plugin.json'
+      - 'afkv2/.claude-plugin/plugin.json'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -35,11 +32,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install afk-python
-        # The setup bootstrap: the pinned uv and CPython, the locked packages, no system Python.
-        run: |
-          sh skills/afk/setup/scripts/bootstrap.sh install
-          echo "${XDG_DATA_HOME:-$HOME/.local/share}/afk/python/afk-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
 
       - name: Resolve the version
         id: version
@@ -47,12 +42,12 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             tag="${GITHUB_REF_NAME}"
           else
-            tag="v$(afk-python -c 'import json;print(json.load(open(".claude-plugin/plugin.json"))["version"])')"
+            tag="v$(python -c 'import json;print(json.load(open("afkv2/.claude-plugin/plugin.json"))["version"])')"
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Version agreement
-        run: bash hooks/release-gate.sh "${{ steps.version.outputs.tag }}"
+        run: python .github/scripts/release_gate.py "${{ steps.version.outputs.tag }}"
 
       - name: Tag the merged commit
         if: github.ref_type != 'tag'
@@ -77,5 +72,5 @@ jobs:
             echo "Release ${TAG} already exists; nothing to publish."
             exit 0
           fi
-          afk-python .github/scripts/changelog_section.py "${TAG}" > notes.md
+          python .github/scripts/changelog_section.py "${TAG}" > notes.md
           gh release create "${TAG}" --verify-tag --title "${TAG}" --notes-file notes.md
