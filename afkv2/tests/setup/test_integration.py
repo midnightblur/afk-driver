@@ -234,6 +234,19 @@ def test_a_failed_user_environment_restore_fails_switch_back_and_a_rerun_finishe
     assert system.user_env.values == {}
 
 
+def test_switch_back_removes_the_advisor_value_setup_set(taken_over, env, places, repo, system, plugin_root, capsys):
+    settings = json.loads(places.claude_user_settings.read_text(encoding="utf-8")) if places.claude_user_settings.exists() else {}
+    places.claude_user_settings.parent.mkdir(parents=True, exist_ok=True)
+    places.claude_user_settings.write_text(json.dumps({**settings, "advisorModel": "fable"}), encoding="utf-8")
+    (places.data / "advisor-answer.txt").write_text("consent-done\n", encoding="utf-8")
+    (places.backup / "advisor").mkdir(parents=True, exist_ok=True)
+    (places.backup / "advisor" / "settings.json.absent").write_bytes(b"")
+    code, back = _cli(["switch-back"], env, system, plugin_root, repo, capsys)
+    assert code == 0, back
+    assert back["advisor"] == "removed"
+    assert "advisorModel" not in json.loads(places.claude_user_settings.read_text(encoding="utf-8"))
+
+
 def test_switch_back_with_no_jira_backup_reports_it(taken_over, env, repo, system, plugin_root, capsys):
     _, back = _cli(["switch-back"], env, system, plugin_root, repo, capsys)
     assert back["jira_values"] == {"claude_user_config": {"action": "no-backup"},

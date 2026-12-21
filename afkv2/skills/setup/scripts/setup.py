@@ -7,9 +7,8 @@ Usage: setup.py <verb> [options]   (each verb answers one JSON object)
   herdr --answer yes|no                    the developer's answer: yes runs the official installer
   diagram-renderer                         the diagram command, and its config that names the installed Edge
   browser-driver [--attach chrome|edge]    Chrome DevTools MCP for Claude and Codex, proved live; attach is opt-in
-  claude-cli                               the Claude CLI against its release channel; older: claude update
-  advisor (--answer yes|no | --consent-done)
-                                           Fable as the Claude advisor, proved with 1 call; then the consent step
+  claude-cli                               the Claude CLI against its release channel; older: claude update;
+                                           removes the advisor value of an earlier setup
   judge --provider claude|codex [--model M]
                                            1 proving call, then the judge model line of the install record
   secrets                                  the developer's own terminal only: Jira values
@@ -745,7 +744,7 @@ def switch_back(places: Places, run: tools.Runner, env: Mapping[str, str],
             "user_environment": jira_values.restore_user_env(places, user_env)}
     lavish = _attempt(lambda: tools.restore_lavish(places, run, env))
     driver = mcp_entries.unregister(places, (tools.DRIVER_ENTRY, tools.ATTACH_ENTRY))
-    advisor = claude_cli.restore(places)
+    advisor = claude_cli.remove_advisor(places)
     one_on = _leave_v1_only(places, live, run)
     not_switched = {c["repo"] for c in one_on["claude"] if not c["ok"]}
     for saved, answer in zip(saved_dirs, settings):
@@ -806,7 +805,6 @@ def status(places: Places, repo: Path, system: System, env: Mapping[str, str]) -
         "repo": str(repo),
         "install_record": read_install_record(places),
         "source": source_state(places, system.run),
-        "advisor": claude_cli.status(places, repo, system.run, env),
         "herdr": tools.herdr_status(system.run, {"herdr": read_herdr_answer(places)},
                                     system.fresh_env() if system.fresh_env else env),
         "fired": {p: places.fired_record(p).exists() for p in PROVIDERS},
@@ -986,7 +984,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None,
     system = system or default_system()
     parser = argparse.ArgumentParser(prog="setup.py", description=__doc__.splitlines()[0])
     parser.add_argument("verb", choices=("status", "prepare", "herdr", "diagram-renderer", "browser-driver", "judge",
-                                         "claude-cli", "advisor", "secrets", "copy-config", "ownership", "takeover", "switch-back",
+                                         "claude-cli", "secrets", "copy-config", "ownership", "takeover", "switch-back",
                                          "source"))
     parser.add_argument("--repo")
     parser.add_argument("--provider", choices=PROVIDERS)
@@ -999,7 +997,6 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None,
     parser.add_argument("--answer", choices=("yes", "no"))
     parser.add_argument("--attach", choices=tuple(tools.BROWSERS))
     parser.add_argument("--model")
-    parser.add_argument("--consent-done", action="store_true")
     parser.add_argument("--path")
     try:
         args = parser.parse_args(argv)
@@ -1016,9 +1013,6 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None,
             return 2
     if args.verb in ("takeover", "judge") and not args.provider:
         print(json.dumps(_error("bad-arguments", f"{args.verb} needs --provider")))
-        return 2
-    if args.verb == "advisor" and not (args.answer or args.consent_done):
-        print(json.dumps(_error("bad-arguments", "advisor needs --answer yes|no from the developer, or --consent-done")))
         return 2
     if args.verb == "source" and args.path is not None and (not Path(args.path).is_absolute()
                                                              or "\n" in args.path or "\r" in args.path):
@@ -1041,10 +1035,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None,
         elif args.verb == "judge":
             answer = judge(places, system, env, args.provider, args.model)
         elif args.verb == "claude-cli":
-            answer = claude_cli.check_version(places, system.run, env)
-        elif args.verb == "advisor":
-            answer = (claude_cli.consent_done(places) if args.consent_done
-                      else claude_cli.set_advisor(places, repo, system.run, env, args.answer))
+            answer = {**claude_cli.check_version(places, system.run, env), "advisor": claude_cli.remove_advisor(places)}
         elif args.verb == "secrets":
             answer = secrets(places, system, env)
         elif args.verb == "copy-config":
