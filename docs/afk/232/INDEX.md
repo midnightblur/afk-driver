@@ -13,7 +13,7 @@ A repository can hold an expensive CI job that is optional, so a green pipeline 
 | Design ADRs | adr/design/ | 1 records |
 | Design brief | DESIGN-BRIEF.md | — |
 | Verification plan | VERIFICATION.md | draft |
-| Plan | plan/PLAN.md | — |
+| Plan | feat/afkv2-required-ci-jobs-run:plan/PLAN.md | 5 subtasks; division approved 2026-12-22 |
 | Smoke gate | plan/PLAN.md | — |
 | Understanding | understanding/index.html | — |
 | Design review plan | DESIGN-REVIEW-PLAN.md | — |
