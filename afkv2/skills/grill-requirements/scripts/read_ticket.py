@@ -44,7 +44,7 @@ def adf_text(node):
 
 
 def _is_jira(answer):
-    return "fields" in answer or "description_hash" in answer
+    return "fields" in answer
 
 
 def _jira_issue(answer):
