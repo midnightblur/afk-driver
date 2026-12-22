@@ -482,6 +482,28 @@ def read_ready_rule(view):
     return jobs
 
 
+def _read_required_jobs(payload, change, view):
+    """`(head_sha, jobs)`: the commit the forge read, and `{name, state, url}` of each job of the rule. No rule: `("", [])`."""
+    names = read_ready_rule(view)
+    if not names:
+        return "", []
+    answer = forge_answer("job-view", payload, id=change, job=names)
+    found = {job["name"]: job for job in answer.get("jobs") or []}
+    jobs = [found.get(name) or {"name": name, "state": "missing", "url": ""} for name in names]
+    return answer.get("head_sha") or "", jobs
+
+
+def check_required_jobs(payload, change, view):
+    """The required jobs, when each one succeeded on the head commit of `view`; else the refusal."""
+    head, jobs = _read_required_jobs(payload, change, view)
+    if jobs and head != view.get("head_sha"):
+        raise Refusal("head-differs", f"the required jobs are of commit {head or '(none)'}, not of the head {view.get('head_sha')} that was checked: mark again")
+    waiting = [f"{job['name']}: {job['state']}" for job in jobs if job["state"] != "success"]
+    if waiting:
+        raise Refusal("job-not-green", f"required jobs of change {change} have not succeeded: {', '.join(waiting)}", jobs=jobs)
+    return jobs
+
+
 # ---------------------------------------------------------------- the gate record at ship
 
 
@@ -562,12 +584,13 @@ def build_preview(payload, view, path, record):
 
 
 def proof_preview(payload):
-    """The proof comment that mark-ready posts, for the ship page. Posts nothing."""
+    """The proof comment that mark-ready posts and the state of each required job, for the ship page. Posts nothing."""
     change = change_ref(payload)
     view = forge_answer("change-view", payload, id=change)
     path = Path(str(need(payload, "gate")))
     preview = build_preview(payload, view, path, _read_gate(path))
-    return ok(**{key: value for key, value in preview.items() if key != "post"})
+    _, jobs = _read_required_jobs(payload, change, view)
+    return ok(**{key: value for key, value in preview.items() if key != "post"}, jobs=jobs)
 
 
 def _gate_failures(payload, view, path):
@@ -666,12 +689,12 @@ def _mark_posted(path, posted):
 
 
 def mark_ready_if_green(payload):
-    """Mark the change Ready on the local head of an open change, a verified gate record, settled reviews and green
-    CI; the proof comment goes out just before Ready. The CI answer names no commit.
+    """Mark the change Ready on the local head of an open change, a verified gate record, settled reviews, green CI
+    and the required jobs of the Ready rule; the proof comment goes out just before Ready. The CI answer names no commit.
 
     The gate record is verified first, so a ship that cannot pass stops before the reviews. `finish` stops a review,
     so a wrong change or head refuses first. The reviews can take minutes, so the change and its head are read again,
-    and CI last. A plan of the old rules ships with no gate record, on the review check alone.
+    then CI, and the required jobs last. A plan of the old rules ships with no gate record, on the review check alone.
     """
     change = change_ref(payload)
     plan = Path(str(payload["plan"])) if payload.get("plan") else None
@@ -690,7 +713,7 @@ def mark_ready_if_green(payload):
             raise Refusal("review-open", f"{len(open_reviews)} review(s) are not settled", reviews=open_reviews)
         view = _head_view(payload, change)
     _refuse_unless_green(payload, change)
-    fields = {}
+    fields = {"jobs": check_required_jobs(payload, change, view)}
     if preview is not None:
         posted = _post(payload, view, preview)
         _mark_posted(path, posted)
