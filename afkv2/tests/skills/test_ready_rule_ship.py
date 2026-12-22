@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 AFKV2 = Path(__file__).resolve().parents[2]
+CHANGE_REQUEST = AFKV2 / "skills" / "create-change-request" / "scripts" / "change_request.py"
 CI_WATCH = AFKV2 / "skills" / "create-change-request" / "scripts" / "ci_watch.py"
 FORGE = AFKV2 / "ports" / "forge" / "forge_cli.py"
 sys.path[:0] = [str(AFKV2 / "tests"), str(AFKV2 / "scripts"), str(CI_WATCH.parent)]
@@ -48,7 +50,7 @@ class World:
         self.push(self.work, "widget.txt", "one\n", "feat/x")
 
         self.environ = dict(os.environ)
-        self.forge = install_scripted_forge(folder / "forge", self.origin, self.environ)
+        self.forge = install_scripted_forge(folder / "forge", self.origin, self.environ, reads_of_a_run=12)
         self.forge.add_change("7", source="feat/x", target="feat/shared")
         self.commands = []
         self.monkeypatch = monkeypatch
@@ -91,6 +93,10 @@ class World:
 
     def run_port(self, verb, **payload):
         return self._command(FORGE, verb, payload)
+
+    def tool(self, name, *args):
+        return subprocess.run([shutil.which(name, path=self.environ["PATH"]), *args], cwd=self.work, env=self.environ, capture_output=True,
+                              text=True, encoding="utf-8", timeout=60)
 
     def preview(self):
         return self._command(CI_WATCH, "proof-preview", {"id": "7", "gate": str(self.gate)})
@@ -138,6 +144,8 @@ def test_vr_007_ship_with_a_rule(world):
     first, second = (world.run_port("job-start", id="7", job="full-build") for _ in range(2))
     assert first["started"] is True and first["head_sha"] == a1
     assert second["started"] is False and second["state"] == "running"
+    error = world.mark_ready(preview["receipt"])["error"]
+    assert error["code"] == "job-not-green" and error["jobs"][0]["state"] == "running" and forge.change("7")["draft"] is True
     waited = world.run_port("job-view", id="7", job="full-build", budget=60, interval=1)
     assert waited["jobs"][0]["state"] == "success" and waited["head_sha"] == a1 and waited["elapsed"] >= 1
 
@@ -200,7 +208,9 @@ def test_both_scripted_tools_keep_the_same_state(world, kind):
     assert world.run_port("change-update-body", forge=kind, id="7", body=text)["ok"]
     assert world.run_port("change-ready", forge=kind, id="7")["ok"]
     assert world.run_port("change-draft", forge=kind, id="7")["was_draft"] is False
-    view = world.run_port("change-view", forge=kind, id="7")
+    assert "+one" in world.run_port("change-diff", forge=kind, id="7")["diff"]
+    assert world.run_port("thread-list", forge=kind, id="7")["threads"] == []
+    view = world.run_port("change-view", forge=kind, id="feat/x")
     assert (view["draft"], view["state"], view["head_sha"]) == (True, "opened", world.head())
     assert view["author"] == world.run_port("auth-status", forge=kind)["user"] == "dev"
     assert [change["id"] for change in world.run_port("change-list", forge=kind, branch="feat/x")["changes"]] == ["7"]
@@ -215,8 +225,7 @@ def test_a_job_checks_the_tree_and_a_new_commit_gets_a_new_pipeline(world):
     forge.add_rule("full-build", "widget.txt", "one", "widget.txt must not say one")
     assert world.run_port("job-start", id="7", job="full-build")["started"]
     failed = world.run_port("job-view", id="7", job="full-build", budget=60, interval=1)["jobs"][0]
-    trace = subprocess.run([sys.executable, str(AFKV2 / "tests" / "scripted_forge.py"), str(forge.folder), "glab", "ci", "trace",
-                            failed["url"].rsplit("/", 1)[1]], capture_output=True, text=True, timeout=60).stdout
+    trace = world.tool("glab", "ci", "trace", failed["url"].rsplit("/", 1)[1]).stdout
     assert failed["state"] == "failed" and "widget.txt must not say one" in trace
 
     retried = world.run_port("job-start", id="7", job="full-build")
@@ -237,3 +246,49 @@ def test_a_start_with_no_right_and_a_draft_write_with_no_effect(world):
     world.forge.add_change("8", source="feat/x", target="main", author="ana", draft=False, stays_ready=True)
     assert world.run_port("change-draft", id="8")["error"]["code"] == "draft-not-set"
     assert world.run_port("change-view", id="8")["author"] == "ana" and world.forge.writes() == []
+
+
+def test_open_with_no_id_finds_the_change_of_the_branch(world):
+    parts = {"description": "Adds the widget.", "requests": [{"person": "ana", "role": "reviewer", "request": "read it"}], "proofs": [],
+             "mergeability": "No conflict.", "self_critique": "None known."}
+    opened = world._command(CHANGE_REQUEST, "open", parts)
+    assert opened["ok"] and opened["id"] == "7" and "Adds the widget." in world.forge.change("7")["body"]
+
+
+@pytest.mark.parametrize("kind", ["github", "gitlab"])
+def test_a_rerun_of_a_red_automatic_job_makes_the_pipeline_green(world, kind):
+    world.forge.add_rule("lint", "widget.txt", "one", "no one")
+    assert world.run_port("ci-status", forge=kind, id="7")["status"] == "failed"
+    world.push(world.work, "widget.txt", "two\n", "feat/x")
+    assert world.run_port("ci-status", forge=kind, id="7")["status"] == "success"
+    world.forge.set_job("7", "lint", "failed")
+    assert world.run_port("job-start", forge="gitlab", id="7", job="lint")["started"]
+    assert world.run_port("ci-wait", forge=kind, id="7", budget=60, interval=1)["status"] == "success"
+
+
+def test_a_person_starts_a_job_and_the_job_page_shows_its_end(world):
+    world.forge.may_start(False)
+    world.forge.start_job("7", "full-build")
+    url = world.run_port("job-view", id="7", job="full-build")["jobs"][0]["url"]
+    for _ in range(12):
+        shown = json.loads(world.tool("glab", "api", f"projects/:id/jobs/{url.rsplit('/', 1)[1]}").stdout)
+    assert shown["status"] == "success" and world.forge.writes() == []
+
+
+def test_a_call_that_the_forge_cannot_answer_fails_and_is_recorded(world, tmp_path):
+    (tmp_path / "body.md").write_text("from a file", encoding="utf-8")
+    notes = "repos/acme/widgets/issues/7/comments"
+    assert world.tool("gh", "api", notes, "-F", f"body=@{tmp_path / 'body.md'}").returncode == 0
+    assert world.forge.writes("comment") == [{"write": "comment", "change": "7", "body": "from a file"}]
+    for args in (["gh", "api", notes, "-f", "text=no body"], ["glab", "mr", "view", "99"], ["glab", "mr", "view", "7", "--web"]):
+        assert world.tool(*args).returncode == 1
+        assert world.forge.calls()[-1]["args"] == args[1:] and world.forge.calls()[-1]["error"]
+
+
+def test_the_handle_refuses_a_value_that_the_forge_has_not(world):
+    for wrong in (lambda: world.forge.set_job("7", "full-build", "cancelled"), lambda: world.forge.edit_change("7", drafts=True),
+                  lambda: world.forge.add_change("8", source="feat/none", target="main")):
+        with pytest.raises(AssertionError):
+            wrong()
+    world.forge.add_change(9, source="feat/x", target="main")
+    assert world.forge.change(9)["id"] == "9"

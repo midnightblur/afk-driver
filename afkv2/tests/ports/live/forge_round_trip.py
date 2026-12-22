@@ -19,8 +19,8 @@ NO_SUCH_LINE = 987654
 CRLF_TEXT = f"{MARKER} (line ends)\r\nsecond line\nthird é\r\n"
 NO_SUCH_JOB = "afkv2 no such job"
 START_SECONDS = 10
-STATES = {"success": "success", "failure": "failed", "timed_out": "failed", "cancelled": "canceled", "skipped": "not-started",
-          "neutral": "not-started"}
+STATES = {"success": "success", "failure": "failed", "timed_out": "failed", "stale": "failed", "startup_failure": "failed",
+          "cancelled": "canceled", "skipped": "not-started", "neutral": "not-started"}
 
 
 def forge(verb, **payload):
@@ -95,7 +95,9 @@ def jobs_and_draft_flag(change, repo, head):
         assert call("change-ready")["ok"] and call("change-view")["draft"] is False
         assert call("change-draft")["was_draft"] is False and call("change-view")["draft"] is True
     except BaseException:
-        forge("change-draft", id=change)
+        restored = forge("change-draft", id=change)
+        if not restored["ok"]:
+            print(f"pull request {change} may still be Ready, set it to Draft by hand: {restored['error']}", file=sys.stderr)
         raise
     for entry in seen:
         print(f"{entry['status']} {entry['method']}")

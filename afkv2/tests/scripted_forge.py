@@ -3,6 +3,7 @@
 `install_scripted_forge` puts both tools on PATH and answers the handle that a test reads and steers.
 Each tool call runs this file: `scripted_forge.py <folder> <gh or glab> <arguments>`. A command that it does not know
 fails, and never reaches a real forge. Both tools show the same state, each in the answer shape of its own forge.
+On Windows, cmd.exe reads the arguments first: send a text that holds a double quote and `|`, `<` or `>` on stdin.
 """
 
 from __future__ import annotations
@@ -21,14 +22,34 @@ TOOLS = ("gh", "glab")
 LINE = "SCRIPTED_FORGE_LINE"
 LOCK_SECONDS = 60
 FINAL = ("success", "failed", "canceled")
+STATUSES = ("manual", "running", *FINAL)
 GITLAB, GITHUB = "https://gitlab.test", "https://github.test"
 VALUE_FLAGS = {"-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "--output", "-R", "--repo", "--json",
-               "--input", "--per-page", "--limit", "--source-branch", "--head", "--state", "--body-file"}
+               "--input", "--per-page", "--limit", "--source-branch", "--head", "--state", "--body-file", "--color"}
 SWITCHES = {"--ready", "--draft", "--undo", "--paginate", "--all"}
 LONG = {"-X": "--method", "-H": "--header", "-f": "--raw-field", "-F": "--field", "-R": "--repo"}
 
 
 # ---------------------------------------------------------------- the state on disk
+
+
+def _hold(file):
+    """Lock the open file until it closes. The system frees the lock of a process that was killed."""
+    deadline = time.monotonic() + LOCK_SECONDS
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.02)
 
 
 class Store:
@@ -41,21 +62,13 @@ class Store:
     @contextlib.contextmanager
     def edit(self):
         """The state, locked; it is saved when the block ends with no error."""
-        lock, deadline = self.folder / "lock", time.monotonic() + LOCK_SECONDS
-        while True:
-            try:
-                lock.mkdir()
-                break
-            except (FileExistsError, PermissionError):
-                if time.monotonic() > deadline:
-                    raise
-                time.sleep(0.02)
-        try:
+        with open(self.folder / "lock", "a+b") as lock:
+            _hold(lock)
             state = json.loads(self.state_file.read_text(encoding="utf-8"))
             yield state
-            self.state_file.write_text(json.dumps(state, indent=1), encoding="utf-8")
-        finally:
-            lock.rmdir()
+            temporary = self.state_file.with_suffix(".tmp")
+            temporary.write_text(json.dumps(state, indent=1), encoding="utf-8")
+            os.replace(temporary, self.state_file)
 
     def record(self, call):
         with open(self.record_file, "a", encoding="utf-8") as record:
@@ -80,36 +93,42 @@ def _pipeline(state, change):
     """The pipeline of the change's head commit in origin. A commit that has none gets one, as after a push."""
     sha = _branches(state).get(change["source"], "")
     if sha and sha not in state["pipelines"]:
-        jobs = [{"id": _new_id(state), "name": name, "status": "manual" if kind == "manual" else "success", "log": ""}
-                for name, kind in state["jobs"].items()]
+        jobs = [{"id": _new_id(state), "name": name, "status": "manual", "log": ""} for name in state["jobs"]]
+        for job in jobs:
+            if state["jobs"][job["name"]] == "automatic":
+                _finish(state, sha, job)
         state["pipelines"][sha] = {"id": _new_id(state), "sha": sha, "jobs": jobs}
     return state["pipelines"].get(sha)
 
 
+def _newest_runs(pipeline):
+    return [job for job in pipeline["jobs"] if not job.get("retried")]
+
+
 def _automatic_status(state, pipeline):
     """A manual job is optional: its result does not count for the pipeline."""
-    seen = {job["status"] for job in pipeline["jobs"] if state["jobs"].get(job["name"]) != "manual"}
+    seen = {job["status"] for job in _newest_runs(pipeline) if state["jobs"].get(job["name"]) != "manual"}
     return next((word for word in ("running", "failed", "canceled") if word in seen), "success")
 
 
 def _read_jobs(state, pipeline):
-    """The jobs as one read of the list shows them. A running job ends after `reads_of_a_run` reads."""
-    for job in pipeline["jobs"]:
+    """The jobs as one call shows them. A running job ends after `reads_of_a_run` calls that show it."""
+    for job in pipeline["jobs"] if pipeline else []:
         if job["status"] == "running" and "reads_left" in job:
             if job["reads_left"]:
                 job["reads_left"] -= 1
             else:
-                _finish(state, pipeline, job)
-    return pipeline["jobs"]
+                del job["reads_left"]
+                _finish(state, pipeline["sha"], job)
+    return _newest_runs(pipeline) if pipeline else []
 
 
-def _finish(state, pipeline, job):
-    del job["reads_left"]
+def _finish(state, sha, job):
     for rule in state["rules"]:
-        if rule["job"] == job["name"] and rule["text"] in _git(state, "show", f"{pipeline['sha']}:{rule['path']}"):
-            job["status"], job["log"] = "failed", f"checking the tree of {pipeline['sha']}\nERROR: {rule['message']}\n"
+        if rule["job"] == job["name"] and rule["text"] in _git(state, "show", f"{sha}:{rule['path']}"):
+            job["status"], job["log"] = "failed", f"checking the tree of {sha}\nERROR: {rule['message']}\n"
             return
-    job["status"], job["log"] = "success", f"checking the tree of {pipeline['sha']}\nevery check passed\n"
+    job["status"], job["log"] = "success", f"checking the tree of {sha}\nevery check passed\n"
 
 
 # ---------------------------------------------------------------- one tool call
@@ -149,7 +168,15 @@ class Call:
         """The body of an API call: JSON on stdin, or the field flags."""
         if self.flag("--input") == "-":
             return json.loads(self.read_stdin())
-        return dict(field.split("=", 1) for field in self.flags.get("--raw-field", []) + self.flags.get("--field", []))
+        if self.flag("--input"):
+            return json.loads(Path(self.flag("--input")).read_text(encoding="utf-8"))
+        fields = dict(field.split("=", 1) for field in self.flags.get("--raw-field", []))
+        for field in self.flags.get("--field", []):
+            name, value = field.split("=", 1)
+            if value.startswith("@"):
+                value = self.read_stdin() if value == "@-" else Path(value[1:]).read_text(encoding="utf-8")
+            fields[name] = value
+        return fields
 
     def method(self):
         return self.flag("--method") or ("POST" if self.flags.keys() & {"--raw-field", "--field", "--input"} else "GET")
@@ -158,10 +185,20 @@ class Call:
         self.writes.append({"write": kind, "change": number, **more})
 
     def change(self, reference):
+        """The change of a number, a url or a source branch."""
         number = str(reference).rstrip("/").rsplit("/", 1)[-1].lstrip("!#")
-        if number not in self.state["changes"]:
+        found = self.of_branch(reference)
+        found.sort(key=lambda change: (change["state"] == "opened", int(change["id"])))
+        if not found and number not in self.state["changes"]:
             raise Failed(f"no change {reference}: 404 not found (HTTP 404)")
-        return self.state["changes"][number]
+        return found[-1] if found else self.state["changes"][number]
+
+    def named_change(self):
+        """The change that the third word names; with no third word, the change of the current branch."""
+        if len(self.words) > 2:
+            return self.change(self.words[2])
+        done = subprocess.run(["git", "branch", "--show-current"], capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        return self.change(done.stdout.decode("utf-8", "replace").strip())
 
     def set_draft(self, change, draft):
         if change["draft"] == draft or (draft and change["stays_ready"]):
@@ -198,6 +235,7 @@ def _job_answer(state, job):
 def _merge_request(call, change):
     state, heads = call.state, _branches(call.state)
     pipeline, head, base = _pipeline(state, change), heads.get(change["source"], ""), heads.get(change["target"], "")
+    _read_jobs(state, pipeline)
     answer = {"iid": int(change["id"]), "state": change["state"], "draft": change["draft"], "sha": head,
               "title": ("Draft: " if change["draft"] else "") + change["title"], "description": change["body"],
               "web_url": _mr_url(state, change), "source_branch": change["source"], "target_branch": change["target"],
@@ -223,6 +261,16 @@ def _find_job(state, ident):
     raise Failed("glab: 404 Not found (HTTP 404)")
 
 
+def _run_job(state, pipeline, job):
+    """Run a job that never ran, or run a finished one again as a new job."""
+    if job["status"] in FINAL:
+        job["retried"] = True
+        job = {"id": _new_id(state), "name": job["name"]}
+        pipeline["jobs"].append(job)
+    job.update(status="running", log="", reads_left=state["reads_of_a_run"])
+    return job
+
+
 def _start_job(call, ident, action):
     state = call.state
     pipeline, job = _find_job(state, ident)
@@ -230,13 +278,9 @@ def _start_job(call, ident, action):
         raise Failed("glab: 403 Forbidden (HTTP 403)")
     if action == "play" and job["status"] != "manual":
         raise Failed("glab: 400 Bad request - Unplayable Job (HTTP 400)")
-    if action == "retry":
-        if job["status"] not in FINAL:
-            raise Failed("glab: 403 Forbidden - Job is not retryable (HTTP 403)")
-        job["retried"] = True
-        job = {"id": _new_id(state), "name": job["name"]}
-        pipeline["jobs"].append(job)
-    job.update(status="running", log="", reads_left=state["reads_of_a_run"])
+    if action == "retry" and job["status"] not in FINAL:
+        raise Failed("glab: 403 Forbidden - Job is not retryable (HTTP 403)")
+    job = _run_job(state, pipeline, job)
     number = next((change["id"] for change in state["changes"].values() if _pipeline(state, change) is pipeline), "")
     call.write("start", number, job=job["name"], sha=pipeline["sha"])
     return _job_answer(state, job)
@@ -276,14 +320,17 @@ def _glab_api(call):
         if method == "POST":
             return _gitlab_note(state, change, call.add_note(change, call.fields()["body"]))
         return [_gitlab_note(state, change, note) for note in change["notes"]]
+    if re.fullmatch(r"merge_requests/\d+/discussions", rest or "") and method == "GET":
+        return []
     if found := re.fullmatch(r"pipelines/(\d+)/jobs", rest or ""):
         pipeline = next((item for item in state["pipelines"].values() if str(item["id"]) == found[1]), None)
         if pipeline:
-            return [_job_answer(state, job) for job in _read_jobs(state, pipeline) if not job.get("retried")]
+            return [_job_answer(state, job) for job in _read_jobs(state, pipeline)]
     if (found := re.fullmatch(r"jobs/(\d+)/(play|retry)", rest or "")) and method == "POST":
         return _start_job(call, *found.groups())
     if (found := re.fullmatch(r"jobs/(\d+)(/trace)?", rest or "")) and method == "GET":
-        return _trace(state, found[1]) if found[2] else _job_answer(state, _find_job(state, found[1])[1])
+        log = _trace(state, found[1])
+        return log if found[2] else _job_answer(state, _find_job(state, found[1])[1])
     raise Failed(f"the scripted forge has no {method} {path}")
 
 
@@ -293,15 +340,15 @@ def glab(call):
         return f"Logged in to gitlab.test as {call.state['login']}\n"
     if words[:1] == ["api"] and len(words) == 2:
         return _glab_api(call)
-    if words[:2] == ["mr", "view"] and len(words) == 3:
-        return _merge_request(call, call.change(words[2]))
+    if words[:2] == ["mr", "view"] and len(words) < 4:
+        return _merge_request(call, call.named_change())
     if words[:2] == ["mr", "list"] and call.flag("--source-branch"):
         return [_merge_request(call, change) for change in call.of_branch(call.flag("--source-branch"))]
-    if words[:2] == ["mr", "update"] and len(words) == 3 and len(call.flags.keys() & {"--ready", "--draft"}) == 1:
-        call.set_draft(call.change(words[2]), "--draft" in call.flags)
-        return f"updated !{words[2]}\n"
-    if words[:2] == ["mr", "diff"] and len(words) == 3:
-        change = call.change(words[2])
+    if words[:2] == ["mr", "update"] and len(words) < 4 and len(call.flags.keys() & {"--ready", "--draft"}) == 1:
+        call.set_draft(call.named_change(), "--draft" in call.flags)
+        return "updated\n"
+    if words[:2] == ["mr", "diff"] and len(words) < 4:
+        change = call.named_change()
         return _git(call.state, "diff", f"{change['target']}...{change['source']}")
     if words[:2] == ["ci", "trace"] and len(words) == 3:
         return _trace(call.state, words[2])
@@ -311,10 +358,10 @@ def glab(call):
 # ---------------------------------------------------------------- gh
 
 
-def _checks(call, pipeline):
+def _checks(call, pipeline, jobs):
     """A job that nobody started leaves no check run."""
     checks = []
-    for job in pipeline["jobs"] if pipeline else []:
+    for job in jobs:
         if job["status"] != "manual":
             done = job["status"] in FINAL
             word = {"success": "success", "failed": "failure", "canceled": "cancelled"}.get(job["status"])
@@ -331,7 +378,7 @@ def _pull_request(call, change):
               "baseRefOid": heads.get(change["target"], ""), "isCrossRepository": change["fork"],
               "headRepository": {"nameWithOwner": state["project"]}, "author": {"login": change["author"]},
               "statusCheckRollup": [{"name": check["name"], "status": check["status"].upper(), "conclusion": (check["conclusion"] or "").upper()}
-                                    for check in _checks(call, pipeline)]}
+                                    for check in _checks(call, pipeline, _read_jobs(state, pipeline))]}
     wanted = [name for name in call.flag("--json").split(",") if name]
     if not wanted or set(wanted) - set(answer):
         raise Failed(f"the scripted forge has no pull request fields {sorted(set(wanted) - set(answer))}: name them with --json")
@@ -349,12 +396,15 @@ def _gh_api(call):
         return {"login": state["login"]}
     if path == "graphql":
         nodes = [{"databaseId": note["id"], "lastEditedAt": None} for note in call.change(call.fields()["number"])["notes"]]
-        return {"data": {"repository": {"pullRequest": {"comments": {"nodes": nodes, "pageInfo": {"hasNextPage": False}}}}}}
+        return {"data": {"repository": {"pullRequest": {
+            "comments": {"nodes": nodes, "pageInfo": {"hasNextPage": False}},
+            "reviewThreads": {"nodes": [], "pageInfo": {"hasNextPage": False}}}}}}
+    if re.fullmatch(r"repos/[^/]+/[^/]+/pulls/\d+/comments", path) and method == "GET":
+        return []
     if (found := re.fullmatch(r"repos/[^/]+/[^/]+/commits/(\w+)/check-runs", path)) and method == "GET":
         pipeline = state["pipelines"].get(found[1])
-        if pipeline:
-            _read_jobs(state, pipeline)
-        checks = _checks(call, pipeline)
+        _read_jobs(state, pipeline)
+        checks = _checks(call, pipeline, pipeline["jobs"] if pipeline else [])
         return {"total_count": len(checks), "check_runs": checks}
     if found := re.fullmatch(r"repos/[^/]+/[^/]+/issues/(\d+)/comments", path):
         change = call.change(found[1])
@@ -372,18 +422,18 @@ def gh(call):
         return _gh_api(call)
     if words[:2] == ["repo", "view"]:
         return {"nameWithOwner": call.state["project"]}
-    if words[:2] == ["pr", "view"] and len(words) == 3:
-        return _pull_request(call, call.change(words[2]))
+    if words[:2] == ["pr", "view"] and len(words) < 4:
+        return _pull_request(call, call.named_change())
     if words[:2] == ["pr", "list"] and call.flag("--head"):
         return [_pull_request(call, change) for change in call.of_branch(call.flag("--head"))]
-    if words[:2] == ["pr", "ready"] and len(words) == 3:
-        call.set_draft(call.change(words[2]), "--undo" in call.flags)
+    if words[:2] == ["pr", "ready"] and len(words) < 4:
+        call.set_draft(call.named_change(), "--undo" in call.flags)
         return ""
-    if words[:2] == ["pr", "edit"] and len(words) == 3 and call.flag("--body-file") == "-":
-        call.set_body(call.change(words[2]), call.read_stdin())
+    if words[:2] == ["pr", "edit"] and len(words) < 4 and call.flag("--body-file") == "-":
+        call.set_body(call.named_change(), call.read_stdin())
         return ""
-    if words[:2] == ["pr", "diff"] and len(words) == 3:
-        change = call.change(words[2])
+    if words[:2] == ["pr", "diff"] and len(words) < 4:
+        change = call.named_change()
         return _git(call.state, "diff", f"{change['target']}...{change['source']}")
     raise Failed(f"the scripted forge has no gh {' '.join(words)}")
 
@@ -433,6 +483,8 @@ def main(folder, tool, *args):
             out = {"gh": gh, "glab": glab}[tool](call)
         except Failed as error:
             failure = str(error)
+        except Exception as error:
+            failure = f"the scripted forge cannot answer this call: {type(error).__name__}: {error}"
         store.record({"tool": tool, "args": list(args), "stdin": call.stdin if call else None, "origin": origin,
                       "exit": 1 if failure else 0, "error": failure, "writes": call.writes if call else []})
     sys.stdout.buffer.write((out if isinstance(out, str) else json.dumps(out)).encode("utf-8"))
@@ -445,7 +497,7 @@ def main(folder, tool, *args):
 
 
 class ScriptedForge:
-    """Reads and steers the forge from a test. Numbers of changes are strings."""
+    """Reads and steers the forge from a test, outside the record of the tool calls."""
 
     def __init__(self, folder):
         self.folder, self._store = Path(folder), Store(folder)
@@ -465,25 +517,30 @@ class ScriptedForge:
         return [write for call in self.calls() for write in call["writes"] if kind in (None, write["write"])]
 
     def change(self, number):
-        return self.state()["changes"][number]
+        return self.state()["changes"][str(number)]
 
     def add_change(self, number, *, source, target, author=None, draft=True, fork=False, stays_ready=False):
         """`stays_ready`: the forge accepts a Draft write and leaves the change Ready."""
+        number = str(number)
         with self._store.edit() as state:
+            missing = {source, target} - set(_branches(state))
+            assert not missing, f"origin has no branch {missing}"
             state["changes"][number] = {"id": number, "source": source, "target": target, "author": author or state["login"], "draft": draft,
                                         "fork": fork, "stays_ready": stays_ready, "state": "opened", "title": f"Change {number}",
                                         "body": "", "notes": []}
 
     def edit_change(self, number, **fields):
         with self._store.edit() as state:
-            unknown = set(fields) - set(state["changes"][number])
-            assert not unknown, f"a change has no {unknown}"
-            state["changes"][number].update(fields)
+            change = state["changes"][str(number)]
+            assert set(fields) <= set(change), f"a change has no {set(fields) - set(change)}"
+            change.update(fields)
 
     def set_job(self, number, name, status):
-        """Set the newest run of a job on the head commit; None takes the job out of the pipeline."""
+        """Set the newest run of a job on the head commit to `manual`, `running`, `success`, `failed` or `canceled`.
+        `running` stays until the next `set_job`. None takes the job out of the pipeline."""
+        assert status is None or status in STATUSES, f"no job status {status}"
         with self._store.edit() as state:
-            pipeline = _pipeline(state, state["changes"][number])
+            pipeline = _pipeline(state, state["changes"][str(number)])
             old = [job for job in pipeline["jobs"] if job["name"] == name]
             if status is None:
                 pipeline["jobs"] = [job for job in pipeline["jobs"] if job["name"] != name]
@@ -493,9 +550,18 @@ class ScriptedForge:
             else:
                 pipeline["jobs"].append({"id": _new_id(state), "name": name, "status": status, "log": ""})
 
-    def add_rule(self, job, path, text, message):
-        """The job fails with `message` in its log while the file `path` of the commit holds `text`."""
+    def start_job(self, number, name):
+        """Start a job of the head commit as a person does in the forge."""
         with self._store.edit() as state:
+            pipeline = _pipeline(state, state["changes"][str(number)])
+            [job] = [job for job in _newest_runs(pipeline) if job["name"] == name]
+            assert job["status"] != "running", f"{name} runs already"
+            _run_job(state, pipeline, job)
+
+    def add_rule(self, job, path, text, message):
+        """Each later run of the job fails with `message` in its log while the file `path` of the commit holds `text`."""
+        with self._store.edit() as state:
+            assert job in state["jobs"], f"no job {job}"
             state["rules"].append({"job": job, "path": path, "text": text, "message": message})
 
     def may_start(self, allowed):
@@ -505,11 +571,13 @@ class ScriptedForge:
 
 def install_scripted_forge(folder, origin, environ, *, jobs=None, login="dev", project="acme/widgets", reads_of_a_run=2):
     """Make the forge of the bare repository `origin` in the new folder `folder`, put its gh and glab first on the PATH
-    of `environ`, and answer its handle. `jobs`: job name to `automatic` (passes at once) or `manual` (optional)."""
+    of `environ`, and answer its handle. `jobs`: job name to `automatic` (ends at once) or `manual` (optional)."""
+    jobs = {"lint": "automatic", "full-build": "manual"} if jobs is None else jobs
+    assert set(jobs.values()) <= {"automatic", "manual"}, f"no such job kind in {jobs}"
     folder = Path(folder).resolve()
     folder.mkdir(parents=True)
     state = {"origin": str(origin), "login": login, "project": project, "last_id": 100, "may_start": True, "reads_of_a_run": reads_of_a_run,
-             "jobs": jobs or {"lint": "automatic", "full-build": "manual"}, "rules": [], "changes": {}, "pipelines": {}}
+             "jobs": jobs, "rules": [], "changes": {}, "pipelines": {}}
     (folder / "state.json").write_text(json.dumps(state), encoding="utf-8")
     environ["PATH"] = os.pathsep.join([str(_write_launchers(folder)), environ["PATH"]])
     return ScriptedForge(folder)
