@@ -1,0 +1,1366 @@
+{
+  "schema": "afkv2.page/2",
+  "session": {
+    "step": "Requirements grill",
+    "private": false,
+    "takeovers": [],
+    "id": "s-20261222-154547",
+    "skill": "grill",
+    "feature": "232",
+    "ticket": "232",
+    "started": "2026-12-22T15:47:09Z",
+    "links": {
+      "issue": "https://github.com/midnightblur/afk-driver/issues/{id}",
+      "change": "https://github.com/midnightblur/afk-driver/pull/{id}",
+      "commit": "https://github.com/midnightblur/afk-driver/commit/{id}"
+    },
+    "short_title": "Ready rule per repository"
+  },
+  "maps": [],
+  "notes": [
+    {
+      "id": "N-1-q-start-1",
+      "round": 1,
+      "target": "q-start",
+      "item": "q-start",
+      "text": "no. this process is expensive and should only be executed when the change is ready. agent can propose to human when it thinks so. human confirms\n\nexception is when the full build failed, agents made fixes to it, then agents can auto run the step again",
+      "deleted": false
+    }
+  ],
+  "rounds": [
+    {
+      "n": 1,
+      "state": "settled",
+      "banner": {
+        "settled": [
+          "The mechanism is generic; each repository commits its own rule",
+          "A Ready change goes back to Draft when it changes"
+        ],
+        "unlocks": [
+          "What a rule can name"
+        ],
+        "parked": []
+      },
+      "items": [
+        {
+          "id": "i-ticket",
+          "kind": "info",
+          "title": "What the ticket says",
+          "state": "open",
+          "body": {
+            "type": "text",
+            "id": "i-ticket-title",
+            "props": {
+              "text": "#232: afkv2: each repository can define what must pass before a change goes Ready"
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "i-ticket-description",
+                "props": {
+                  "text": "## Why\n\nSome repositories have an expensive CI job that is optional, so the pipeline is green even when that job failed or never ran. Today afkv2 checks only the pipeline status, so it can mark such a change Ready.\n\n## Requirements\n\n- A repository can commit its own Ready rule. afkv2 holds only the generic mechanism.\n- The agent does what the rule names once every other ship check has passed. The change stays Draft until that succeeds on the head commit.\n- The rule is read from the default branch, so older branches follow it too.\n- In every repository, the agent sets a Ready change back to Draft before it pushes again. The change then repeats the whole Ready process.\n- A repository with no rule ships as today, apart from the return to Draft.\n\n## Open question\n\nCan a rule name only CI jobs, or also commands and written steps?\n",
+                  "markdown": true
+                },
+                "fold": "The ticket text"
+              }
+            ]
+          }
+        },
+        {
+          "id": "q-what",
+          "kind": "debate",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-what-q",
+            "props": {
+              "text": "This is the point we left open. My recommendation is a judgment."
+            },
+            "children": [
+              {
+                "type": "table",
+                "id": "q-what-t",
+                "props": {
+                  "columns": [
+                    "",
+                    "A — CI jobs only",
+                    "B — CI jobs and local commands",
+                    "C — CI jobs and written steps"
+                  ],
+                  "rows": [
+                    [
+                      "Example",
+                      {
+                        "type": "text",
+                        "id": "q-what-opt-a",
+                        "props": {
+                          "text": "\"full-build must succeed\""
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "q-what-opt-b",
+                        "props": {
+                          "text": "also \"run make smoke\" on the developer's machine"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "q-what-opt-c",
+                        "props": {
+                          "text": "also \"tell the release channel\""
+                        }
+                      }
+                    ],
+                    [
+                      "Can afkv2 prove it?",
+                      "yes: the forge holds the result for that commit",
+                      "partly: the result depends on that machine",
+                      "no: afkv2 can only trust the agent"
+                    ],
+                    [
+                      "Risk",
+                      "a check with no CI job needs one first",
+                      "a shared file starts commands on every developer's machine",
+                      "an agent can skip or misread a step"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "q-what-recommend",
+                "props": {
+                  "text": "It is the only kind whose result everyone can check, and it covers the need we have; the file can take another kind later.",
+                  "label": "Recommended: A"
+                }
+              }
+            ]
+          },
+          "title": "What can a repository's Ready rule name?",
+          "section": "s-rule",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "a"
+          }
+        },
+        {
+          "id": "q-target",
+          "kind": "debate",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-target-q",
+            "props": {
+              "text": "You said that the full build protects the main and release branches. A change can also merge into a shared feature branch, where a 60 minute build protects neither."
+            },
+            "children": [
+              {
+                "type": "table",
+                "id": "q-target-t",
+                "props": {
+                  "columns": [
+                    "",
+                    "A — each job can name its target branches",
+                    "B — the rule holds for every change"
+                  ],
+                  "rows": [
+                    [
+                      "How it reads",
+                      {
+                        "type": "text",
+                        "id": "q-target-opt-a",
+                        "props": {
+                          "text": "full-build, for master and release branches. No branches named: every change."
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "q-target-opt-b",
+                        "props": {
+                          "text": "full-build, always"
+                        }
+                      }
+                    ],
+                    [
+                      "Cost",
+                      "1 more field; a new release branch pattern must match it",
+                      "a full build for each change into a feature branch"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "q-target-recommend",
+                "props": {
+                  "text": "It spends the expensive build only where you said that it protects something.",
+                  "label": "Recommended: A"
+                }
+              }
+            ]
+          },
+          "title": "Does the rule depend on the branch the change merges into?",
+          "section": "s-rule",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "b"
+          }
+        },
+        {
+          "id": "q-start",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "run-strip",
+            "id": "q-start-r",
+            "props": {
+              "current": [
+                {
+                  "label": "you mark the proof comment",
+                  "you": true
+                },
+                {
+                  "label": "CI green"
+                },
+                {
+                  "label": "Ready"
+                }
+              ],
+              "proposed": [
+                {
+                  "label": "you mark the proof comment",
+                  "tone": "kept",
+                  "you": true
+                },
+                {
+                  "label": "gate, reviews and CI green",
+                  "tone": "kept"
+                },
+                {
+                  "label": "start the named job",
+                  "tone": "new"
+                },
+                {
+                  "label": "wait for success",
+                  "tone": "new"
+                },
+                {
+                  "label": "Ready",
+                  "tone": "kept"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "q-start-t",
+                "props": {
+                  "text": "The agent asks you nothing before it starts the job: the rule is the permission. It starts it last, so a red check never costs a build. It joins a job that already runs. After a runner failure it starts the job 1 more time; after a second one it reports to you. Is that right?"
+                }
+              }
+            ]
+          },
+          "title": "The agent starts the job by itself, once per commit",
+          "section": "s-run"
+        },
+        {
+          "id": "q-back",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "run-strip",
+            "id": "q-back-r",
+            "props": {
+              "current": [
+                {
+                  "label": "Ready"
+                },
+                {
+                  "label": "agent pushes a fix"
+                },
+                {
+                  "label": "still Ready",
+                  "detail": "checks are of the old commit"
+                }
+              ],
+              "proposed": [
+                {
+                  "label": "Ready",
+                  "tone": "kept"
+                },
+                {
+                  "label": "set Draft",
+                  "tone": "new"
+                },
+                {
+                  "label": "push the fix",
+                  "tone": "kept"
+                },
+                {
+                  "label": "whole Ready process",
+                  "tone": "new"
+                },
+                {
+                  "label": "Ready",
+                  "tone": "kept"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "q-back-t",
+                "props": {
+                  "text": "It holds in every repository and for every push, a 1-line fix too. The cost: such a fix repeats the ship checks, your mark on the proof comment, and the named job."
+                }
+              },
+              {
+                "type": "text",
+                "id": "q-back-l",
+                "props": {
+                  "text": "An agent that works on another person's Ready change asks that person's agent operator, you, before it sets Draft. A push by a person is outside afkv2: the agent only reports it.",
+                  "label": "2 limits I propose"
+                }
+              }
+            ]
+          },
+          "title": "Before each later push, the agent sets a Ready change back to Draft",
+          "section": "s-back",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-fail",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "q-fail-t",
+            "props": {
+              "columns": [
+                "Case",
+                "What happens"
+              ],
+              "rows": [
+                [
+                  "The job failed because of this change",
+                  "the agent fixes it, pushes, and starts again"
+                ],
+                [
+                  "The job failed because of the target branch",
+                  "the agent takes the fix from the target, or reports it and waits"
+                ],
+                [
+                  "The job does not exist, or was renamed",
+                  "stays Draft; the agent reports the name"
+                ],
+                [
+                  "The rule file is broken, or cannot be read",
+                  "stays Draft; the agent reports the reason. A broken file never counts as no rule."
+                ],
+                [
+                  "The repository has no rule file",
+                  "ships as today"
+                ],
+                [
+                  "You need it Ready anyway",
+                  "you mark it Ready in the forge by hand; the agent never does"
+                ]
+              ]
+            }
+          },
+          "title": "No success, no Ready: the agent cannot skip the rule",
+          "section": "s-fail",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-github",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-github-t",
+            "props": {
+              "text": "GitHub has no manual job inside a pipeline, as GitLab has. So on GitHub the first version checks that the named check succeeded, and reports when it did not run. Starting it is separate later work."
+            }
+          },
+          "title": "On GitHub, a rule can require a check, but the agent does not start it",
+          "section": "s-out",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-terms",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "q-terms-t",
+            "props": {
+              "columns": [
+                "Term",
+                "Meaning"
+              ],
+              "rows": [
+                [
+                  "Ready rule",
+                  "What a repository requires, beyond the checks of afkv2, before a change goes Ready. It is a committed file of that repository."
+                ],
+                [
+                  "Required job",
+                  "A CI job that a Ready rule names. It must succeed on the head commit of the change."
+                ],
+                [
+                  "Ready process",
+                  "All steps that take a change from Draft to Ready: the ship checks, the proof comment and the Ready rule. Each later push starts it again."
+                ]
+              ]
+            }
+          },
+          "title": "3 words to fix",
+          "section": "s-rule",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-policy",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "q-policy-t",
+            "props": {
+              "columns": [
+                "Act",
+                "May",
+                "May not"
+              ],
+              "rows": [
+                [
+                  "Change the Ready rule",
+                  "people who can merge to the default branch",
+                  "an agent on its feature branch: its copy of the file has no effect"
+                ],
+                [
+                  "Start a required job",
+                  "the agent, with the developer's own forge login",
+                  "anyone without the right to run CI jobs: the agent reports it"
+                ],
+                [
+                  "Skip a required job",
+                  "the developer, by hand in the forge",
+                  "every agent"
+                ],
+                [
+                  "Set Ready back to Draft",
+                  "the agent, before its own push",
+                  "an agent on another person's change without a yes"
+                ]
+              ]
+            }
+          },
+          "title": "Who may do what",
+          "section": "s-fail",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-others",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "q-others-t",
+            "props": {
+              "columns": [
+                "Part",
+                "Text"
+              ],
+              "rows": [
+                [
+                  "Who",
+                  "CI owners"
+                ],
+                [
+                  "Question",
+                  "May this repository commit a file that makes agents run the full build once before each change goes Ready?"
+                ],
+                [
+                  "Context",
+                  "The job stays optional in CI. Only agents follow the file. The build takes 16 to 60 minutes."
+                ],
+                [
+                  "Why",
+                  "Each change adds at least 1 full build to the runners. Without a yes, the file cannot merge, because they approve files of this kind."
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "q-others-n",
+                "props": {
+                  "text": "Accept puts the question on the list for you to ask. I send nothing. The afkv2 work does not wait for the answer."
+                }
+              }
+            ]
+          },
+          "title": "1 question for the CI owners of the first repository",
+          "section": "s-rule",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T16:01:07Z",
+          "raw": "[round R-1]\nq-what a\nq-target b\nq-start write-in\nq-start note 1\n  no. this process is expensive and should only be executed when the change is ready. agent can propose to human when it thinks so. human confirms\n  \n  exception is when the full build failed, agents made fixes to it, then agents can auto run the step again\nq-back accept\nq-fail accept\nq-github accept\nq-terms accept\nq-policy accept\nq-others accept",
+          "signals": [
+            {
+              "target": "q-what",
+              "item": "q-what",
+              "mark": "a",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "bb2b436a87fb9dd3"
+            },
+            {
+              "target": "q-target",
+              "item": "q-target",
+              "mark": "b",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "a688c9add162a13f"
+            },
+            {
+              "target": "q-start",
+              "item": "q-start",
+              "mark": "write-in",
+              "note": "N-1-q-start-1",
+              "text": "no. this process is expensive and should only be executed when the change is ready. agent can propose to human when it thinks so. human confirms\n\nexception is when the full build failed, agents made fixes to it, then agents can auto run the step again",
+              "conflict": false,
+              "state": "needs_reading",
+              "reopened": false,
+              "stamp": "c909d431ee2412ff"
+            },
+            {
+              "target": "q-back",
+              "item": "q-back",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "cf2f360177ca78a4"
+            },
+            {
+              "target": "q-fail",
+              "item": "q-fail",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "72b4c1e3e8223c9e"
+            },
+            {
+              "target": "q-github",
+              "item": "q-github",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "5d07ddcbcce2e42b"
+            },
+            {
+              "target": "q-terms",
+              "item": "q-terms",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "4f3fd45b908b77d4"
+            },
+            {
+              "target": "q-policy",
+              "item": "q-policy",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "f77cc4cc1bc6a2ce"
+            },
+            {
+              "target": "q-others",
+              "item": "q-others",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "34150c7a9edd7bf9"
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "id": "A-1-1",
+          "text": "Recorded, with 2 readings. First: the agent proposes the job when it thinks the change is ready, and starts it only after your yes. Second: when the job failed and the agent pushed a fix, it starts the job again with no new yes. The next round states the exact rule for you to confirm.",
+          "notes": [
+            "N-1-q-start-1"
+          ],
+          "changed": [
+            "q-start"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "state": "current",
+      "banner": {
+        "settled": [
+          "A rule names CI jobs only and holds for every change",
+          "Each later push sets Draft"
+        ],
+        "unlocks": [
+          "The end of the grill, when you accept these"
+        ],
+        "parked": []
+      },
+      "items": [
+        {
+          "id": "q-start2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "run-strip",
+            "id": "q-start2-r",
+            "props": {
+              "current": [
+                {
+                  "label": "you mark the proof comment",
+                  "you": true
+                },
+                {
+                  "label": "CI green"
+                },
+                {
+                  "label": "Ready"
+                }
+              ],
+              "proposed": [
+                {
+                  "label": "every other ship check passed",
+                  "tone": "kept"
+                },
+                {
+                  "label": "agent proposes the job",
+                  "tone": "new"
+                },
+                {
+                  "label": "you say yes",
+                  "tone": "new",
+                  "you": true
+                },
+                {
+                  "label": "the job runs",
+                  "tone": "new"
+                },
+                {
+                  "label": "failed: agent fixes, pushes, runs it again",
+                  "detail": "no new yes",
+                  "tone": "new"
+                },
+                {
+                  "label": "succeeded: Ready",
+                  "tone": "kept"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "table",
+                "id": "q-start2-t",
+                "props": {
+                  "columns": [
+                    "Case",
+                    "New yes?"
+                  ],
+                  "rows": [
+                    [
+                      "First run of a change",
+                      "yes"
+                    ],
+                    [
+                      "The job failed, and the agent pushed a fix for it",
+                      "no, at most 3 failed runs. Then the agent stops and reports."
+                    ],
+                    [
+                      "The job failed with no code cause, such as a lost runner",
+                      "yes: nothing was fixed, so your exception does not cover it"
+                    ],
+                    [
+                      "A push for another reason, such as a review comment",
+                      "yes"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "q-start2-n",
+                "props": {
+                  "text": "I ask for the yes on the same page as your mark on the proof comment, so it is 1 stop for you. A fix can change that comment; then you mark it again before Ready, while the job already runs. The limit of 3 is my judgment, the same limit as the end gate has today.",
+                  "label": "How it reaches you"
+                }
+              }
+            ]
+          },
+          "title": "You confirm the first run; the agent repeats it alone only after its own fix",
+          "carries": [
+            "q-start"
+          ],
+          "section": "s-run",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-hand",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-hand-t",
+            "props": {
+              "text": "This holds for a login with no right to run CI jobs, and for GitHub. The agent gives you the link of the job, waits for its result, and goes on by itself. Without this, such a change could never go Ready."
+            }
+          },
+          "title": "When the agent cannot start the job, you start it from a link",
+          "section": "s-fail",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-broken",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-broken-t",
+            "props": {
+              "text": "afkv2 reads the rule from the default branch. So a change that repairs a broken rule file, or renames the job in CI, still meets the old rule and stays Draft. The agent says so, and you mark that 1 change Ready by hand. I propose no automatic exception, because an agent could use it to get around the rule."
+            }
+          },
+          "title": "A change that repairs the rule or renames the job is marked Ready by you",
+          "section": "s-fail",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-moved",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-moved-t",
+            "props": {
+              "text": "A build that succeeded on the head commit stays valid when the target branch moves on. 2 changes that each pass can still break the target together. I propose to accept this: to run the build again on each move of a busy branch would never end."
+            }
+          },
+          "title": "The build proves your commit, not its merge with a newer target branch",
+          "section": "s-run",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-assume",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "q-assume-t",
+            "props": {
+              "text": "The work in afkv2 helps any repository, so it does not depend on their answer. Accept closes the question here with an assumed yes. You still ask them before the rule file goes into the first repository; if they say no, only that file stays out."
+            }
+          },
+          "title": "Go on as if the CI owners say yes",
+          "section": "s-rule",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "q-devil",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "q-devil-t",
+            "props": {
+              "columns": [
+                "Finding",
+                "Answer"
+              ],
+              "rows": [
+                [
+                  "Found by",
+                  "A second Claude model. Codex had no usage left, so no other company's model checked this."
+                ],
+                [
+                  "The old start card contradicts your note",
+                  "Fixed: the first card of this round replaces it."
+                ],
+                [
+                  "\"Ready\" has 2 meanings",
+                  "The agent proposes the job when every other ship check passed. Ready means the state in the forge."
+                ],
+                [
+                  "A fix needs a new proof mark but no new yes",
+                  "Both hold: the yes is for the cost, the mark is for the comment text."
+                ],
+                [
+                  "afkv2 cannot yet set Draft, or read or start 1 job",
+                  "Right: this feature builds those 3 abilities."
+                ],
+                [
+                  "A 1-line or document-only push pays for the full build",
+                  "Accepted by you in round 1: every push. The specification folder is no exception."
+                ],
+                [
+                  "A person can still merge without the build",
+                  "Accepted: afkv2 binds agents only."
+                ],
+                [
+                  "The build waits for all other checks",
+                  "Kept: a red check must not cost a build."
+                ],
+                [
+                  "A push to another person's Ready change",
+                  "With no yes, the agent does not push."
+                ],
+                [
+                  "A broken target branch blocks every change",
+                  "Kept; you can mark 1 change Ready by hand."
+                ],
+                [
+                  "Which branch the rule comes from",
+                  "The default branch, now written in the section."
+                ],
+                [
+                  "Which commit the job must belong to",
+                  "The head commit. A run that still goes, or an older commit, does not count."
+                ],
+                [
+                  "A build into a shared feature branch",
+                  "Your choice in round 1: the rule holds for every change."
+                ],
+                [
+                  "Many builds at once",
+                  "1 run per change at a time. A cap over all changes stays with the CI of the repository."
+                ],
+                [
+                  "The yes has no fixed place",
+                  "It is recorded with your mark on the page, for that change. A new session reads it there."
+                ],
+                [
+                  "4 settled cards have no text in the log",
+                  "Their content is in the sections and in this page."
+                ],
+                [
+                  "GitHub tickets read as empty",
+                  "A separate bug of afkv2, noted for later work."
+                ]
+              ]
+            }
+          },
+          "title": "The other findings of the critique: already answered, or accepted as limits",
+          "section": "s-out",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T16:08:00Z",
+          "raw": "[round R-2]\nq-start2 accept\nq-hand accept\nq-broken accept\nq-moved accept\nq-assume accept\nq-devil accept",
+          "signals": [
+            {
+              "target": "q-start2",
+              "item": "q-start2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "c420b017a6d8b5bc"
+            },
+            {
+              "target": "q-hand",
+              "item": "q-hand",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "f01e0a000bd86fe1"
+            },
+            {
+              "target": "q-broken",
+              "item": "q-broken",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "9a23d1c210d564f4"
+            },
+            {
+              "target": "q-moved",
+              "item": "q-moved",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "dc1260de439b4d4f"
+            },
+            {
+              "target": "q-assume",
+              "item": "q-assume",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "d4ba4a80eaca7752"
+            },
+            {
+              "target": "q-devil",
+              "item": "q-devil",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "26593c4f095d1f95"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "s-pain",
+      "title": "Why: a green pipeline can hide a full build that failed",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "id": "s-pain-b",
+        "props": {
+          "text": "A repository can hold an expensive CI job that is optional. The pipeline is green when that job failed or never ran. afkv2 reads only the pipeline status, so it marks such a change Ready. A reviewer then merges a change that can break the target branch."
+        }
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    },
+    {
+      "id": "s-rule",
+      "title": "The Ready rule: what a repository can ask for",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "id": "s-rule-b",
+        "props": {
+          "text": "A repository commits its own rule in .afkv2/ready.json. The rule names CI jobs only, and holds for every change, whatever branch it merges into. afkv2 reads it from the default branch, so an old branch follows it too, and an agent cannot weaken it in its own change."
+        }
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        },
+        {
+          "round": 2,
+          "cause": "answer",
+          "card": "q-what",
+          "text": "It names CI jobs only, and holds for every target branch."
+        }
+      ]
+    },
+    {
+      "id": "s-run",
+      "title": "The Ready process: when the agent acts on the rule",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "id": "s-run-b",
+        "props": {
+          "text": "When every other ship check passed, the agent proposes to start the named job. It starts it after the developer's yes, and waits. The change goes Ready only when the job succeeded on the head commit. When the job failed and the agent pushed a fix, it starts the job again with no new yes."
+        }
+      },
+      "links": [
+        "s-rule"
+      ],
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-q-start-1"
+          ],
+          "text": "A person confirms the start of an expensive job."
+        }
+      ]
+    },
+    {
+      "id": "s-back",
+      "title": "Back to Draft: a Ready change that changes again",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "id": "s-back-b",
+        "props": {
+          "text": "The agent sets a Ready change to Draft before it pushes to it again. The change then repeats the whole Ready process."
+        }
+      },
+      "links": [
+        "s-run"
+      ],
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    },
+    {
+      "id": "s-fail",
+      "title": "When the rule cannot pass",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "id": "s-fail-b",
+        "props": {
+          "text": "The change stays Draft, and the agent says why and what to do next."
+        }
+      },
+      "links": [
+        "s-rule",
+        "s-run"
+      ],
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    },
+    {
+      "id": "s-out",
+      "title": "Out of scope",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "id": "s-out-b",
+        "props": {
+          "text": "Starting CI jobs on GitHub. Stopping a person who marks a change Ready by hand. Changing the CI of any repository."
+        }
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "us-1",
+      "text": "As a repository team, we commit a rule once, and every afkv2 agent follows it.",
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    },
+    {
+      "id": "us-2",
+      "text": "As a developer, I get a change marked Ready only after the job my repository names succeeded on its last commit.",
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    },
+    {
+      "id": "us-3",
+      "text": "As a reviewer, I see Draft while a change is still changing, so Ready means that every check ran on what I read.",
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "id": "ex-1",
+      "title": "The full build passes",
+      "kind": "frequent",
+      "stories": [
+        "us-1",
+        "us-2"
+      ],
+      "body": {
+        "type": "table",
+        "id": "ex-1-b",
+        "props": {
+          "columns": [
+            "Step",
+            "Data",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Rule",
+              "job full-build",
+              "read from the default branch"
+            ],
+            [
+              "Commit a1, every other check passed",
+              "agent proposes full-build",
+              "change stays Draft"
+            ],
+            [
+              "Developer says yes",
+              "agent starts full-build on a1",
+              "change stays Draft"
+            ],
+            [
+              "full-build succeeds after 50 minutes",
+              "head is still a1",
+              "Ready"
+            ]
+          ]
+        }
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-q-start-1"
+          ],
+          "text": "A person confirms the start of an expensive job."
+        }
+      ]
+    },
+    {
+      "id": "ex-2",
+      "title": "A review comment after Ready",
+      "kind": "edge",
+      "stories": [
+        "us-3",
+        "us-2"
+      ],
+      "body": {
+        "type": "table",
+        "id": "ex-2-b",
+        "props": {
+          "columns": [
+            "Step",
+            "Data",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Change is Ready on commit a1",
+              "reviewer asks for a fix",
+              "agent sets Draft"
+            ],
+            [
+              "Agent pushes a2",
+              "the success of a1 does not count",
+              "full-build runs on a2"
+            ],
+            [
+              "full-build succeeds on a2",
+              "all other checks pass too",
+              "Ready again"
+            ]
+          ]
+        }
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    },
+    {
+      "id": "ex-3",
+      "title": "The target branch is already broken",
+      "kind": "risky",
+      "stories": [
+        "us-2"
+      ],
+      "body": {
+        "type": "table",
+        "id": "ex-3-b",
+        "props": {
+          "columns": [
+            "Step",
+            "Data",
+            "Result"
+          ],
+          "rows": [
+            [
+              "full-build fails in a module the change does not touch",
+              "the target branch fails there too",
+              "change stays Draft"
+            ],
+            [
+              "Agent reads the log",
+              "the fix is not on the target yet",
+              "agent reports the module and waits"
+            ],
+            [
+              "The fix lands on the target",
+              "agent merges the target in",
+              "the Ready process starts again"
+            ]
+          ]
+        }
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the ticket and the code."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "qo-ci",
+      "who": [
+        "CI owners"
+      ],
+      "question": "May this repository commit a file that makes agents run the full build before each change goes Ready?",
+      "context": "The full build stays optional in CI, and only agents follow the file. A developer confirms each first run. A run takes 16 to 60 minutes.",
+      "why": "Each change adds at least 1 full build to the runners. These owners approve files of this kind, so without a yes the file cannot merge.",
+      "links": [
+        "s-rule"
+      ],
+      "origin": {
+        "card": "q-others"
+      },
+      "state": "assumed",
+      "changes": [
+        {
+          "round": 2,
+          "cause": "answer",
+          "card": "q-others",
+          "text": "Added after the developer accepted it."
+        }
+      ],
+      "assumption": {
+        "text": "Yes. The developer still asks the CI owners before the rule file goes into the first repository; on a no, only that file stays out.",
+        "card": "q-assume",
+        "round": 2
+      }
+    }
+  ]
+}
