@@ -12,7 +12,7 @@ A repository can hold an expensive CI job that is optional, so a green pipeline 
 | SDD | SDD.md | draft |
 | Design ADRs | adr/design/ | 1 records |
 | Design brief | DESIGN-BRIEF.md | — |
-| Verification plan | VERIFICATION.md | — |
+| Verification plan | VERIFICATION.md | draft |
 | Plan | plan/PLAN.md | — |
 | Smoke gate | plan/PLAN.md | — |
 | Understanding | understanding/index.html | — |

@@ -230,7 +230,7 @@ The forge knows only Draft and Ready. A person can mark Ready or merge by hand a
 | JS-5 | `failed` | the agent: the failed part is not in the change, and fails on the target branch too | merges the fix from the target branch and starts again; with no fix there, reports and waits |
 | JS-6 | `failed` or `canceled` | the agent: no code cause | reports; starts again only after a new yes |
 | JS-7 | `missing` | code on GitLab | reports the name that the rule holds |
-| JS-8 | `not-started` or `missing` | code: only jobs of the head commit are read | as JS-2 |
+| JS-8 | `not-started` or `missing`; `running` while the pipeline is still of the older commit | code: only jobs of the head commit are read | as JS-2; with `running` it waits first |
 
 On GitHub, a job that nobody started leaves no run, so `missing` means JS-2 or JS-7. The agent gives the developer the link of the checks page and the name.
 
@@ -263,12 +263,14 @@ With no rule, the order of the ship steps stays as today.
 | Start | Condition before it | The developer's part |
 |---|---|---|
 | First run | `mark-ready` refused with `job-not-green`, so every other check passed | 1 stop: ship mark and yes |
-| Run after the agent's own fix of the failed job, or after a merge of the target branch's fix | the gate ran again and CI is green | none before the start; the new proof comment is marked while the job runs |
+| Run after the agent's own fix of the failed job, or after a merge of the target branch's fix | the gate ran again, the reviews are settled and CI is green | none before the start; the new proof comment is marked while the job runs |
 | Run after any other push, after a failure with no code cause, or after 3 failed runs | as the first run | a new yes |
+
+Before the agent proposes a job or starts one again, it confirms that the gate record is current and the reviews are settled. `proof-preview` checks neither.
 
 A plan of the old rules ships with no gate record and no preview: there the refusal `job-not-green` is the moment to propose the job.
 
-**The run comment**, 1 per start, before the start. First line: `afkv2 required job: <name> on <commit> — run <n> of 3`. Then the yes in the developer's words, or the fix commit with the link of the failed run. A new yes starts at run 1. A new session reads these comments, counts them, and asks nothing again for the same run.
+**The run comment**, 1 per start, before the start. First line: `afkv2 required job: <name> on <commit> — run <n> of 3`. Then the yes in the developer's words, or the fix commit with the link of the failed run. Then the receipt of the proof comment that the developer marked, when there is one. A new session passes that receipt to `mark-ready` and asks for no mark again. A mark given after the start is not in the comment, so a new session asks for that one again. A new yes starts at run 1. A new session reads these comments, counts them, and asks nothing again for the same run.
 
 **The hand-over.** Any refused start, on GitHub always: the agent gives the developer the job link, waits with `job-view` and a budget, and goes on with no further message.
 
@@ -397,9 +399,9 @@ No new module and no cycle. The port knows no rule.
 | Boundary | Framework at its pin | What it does to our value | Failure surface | Seam test |
 |---|---|---|---|---|
 | Rule read | git 2.53.0 | lists a missing file as empty output with exit 0, and ends a failed fetch with exit 128 | `rule-unreadable` for each exit that is not 0 | a real repository with the file, without it, and with a dead remote |
-| GitLab jobs | glab 1.89.0 and the jobs API | leaves retried jobs out of the pipeline's list; play starts a manual job; retry repeats a job that succeeded, failed or was canceled | the port's code, `forbidden` | the live round trip on a real change |
+| GitLab jobs | glab 1.89.0 and the jobs API | leaves retried jobs out of the pipeline's list; play starts a manual job; retry repeats a job that succeeded, failed or was canceled | the port's code, `forbidden` | the contract tests with saved and hand-made answers; no live test, by the developer's choice |
 | GitHub checks | gh 2.103.3 and the check runs API | lists the jobs of a workflow started by hand under their commit; lists nothing for a job that never ran | `missing` | the live round trip on a real change |
-| Draft flag | glab `mr update --draft`, gh `pr ready --undo` | GitHub sets it only when the plan supports it | `draft-not-set` by the read back | a contract test per forge, and the live round trip |
+| Draft flag | glab `mr update --draft`, gh `pr ready --undo` | GitHub sets it only when the plan supports it | `draft-not-set` by the read back | a contract test per forge, and the live round trip on GitHub |
 
 The rule is read by a name that only this read writes, never through the shared last-fetch pointer, which a parallel fetch can move.
 
@@ -430,8 +432,8 @@ None.
 
 | Question | Layer (L1-L9) | Blocks executor? | Owner | Target resolve date |
 |---|---|---|---|---|
-| What does GitLab answer to a login with no right to start a job? Any refused start leads to the hand-over. | L2 | no | executor, in the live round trip | at the build |
-| Does the job list of a GitLab pipeline hold the jobs of its child pipelines? Assumed no: a rule names a job of the main pipeline. | L2 | no | executor, in the live round trip | at the build |
+| What does GitLab answer to a login with no right to start a job? Any refused start leads to the hand-over. | L2 | no | the first ship on GitLab: no live test runs before it | at that ship |
+| Does the job list of a GitLab pipeline hold the jobs of its child pipelines? Assumed no: a rule names a job of the main pipeline. | L2 | no | the first ship on GitLab: no live test runs before it | at that ship |
 | May the first repository commit a rule? Assumed yes in the grill. | L9 | no | developer, with the CI owners | before the first rule file |
 
 ## §14 L9 — Implementation Seams & Change Impact
@@ -446,7 +448,7 @@ Paths are under `afkv2/`, read at commit 1d82ae9c.
 | `skills/create-change-request/SKILL.md`, Ship | 5 steps and a refusal table | the order of §7, and a row per new refusal | each ship | with no rule the text leads the old way | extends (ADR-0001) |
 | `core/CORE-BEHAVIORS.md:9` | "Push to a Draft change" | the push rule of §7 | each agent push | the plugin build copies this text | extends (ADR-0001) |
 | `skills/execute/SKILL.md:24`, `skills/code-review/SKILL.md:30`, `skills/autopilot/SKILL.md:42` | each tells the agent to push | none | none | the core behaviors reach each agent | fits |
-| `tests/skills/test_change_request.py` | a bare origin, and a fake forge | a default branch that exists; answers for the new commands | the ship tests | the bare origin names a default branch that does not exist, so the rule read fails there; the fake answers ok to a command it does not know | fits |
+| `tests/skills/test_change_request.py` | a bare origin, and a fake forge | a default branch that exists; answers for the new commands | the ship tests | the bare origin names a default branch that does not exist, so the rule read fails there; the fake answers ok to a command it does not know; `:1530` lists the forge commands that the ship scripts may call, so it needs `job-view` | fits |
 
 Compatibility findings that the developer accepted (card i-hl-6):
 

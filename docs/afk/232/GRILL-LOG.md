@@ -51,3 +51,7 @@
 - Note: N-1-m-aspects-1 · R1 · on m-aspects: "this is getting way more complex than I anticipated. I imagined it is a few instructions for agents to follow\n\nare we over engineering? or I am missing something"
 - Settled: design gate passed 2026-12-22 · session s-20261222-162533
 - Last pass: R3 · session s-20261222-162533
+
+## Verification plan
+
+- Settled: verification written 2026-12-22 · session s-20261222-200954
