@@ -6,7 +6,7 @@ A repository can hold an expensive CI job that is optional, so a green pipeline 
 
 | Artifact | Where | State |
 |---|---|---|
-| PRD | PRD.md | draft |
+| PRD | PRD.md | published to GitHub 2026-12-22 |
 | Requirement ADRs | adr/requirements/ | 2 records |
 | Prototype | PROTOTYPE.md | — |
 | SDD | SDD.md | — |
