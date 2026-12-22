@@ -222,6 +222,13 @@ def change_ready(payload):
     return ok(id=change, draft=False)
 
 
+def change_draft(payload):
+    def read(change):
+        data = _view(change, payload)
+        return _draft(data), _open_state(data)
+    return common.change_draft(payload, read, lambda change: shell.checked("glab", ["mr", "update", change, *_flag(payload), "--draft"]))
+
+
 def _note_url(change_url, ident):
     return f"{change_url}#note_{ident}" if change_url and ident else ""
 
@@ -373,13 +380,17 @@ def _own(item):
     return not (source and target and source != target)
 
 
-def change_list(payload):
+def _open_state(item):
     """A `locked` change is not final: it reads `opened`."""
+    return "opened" if item.get("state") == "locked" else item.get("state") or ""
+
+
+def change_list(payload):
     args = ["mr", "list", "--source-branch", common.branch(payload), "--all", "--per-page", str(common.PAGE), *_flag(payload),
             "-F", "json"]
     return common.change_list(shell.as_items(shell.json_answer("glab", args)), _own,
                               lambda item: {"id": str(item.get("iid") or ""), "url": item.get("web_url") or "",
-                                            "state": "opened" if item.get("state") == "locked" else item.get("state") or "",
+                                            "state": _open_state(item),
                                             "head_sha": item.get("sha") or "", "target": item.get("target_branch") or ""})
 
 
@@ -462,4 +473,5 @@ VERBS = {
     "change-list": change_list,
     "job-view": job_view,
     "job-start": job_start,
+    "change-draft": change_draft,
 }

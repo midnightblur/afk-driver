@@ -24,6 +24,7 @@ Every payload can hold `forge` (`github` or `gitlab`) and `repo`. Without `forge
 | `change-list` | `branch` | `changes[id, url, state, head_sha, target], count`: every change whose source is that branch in this repository, newest first. A change from a fork is left out. One page of 100 is read: a full page refuses `too-many` |
 | `job-view` | `id, job` (1 exact name, or a list of names); optional `budget` (default 0 s: read once), `interval` (default 180 s) | `id, head_sha, jobs[name, state, url], count`: 1 entry per name, in the order asked. With a budget also `elapsed`, and `reason` when it ended before each job was final |
 | `job-start` | `id, job` (1 exact name) | `id, head_sha, job, started, state, url`. `started: false`: the job runs or succeeded, and nothing was written |
+| `change-draft` | `id` | `id, draft, was_draft`. `was_draft: true`: the change was a Draft, and nothing was written |
 
 `state` is `opened`, `merged` or `closed`; a GitLab `locked` change reads `opened`. `status` is one of these words on both forges: `success`, `failed`, `canceled`, `running`, or an empty string when the change has no checks. A status that is not final, and a pipeline or check that waits for a human (GitLab `manual`, GitHub `ACTION_REQUIRED`), reads `running`. A skipped run reads `success`. A check with an error or a stale result reads `failed`.
 
@@ -58,11 +59,15 @@ On GitLab it plays a job that was not started, and retries one that failed or wa
 
 ## Error codes
 
-The tracker table, plus `no-forge`, `bad-position`, `position-rejected`, `unreadable`, `draft-lost`, `too-many` and `not-supported`.
+The tracker table, plus `no-forge`, `bad-position`, `position-rejected`, `unreadable`, `draft-lost`, `too-many`, `not-supported`, `change-not-open` and `draft-not-set`.
 
 A field that the verb does not name, or an argument after the payload, is `bad-payload` before any forge call.
 
 `body-not-kept` means a write ran, and the description read back after it was not the text sent or could not be read. It carries `id`. Line ends and whitespace at the end do not count as a change.
+
+`change-not-open` means `change-draft` found the change merged or closed, and wrote nothing. It carries `change_state`.
+
+`draft-not-set` means `change-draft` wrote the flag, and the change still reads Ready. It carries `id`. GitHub sets a change back to Draft only when the plan of the repository has Draft changes.
 
 `draft-lost` means `change-update-body` wrote the body on GitLab, the draft flag then read as off, and the port could not set it again. The change is open for review until a human sets it: `reason` names the command. A retry does not set it, because the flag then reads as off.
 

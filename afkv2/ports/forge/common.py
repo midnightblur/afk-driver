@@ -255,3 +255,17 @@ def job_view(payload, read_jobs):
     if done.final:
         return ok(**done.last, elapsed=done.elapsed)
     return ok(**done.last, elapsed=done.elapsed, reason="budget exhausted before each named job was final")
+
+
+def change_draft(payload, read, write):
+    """`read(change)` answers (draft, state) and `write(change)` sets the flag. A forge can accept the write and
+    leave the change Ready, so only the flag read after it counts."""
+    change = ref(payload)
+    draft, state = read(change)
+    if state != "opened":
+        raise Refusal("change-not-open", f"{change} is not open", change_state=state)
+    if not draft:
+        write(change)
+        if not read(change)[0]:
+            raise Refusal("draft-not-set", f"the write to {change} ran, but the change still reads Ready", id=change)
+    return ok(id=change, draft=True, was_draft=draft)

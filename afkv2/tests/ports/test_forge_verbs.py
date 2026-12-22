@@ -63,7 +63,7 @@ def test_every_forge_answers_the_same_verb_set():
     assert set(github.VERBS) == set(gitlab.VERBS) == {
         "auth-status", "change-view", "change-diff", "change-create-draft", "change-update-body",
         "change-ready", "change-comment", "note-list", "thread-list", "ci-status", "ci-wait", "change-list",
-        "job-view", "job-start"}
+        "job-view", "job-start", "change-draft"}
 
 
 @pytest.mark.parametrize("verb", ["change-fetch", "change-state", "change-reviewers", "change-close",
@@ -1709,3 +1709,79 @@ def test_job_start_the_requests_and_answers_on_both_forges(capsys, tools):
     assert [len(entry["writes on the forge"]) for entry in proof] == [1, 1, 0, 1, 0]
     assert [entry["answer"].get("started") or entry["answer"].get("error", {}).get("code") for entry in proof] == [
         True, True, None, "forbidden", "not-supported"]
+
+
+DRAFT_WRITE = {"gitlab": ["mr", "update", "7", "--draft"], "github": ["pr", "ready", "7", "--undo"]}
+
+
+def draft_change(tools, kind, *reads, write=""):
+    """The change as each read in turn shows it: (draft, open state), or a (exit, stdout, stderr) failure."""
+    left = iter(reads)
+
+    def view(*_):
+        read = next(left)
+        if len(read) == 3:
+            return read
+        draft, state = read
+        if kind == "gitlab":
+            return 0, json.dumps({"iid": 7, "draft": draft, "state": state, "title": "t"}), ""
+        return 0, json.dumps({"number": 7, "isDraft": draft, "state": {"opened": "OPEN"}.get(state, state.upper())}), ""
+    tools.on(TOOL[kind], *VIEW[kind], answer=view)
+    tools.on(TOOL[kind], *DRAFT_WRITE[kind][:2], answer=write)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_change_draft_sets_the_flag_and_reads_it_back(capsys, tools, kind):
+    draft_change(tools, kind, (False, "opened"), (True, "opened"))
+    assert good(capsys, kind, "change-draft", id="7") == {"ok": True, "id": "7", "draft": True, "was_draft": False}
+    assert writes(tools) == [DRAFT_WRITE[kind]]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_change_draft_writes_nothing_to_a_draft_change(capsys, tools, kind):
+    draft_change(tools, kind, (True, "opened"))
+    assert good(capsys, kind, "change-draft", id="7") == {"ok": True, "id": "7", "draft": True, "was_draft": True}
+    assert not writes(tools)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_change_draft_refuses_when_the_change_still_reads_ready(capsys, tools, kind):
+    draft_change(tools, kind, (False, "opened"), (False, "opened"))
+    assert refused(capsys, kind, "change-draft", id="7")["code"] == "draft-not-set"
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("state", ["merged", "closed"])
+@pytest.mark.parametrize("draft", [True, False])
+def test_change_draft_refuses_a_change_that_is_not_open(capsys, tools, kind, state, draft):
+    draft_change(tools, kind, (draft, state))
+    error = refused(capsys, kind, "change-draft", id="7")
+    assert (error["code"], error["change_state"]) == ("change-not-open", state) and not writes(tools)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_change_draft_a_failed_read_or_write_is_never_ok(capsys, tools, kind):
+    failure = (1, "", "HTTP 403")
+    for reads, write in (((failure,), ""), (((False, "opened"),), failure), (((False, "opened"), failure), "")):
+        draft_change(tools, kind, *reads, write=write)
+        assert refused(capsys, kind, "change-draft", id="7")["code"] == "forbidden"
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_change_draft_takes_the_named_repository(capsys, tools, kind):
+    draft_change(tools, kind, (False, "opened"), (True, "opened"))
+    good(capsys, kind, "change-draft", id="7", repo="x/y")
+    assert all("x/y" in args for _, args, _ in tools.calls) and len(tools.calls) == 3
+
+
+def test_change_draft_the_requests_and_answers_on_both_forges(capsys, tools):
+    proof = []
+    for kind in KINDS:
+        for reads in (((False, "opened"), (True, "opened")), ((False, "opened"), (False, "opened")), ((False, "merged"),)):
+            tools.calls.clear()
+            draft_change(tools, kind, *reads)
+            _, answer = call(capsys, kind, "change-draft", id="7")
+            proof.append({"forge": kind, "reads of the forge [draft, state]": reads,
+                          "writes on the forge": [" ".join(args) for args in writes(tools)], "answer": answer})
+    write_proof("change-draft.json", proof)
+    assert [entry["answer"].get("draft") or entry["answer"]["error"]["code"] for entry in proof] == [True, "draft-not-set", "change-not-open"] * 2

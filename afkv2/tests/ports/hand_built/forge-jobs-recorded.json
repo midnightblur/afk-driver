@@ -1,5 +1,5 @@
 {
- "_source": "recorded 2026-12-22 by read-only calls, with the fields the port does not read removed: glab 1.89.0 on the public merge request gitlab-org/cli!4829, whose source is a fork; gh 2.103.3 on a public commit of midnightblur/afk-driver, 2 check runs per page",
+ "_source": "recorded 2026-12-22 by read-only calls, with the fields the port does not read removed: glab 1.89.0 on the public merge request gitlab-org/cli!4829, whose source is a fork; gh 2.103.3 on a commit of this repository, 2 check runs per page",
  "gitlab": {
   "merge_request": {
    "iid": 4829,

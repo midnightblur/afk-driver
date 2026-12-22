@@ -175,6 +175,13 @@ def change_ready(payload):
     return ok(id=change, draft=False)
 
 
+def change_draft(payload):
+    def read(change):
+        data = _normalize(_view(change, payload, "isDraft,state"))
+        return data["draft"], data["state"]
+    return common.change_draft(payload, read, lambda change: shell.checked("gh", ["pr", "ready", change, *_flag(payload), "--undo"]))
+
+
 def _post(path, fields):
     data = shell.json_answer("gh", ["api", "-X", "POST", path, "--input", "-"], stdin_text=json.dumps(fields))
     return data, common.comment_id(data)
@@ -366,4 +373,5 @@ VERBS = {
     "change-list": change_list,
     "job-view": job_view,
     "job-start": job_start,
+    "change-draft": change_draft,
 }
