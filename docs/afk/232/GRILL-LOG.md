@@ -49,3 +49,5 @@
 - Premise: a job of a workflow started by hand on GitHub is in the check runs of its head commit → verified (cli/cli run 51133913365, job 157915161153, by commits/:sha/check-runs, read 2026-12-22)
 - Premise: GitLab starts a job in state manual by POST projects/:id/jobs/:job_id/play → verified (GitLab doc/api/jobs.md, section Run a job, read 2026-12-22)
 - Note: N-1-m-aspects-1 · R1 · on m-aspects: "this is getting way more complex than I anticipated. I imagined it is a few instructions for agents to follow\n\nare we over engineering? or I am missing something"
+- Settled: design gate passed 2026-12-22 · session s-20261222-162533
+- Last pass: R3 · session s-20261222-162533

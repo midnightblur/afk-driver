@@ -6,7 +6,27 @@
     "codex"
   ],
   "reason": null,
-  "stage": "planned",
-  "proposers": [],
-  "cleaned": false
+  "stage": "failed",
+  "proposers": [
+    {
+      "tool": "claude",
+      "agent": "proposer-f2d17709-claude",
+      "pane": null,
+      "worktree": null,
+      "created": true
+    },
+    {
+      "tool": "codex",
+      "agent": "proposer-f2d17709-codex",
+      "pane": null,
+      "worktree": null,
+      "created": true
+    }
+  ],
+  "cleaned": true,
+  "brief": "4a6b4a1beb68d07c4c44d968abf6c9a06c3a1d50bc836d97c1ef3b36f1ace517",
+  "failed": {
+    "stage": "drafting",
+    "code": "pane-gone"
+  }
 }

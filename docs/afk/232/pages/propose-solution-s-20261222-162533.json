@@ -67,80 +67,80 @@
           {
             "id": "aspect-entities",
             "label": "Entities",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-relations",
             "label": "Relations",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-keys",
             "label": "Keys",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-constraints",
             "label": "Constraints",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-cascade",
             "label": "Cascade",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-api",
             "label": "API contract and compatibility",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-migration",
             "label": "Data migration",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-authorization",
             "label": "Authorization",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-lifecycle",
             "label": "Entity life cycle and states",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-other-teams",
             "label": "Other teams' modules",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-large-data",
             "label": "Large data",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-external-reads",
             "label": "External reads",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           },
           {
             "id": "aspect-integrations",
             "label": "Integrations",
-            "state": "focus",
-            "round": 1
+            "state": "settled",
+            "round": 3
           }
         ],
         "edges": [
@@ -204,56 +204,56 @@
           {
             "id": "layer-l1",
             "label": "System Topology",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l2",
             "label": "Service Boundaries & Integration",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l3",
             "label": "Data Architecture",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l4",
             "label": "Cross-Cutting & Quality Attributes",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l5",
             "label": "Domain Model",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l6",
             "label": "Process & Coordination",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l7",
             "label": "Module Decomposition",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l8",
             "label": "Tactical Patterns",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "layer-l9",
             "label": "Implementation Seams & Change Impact",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           }
         ],
         "edges": [
@@ -301,38 +301,38 @@
           {
             "id": "locked-hl-1",
             "label": "Persistence and entity design",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "locked-hl-2",
             "label": "API surface",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "locked-hl-3",
             "label": "Authorization and data scoping",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "locked-hl-4",
             "label": "Life cycle and invariants",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "locked-hl-5",
             "label": "Irreversible and outward side effects",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           },
           {
             "id": "locked-hl-6",
             "label": "Change to existing behaviour",
-            "state": "open",
-            "round": 1
+            "state": "focus",
+            "round": 3
           }
         ]
       }
@@ -1946,7 +1946,7 @@
     },
     {
       "n": 2,
-      "state": "current",
+      "state": "settled",
       "banner": {
         "settled": [
           "In chat you said yes to the smaller design: 1 check in code, the rest as instructions. Each card below is its short version"
@@ -3223,6 +3223,1678 @@
           ]
         }
       ]
+    },
+    {
+      "n": 3,
+      "state": "current",
+      "banner": {
+        "settled": [
+          "1 solution proposer drafted the design alone (Claude): a solution proposer failed before the drafts and critiques were done.",
+          "Each solution proposer ran with full auto-approval in a throwaway worktree. The worktree fences only the working folder; it is not a sandbox.",
+          "All 13 critical aspects, as you accepted them"
+        ],
+        "unlocks": [
+          "The design document, once you accept the 9 layers and sign the 6 cards"
+        ],
+        "parked": []
+      },
+      "items": [
+        {
+          "id": "i-l-l1",
+          "kind": "decided",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "Everything runs in the plugin on your machine, through git, gh and glab.",
+              "markdown": true
+            },
+            "id": "i-l1-t",
+            "children": [
+              {
+                "type": "text",
+                "id": "i-l-l1-decision",
+                "props": {
+                  "text": "The feature adds no process, service or host.",
+                  "label": "Decision"
+                },
+                "style": "font-weight: 600"
+              },
+              {
+                "type": "text",
+                "id": "i-l-l1-driven-by",
+                "props": {
+                  "text": "AC-001",
+                  "label": "Driven by"
+                },
+                "tip": "AC-001: The default branch of a repository holds a Ready rule that names 1 or more CI jobs → every afkv2 agent in that repository applies it, with no step per user."
+              },
+              {
+                "type": "text",
+                "id": "i-l-l1-why",
+                "props": {
+                  "text": "A service that watches changes would need hosting, and the check is needed only at ship.",
+                  "label": "Why this one"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l1-alternatives",
+                "props": {
+                  "text": "- A bot or a CI job that sets Draft and Ready — it needs an account and hosting in each repository",
+                  "label": "Other options considered (rejected)",
+                  "markdown": true
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l1-evidence",
+                "props": {
+                  "text": "afkv2/skills/create-change-request/scripts/ci_watch.py:604 marks Ready from the developer's machine",
+                  "label": "Evidence",
+                  "badge": "repo"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l1-reverse",
+                "props": {
+                  "text": "Nothing to undo.",
+                  "label": "To undo"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l1-scope",
+                "props": {
+                  "text": "no other card",
+                  "label": "Depends on"
+                }
+              }
+            ]
+          },
+          "title": "Topology: inherited",
+          "node": "layer-l1",
+          "section": "sec-l1",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l2-t",
+            "props": {
+              "columns": [
+                "Need at the ship page",
+                "Without the addition",
+                "With it"
+              ],
+              "rows": [
+                [
+                  "Which jobs does the rule name?",
+                  "the agent runs 3 git commands by instruction",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proof-preview answers the jobs with state and link",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Is the rule broken?",
+                  "found only by mark-ready, after your mark",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "refused before you see the page",
+                      "tone": "new"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The addition removes instructions; it adds no command.",
+                  "label": "What to see"
+                },
+                "id": "i-l2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "`proof-preview` is the command that already prepares the ship page. It and `mark-ready` share 1 function that reads the rule.\n\n2 more details beyond what you accepted: `job-view` takes a list of names, so that 1 call reads all jobs. It also takes an optional waiting time, because the CI watch ends at once when only an optional job is left.\n\nDo you agree?",
+                  "markdown": true
+                },
+                "id": "i-l2-q"
+              }
+            ]
+          },
+          "title": "1 addition since your yes: the ship page command also answers the jobs",
+          "node": "layer-l2",
+          "section": "sec-l2",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l3",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l3-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-l3-rule",
+                    "props": {
+                      "caption": "The rule: 1 list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-l3-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "As you accepted in round 2; nothing changed.",
+                  "label": "What to see"
+                },
+                "id": "i-l3-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The signature card for the data holds the exact rules of the field. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-l3-q"
+              }
+            ]
+          },
+          "title": "Data: 1 file with 1 field",
+          "node": "layer-l3",
+          "section": "sec-l3",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l4",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l4-t",
+            "props": {
+              "columns": [
+                "Concern",
+                "Posture"
+              ],
+              "rows": [
+                [
+                  "A read fails (rule, job)",
+                  "1 attempt; the change stays Draft with the reason"
+                ],
+                [
+                  "A start is repeated",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`job-start` reads the state first, and starts nothing while the job runs or after it succeeded",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  "A wait",
+                  "1 read per 180 s, up to 5400 s; 3 failed reads in a row end it, as the CI wait does today"
+                ],
+                [
+                  "Secrets",
+                  "none new"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "No retry loop writes anything.",
+                  "label": "What to see"
+                },
+                "id": "i-l4-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-l4-q"
+              }
+            ]
+          },
+          "title": "Cross-cutting: every check fails closed; reads are live",
+          "node": "layer-l4",
+          "section": "sec-l4",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l5",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l5-t",
+            "props": {
+              "columns": [
+                "State",
+                "GitLab job",
+                "GitHub check run"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`success`",
+                      "markdown": true
+                    }
+                  },
+                  "success",
+                  "success"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`failed`",
+                      "markdown": true
+                    }
+                  },
+                  "failed",
+                  "failure, timed out, stale"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`canceled`",
+                      "markdown": true
+                    }
+                  },
+                  "canceled",
+                  "cancelled"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`not-started`",
+                      "markdown": true
+                    }
+                  },
+                  "manual, skipped",
+                  "skipped, neutral"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`running`",
+                      "markdown": true
+                    }
+                  },
+                  "every other state; also when the pipeline is of an older commit",
+                  "not completed, or waits for a person"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`missing`",
+                      "markdown": true
+                    }
+                  },
+                  "no job of that name",
+                  "no run of that name"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Only success counts.",
+                  "label": "What to see"
+                },
+                "id": "i-l5-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "On GitHub, a job that nobody started leaves no trace. So `missing` there means \"not started\" or \"wrong name\", and the agent gives you the link of the checks page for both. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-l5-q"
+              }
+            ]
+          },
+          "title": "States: the forge knows Draft and Ready; job-view knows 6 job states",
+          "node": "layer-l5",
+          "section": "sec-l5",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l6",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l6-t",
+            "props": {
+              "columns": [
+                "Start",
+                "Before it",
+                "Your part"
+              ],
+              "rows": [
+                [
+                  "First run",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`mark-ready` refused with only the job open, so every other check passed",
+                      "markdown": true
+                    }
+                  },
+                  "1 stop: ship mark + yes"
+                ],
+                [
+                  "Run after the agent's own fix",
+                  "the gate ran again and CI is green",
+                  "none before the start; you mark the new proof comment while the job runs"
+                ],
+                [
+                  "Run after any other push, or after 3 failed runs",
+                  "as the first run",
+                  "a new yes"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "3 kinds of start.",
+                  "label": "What to see"
+                },
+                "id": "i-l6-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "This keeps what you settled in the grill: a fix can change the proof comment, and then you mark it again before Ready. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-l6-q"
+              }
+            ]
+          },
+          "title": "A run after a fix starts without a new mark from you",
+          "node": "layer-l6",
+          "section": "sec-l6",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l7",
+          "kind": "decided",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l7-t",
+            "props": {
+              "columns": [
+                "Part",
+                "Gains"
+              ],
+              "rows": [
+                [
+                  "forge port",
+                  "3 commands"
+                ],
+                [
+                  "create-change-request",
+                  "1 rule reader, 1 job check, new ship steps"
+                ],
+                [
+                  "core behaviors",
+                  "1 line on Draft before a push"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The port knows no rule; the skill knows no forge.",
+                  "label": "What to see"
+                },
+                "id": "i-l7-see"
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-decision",
+                "props": {
+                  "text": "The rule reader and the job check live in the script of create-change-request.",
+                  "label": "Decision"
+                },
+                "style": "font-weight: 600"
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-driven-by",
+                "props": {
+                  "text": "AC-018, AC-020",
+                  "label": "Driven by"
+                },
+                "tip": "AC-018: The pipeline is green while a required job failed or never ran → the change stays Draft.\nAC-020: No agent marks a change Ready while a required job has not succeeded, on any request. The agent tells the developer to mark it Ready in the forge by hand."
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-why",
+                "props": {
+                  "text": "A guard inside the port would have to know the rule, and the port is generic today.",
+                  "label": "Why this one"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-alternatives",
+                "props": {
+                  "text": "- A new module for the rule — it has 1 user, the ship script\n- The guard inside the port's change-ready — the port would read repository policy",
+                  "label": "Other options considered (rejected)",
+                  "markdown": true
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-evidence",
+                "props": {
+                  "text": "afkv2/skills/create-change-request/scripts/ci_watch.py:636 is the only caller of change-ready",
+                  "label": "Evidence",
+                  "badge": "repo"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-reverse",
+                "props": {
+                  "text": "Move 1 function.",
+                  "label": "To undo"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l7-scope",
+                "props": {
+                  "text": "no other card",
+                  "label": "Depends on"
+                }
+              }
+            ]
+          },
+          "title": "Modules: 3 existing parts change, none is new",
+          "node": "layer-l7",
+          "section": "sec-l7",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l8",
+          "kind": "decided",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "1 function reads the rule, 1 check compares states. Existing helpers do the rest.",
+              "markdown": true
+            },
+            "id": "i-l8-t",
+            "children": [
+              {
+                "type": "text",
+                "id": "i-l-l8-decision",
+                "props": {
+                  "text": "No design pattern is applied.",
+                  "label": "Decision"
+                },
+                "style": "font-weight: 600"
+              },
+              {
+                "type": "text",
+                "id": "i-l-l8-driven-by",
+                "props": {
+                  "text": "ADR-0001, AC-006",
+                  "label": "Driven by"
+                },
+                "tip": "ADR-0001: A Ready rule names CI jobs only\nAC-006: The rule names something other than a CI job → it counts as a broken rule (AC-004)."
+              },
+              {
+                "type": "text",
+                "id": "i-l-l8-why",
+                "props": {
+                  "text": "Direct code beats a rule engine, because a rule has 1 kind of entry.",
+                  "label": "Why this one"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l8-alternatives",
+                "props": {
+                  "text": "- A rule engine with kinds of checks — the requirement record allows CI jobs only",
+                  "label": "Other options considered (rejected)",
+                  "markdown": true
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l8-evidence",
+                "props": {
+                  "text": "A Ready rule names CI jobs only (requirement record 0001)",
+                  "label": "Evidence",
+                  "badge": "spec"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l8-reverse",
+                "props": {
+                  "text": "Nothing to undo.",
+                  "label": "To undo"
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-l-l8-scope",
+                "props": {
+                  "text": "no other card",
+                  "label": "Depends on"
+                }
+              }
+            ]
+          },
+          "title": "Patterns: none needed",
+          "node": "layer-l8",
+          "section": "sec-l8",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-l-l9",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-l9-t",
+            "props": {
+              "columns": [
+                "Where",
+                "Now",
+                "Change",
+                "Verdict"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`forge_cli.py`, `gitlab.py`, `github.py`, `common.py`, `CONTRACT.md`",
+                      "markdown": true
+                    }
+                  },
+                  "12 commands",
+                  "3 more; no existing one changes",
+                  "fits"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`ci_watch.py`, `mark_ready_if_green`",
+                      "markdown": true
+                    }
+                  },
+                  "gate, reviews, CI, comment, Ready",
+                  "job check between CI and the comment",
+                  "extends"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`ci_watch.py`, `proof_preview`",
+                      "markdown": true
+                    }
+                  },
+                  "the proof comment",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "+ `jobs`",
+                      "markdown": true
+                    }
+                  },
+                  "extends"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`create-change-request/SKILL.md`, Ship",
+                      "markdown": true
+                    }
+                  },
+                  "5 steps",
+                  "job proposal, start and wait; new refusal rows",
+                  "extends"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`CORE-BEHAVIORS.md`",
+                      "markdown": true
+                    }
+                  },
+                  "\"Push to a Draft change\"",
+                  "+ 1 line: set a Ready change to Draft first",
+                  "extends"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`execute`, `code-review`, `autopilot`",
+                      "markdown": true
+                    }
+                  },
+                  "tell the agent to push",
+                  "none: the core behaviors reach each agent",
+                  "fits"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Every changed place in existing code.",
+                  "label": "What to see"
+                },
+                "id": "i-l9-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "2 traps for the tests: the test repository has a default branch that does not exist, so its rule read would fail; and the fake forge answers \"ok\" to a command it does not know, so the job check must refuse an answer that lacks a named job. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-l9-q"
+              }
+            ]
+          },
+          "title": "Seams: 1 script, 2 texts and the forge port change",
+          "node": "layer-l9",
+          "section": "sec-l9",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-hl-1",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-hl1-shapes",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-hl1-rule",
+                    "props": {
+                      "caption": "The rule: 1 list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-hl1-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "1 new shape.",
+                  "label": "What to see"
+                },
+                "id": "i-hl1-see"
+              },
+              {
+                "type": "table",
+                "id": "i-hl1-f",
+                "props": {
+                  "columns": [
+                    "Field",
+                    "Type",
+                    "Null",
+                    "Default",
+                    "Rule"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "`jobs`",
+                          "markdown": true
+                        }
+                      },
+                      "list of strings",
+                      "no",
+                      "none",
+                      "1 or more entries; each a non-blank exact CI job name, case included"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "The whole file.",
+                      "label": "What to see"
+                    },
+                    "id": "i-hl1-f-see"
+                  }
+                ]
+              },
+              {
+                "type": "code",
+                "id": "i-hl1-c",
+                "props": {
+                  "language": "json",
+                  "text": "{\"jobs\": [\"full-build\"]}"
+                }
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "- **Broken**: not JSON, not an object, any other field, `jobs` missing or empty, an entry that is blank or no text. Then the change stays Draft.\n- **Identity**: 1 file per repository, on the default branch. **Relations, indexes**: none.\n- **History**: git. **Existing rows**: none. **Way back**: delete the file.\n- **Weighed**: a version field; dropped, because an unknown field already stops an older plugin.\n- **Risk you accept**: a later format change breaks older plugins on purpose.",
+                  "markdown": true
+                },
+                "id": "i-hl1-d"
+              }
+            ]
+          },
+          "title": "Sign the data: .afkv2/ready.json",
+          "node": "locked-hl-1",
+          "section": "sec-l3",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "i-hl-2",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-hl2-t",
+            "props": {
+              "columns": [
+                "Command",
+                "Fields",
+                "Answer",
+                "Refusals"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `job-view` (new)",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`id`; `job`: 1 name or a list; optional `budget` in s (0), `interval` in s (180)",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`id, head_sha, jobs[name, state, url], count`; with a budget also `elapsed`, and `reason` when it ran out",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`bad-payload`; a failed read keeps the port's code; `unreadable` after 3 failed reads in a wait",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `job-start` (new)",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`id`, `job`: 1 name",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`id, head_sha, job, started, state, url`; `started: false` when it runs or succeeded",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`not-found`; `forbidden` with `url`; `not-supported` with `url` (GitHub); `bad-payload`",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `change-draft` (new)",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`id`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`id, draft, was_draft`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`change-not-open`; `draft-not-set` when the flag reads Ready after the write",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`proof-preview` (extended)",
+                      "markdown": true
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "+ `jobs[name, state, url]`; empty with no rule",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "+ `rule-unreadable`, `rule-broken`",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`mark-ready` (extended)",
+                      "markdown": true
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "+ `jobs[name, state, url]`; empty with no rule",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "+ `rule-unreadable`, `rule-broken`, `job-not-green` with `jobs`",
+                      "markdown": true
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Every new or changed surface. Roles: any agent with your forge login.",
+                  "label": "What to see"
+                },
+                "id": "i-hl2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "- **Order in `mark-ready`**: gate, reviews, CI, then the jobs, then the proof comment, then Ready. A refusal posts nothing.\n- **Same head**: the jobs must be of the commit that `mark-ready` checked; else `head-differs`.\n- **Repeat**: each command is safe to repeat. Paging: `job-view` reads all pages of the job list.\n- **Existing callers**: no field or answer goes away.\n- **Weighed**: a separate `ready-jobs` command, and git commands by instruction; `proof-preview` beat both.\n- **Risk you accept**: GitLab's answer for a login with no right is not checked live; the agent hands you the link on any failed start.",
+                  "markdown": true
+                },
+                "id": "i-hl2-d"
+              }
+            ]
+          },
+          "title": "Sign the commands: 3 new, 2 extended",
+          "node": "locked-hl-2",
+          "section": "sec-l2",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "i-hl-3",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-hl3-t",
+            "props": {
+              "columns": [
+                "Action",
+                "Permitted",
+                "Denied",
+                "Guard"
+              ],
+              "rows": [
+                [
+                  "Change the rule",
+                  "who can merge to the default branch",
+                  "an agent on its branch",
+                  "the forge; code reads the default branch only"
+                ],
+                [
+                  "Mark Ready",
+                  "an agent, when each required job succeeded on the head",
+                  "every agent otherwise",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "code",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Start a required job",
+                  "an agent with your yes, or after its own fix",
+                  "an agent with neither; a login with no right",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "instruction",
+                      "tone": "proposed"
+                    }
+                  }
+                ],
+                [
+                  "Set Draft, then push",
+                  "an agent on your change",
+                  "an agent on another author's change with no yes",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "instruction",
+                      "tone": "proposed"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "There is no screen, so each guard is in a command or in the text.",
+                  "label": "What to see"
+                },
+                "id": "i-hl3-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "- **Scope**: the change that the agent works on; no other data.\n- **Risk you accept**: an agent that ignores an instruction is not stopped, and a direct call of the forge tool can still mark Ready.\n- **Weighed**: a hook on every shell command; dropped in round 2.",
+                  "markdown": true
+                },
+                "id": "i-hl3-d"
+              }
+            ]
+          },
+          "title": "Sign the access: 1 guard in code, 3 by instruction",
+          "node": "locked-hl-3",
+          "section": "sec-l4",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "i-hl-4",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "diagram",
+            "id": "i-hl4-g",
+            "props": {
+              "caption": "3 moves; the last belongs to a person",
+              "text": "stateDiagram-v2\n  [*] --> Draft\n  Draft --> Ready: agent by mark-ready\n  Ready --> Draft: agent, before its push\n  Ready --> [*]: a person merges"
+            },
+            "children": [
+              {
+                "type": "table",
+                "id": "i-hl4-t",
+                "props": {
+                  "columns": [
+                    "Rule",
+                    "Held by",
+                    "On a violation"
+                  ],
+                  "rows": [
+                    [
+                      "Ready only when each required job succeeded on the head commit",
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "code",
+                          "tone": "new"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "`job-not-green`",
+                          "markdown": true
+                        }
+                      }
+                    ],
+                    [
+                      "The rule comes from the default branch; a failed read is never no rule",
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "code",
+                          "tone": "new"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "`rule-unreadable`",
+                          "markdown": true
+                        }
+                      }
+                    ],
+                    [
+                      "A rule holds job names only",
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "code",
+                          "tone": "new"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "`rule-broken`",
+                          "markdown": true
+                        }
+                      }
+                    ],
+                    [
+                      "No second run while one runs",
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "code",
+                          "tone": "new"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "`started: false`",
+                          "markdown": true
+                        }
+                      }
+                    ],
+                    [
+                      "No first start without a yes; at most 3 failed runs per yes",
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "instruction",
+                          "tone": "proposed"
+                        }
+                      },
+                      "none in code"
+                    ],
+                    [
+                      "Draft before a push; no Draft, no push",
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "instruction",
+                          "tone": "proposed"
+                        }
+                      },
+                      "none in code"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "4 rules in code, 2 by instruction.",
+                      "label": "What to see"
+                    },
+                    "id": "i-hl4-see"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "**Risk you accept**: a person can still mark Ready or merge by hand at any time.",
+                  "markdown": true
+                },
+                "id": "i-hl4-d"
+              }
+            ]
+          },
+          "title": "Sign the life cycle: Draft, Ready, and back",
+          "node": "locked-hl-4",
+          "section": "sec-l5",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "i-hl-5",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-hl5-t",
+            "props": {
+              "columns": [
+                "Effect",
+                "Trigger",
+                "Order",
+                "Repeat",
+                "After a partial failure"
+              ],
+              "rows": [
+                [
+                  "CI run",
+                  "your yes, or the agent's own fix",
+                  "after the run comment",
+                  "the job and the commit: no second run while one runs",
+                  "comment there, no run: it counts as 1 run, so the count errs to fewer builds"
+                ],
+                [
+                  "Run comment, 1 per start",
+                  "each start",
+                  "before the start",
+                  "1 per run number",
+                  "no comment: no start"
+                ],
+                [
+                  "Draft flag",
+                  "an agent push to a Ready change",
+                  "before the push",
+                  "a Draft change gets no write",
+                  "Draft there, push failed: the change ships again"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "3 effects outside your machine. The proof comment and Ready stay as today.",
+                  "label": "What to see"
+                },
+                "id": "i-hl5-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The first line of the run comment: `afkv2 required job: <name> on <commit> — run <n> of 3`. Then your yes in your words, or the fix commit with the link of the failed run.\n\n**Risk you accept**: reviewers get at most 3 short comments per yes, and a started build costs runner time.",
+                  "markdown": true
+                },
+                "id": "i-hl5-d"
+              }
+            ]
+          },
+          "title": "Sign the outward effects: a CI run, a comment, the Draft flag",
+          "node": "locked-hl-5",
+          "section": "sec-transactions",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "i-hl-6",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-hl6-t",
+            "props": {
+              "columns": [
+                "Who",
+                "Sees today",
+                "Will see",
+                "Way back"
+              ],
+              "rows": [
+                [
+                  "A repository with a rule",
+                  "Ready on a green pipeline",
+                  "Ready only when the named jobs succeeded too",
+                  "delete the rule file"
+                ],
+                [
+                  "A repository with no rule",
+                  "Ready on a green pipeline",
+                  "the same, with 1 git fetch more",
+                  "older plugin"
+                ],
+                [
+                  "A change from a fork",
+                  "an agent can mark it Ready",
+                  "the agent refuses, in any repository; you mark it by hand",
+                  "older plugin"
+                ],
+                [
+                  "Any agent that pushes to a Ready change",
+                  "the change stays Ready",
+                  "it goes to Draft first, and the ship steps run again",
+                  "older plugin"
+                ],
+                [
+                  "CI of a repository with a rule",
+                  "a person starts the optional job",
+                  "more runs, after your yes",
+                  "delete the rule file"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "5 differences. Everything else stays.",
+                  "label": "What to see"
+                },
+                "id": "i-hl6-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "**Risk you accept**: the fork row also holds in a repository with no rule, because the agent cannot tell from a fork whether a rule exists.",
+                  "markdown": true
+                },
+                "id": "i-hl6-d"
+              }
+            ]
+          },
+          "title": "Sign the changes to existing behavior",
+          "node": "locked-hl-6",
+          "section": "sec-l9",
+          "settled": {
+            "by": "mark",
+            "round": 3,
+            "signal": "sign"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T19:33:19Z",
+          "raw": "[round R-3]\ni-l-l2 accept\ni-l-l3 accept\ni-l-l4 accept\ni-l-l5 accept\ni-l-l6 accept\ni-l-l9 accept\ni-l-l1 accept\ni-l-l7 accept\ni-l-l8 accept\ni-hl-1 sign\ni-hl-2 sign\ni-hl-3 sign\ni-hl-4 sign\ni-hl-5 sign\ni-hl-6 sign",
+          "signals": [
+            {
+              "target": "i-l-l2",
+              "item": "i-l-l2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "c338a576092869cb"
+            },
+            {
+              "target": "i-l-l3",
+              "item": "i-l-l3",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "05092100a33a6d0a"
+            },
+            {
+              "target": "i-l-l4",
+              "item": "i-l-l4",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "206ca0e268a0fc60"
+            },
+            {
+              "target": "i-l-l5",
+              "item": "i-l-l5",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "cf455543a8c906f1"
+            },
+            {
+              "target": "i-l-l6",
+              "item": "i-l-l6",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "75664e8cdaffcc93"
+            },
+            {
+              "target": "i-l-l9",
+              "item": "i-l-l9",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "edcc6581c9e22e81"
+            },
+            {
+              "target": "i-l-l1",
+              "item": "i-l-l1",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "d9caf7eb000aef3b"
+            },
+            {
+              "target": "i-l-l7",
+              "item": "i-l-l7",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "7cfee5f3f4e44cfb"
+            },
+            {
+              "target": "i-l-l8",
+              "item": "i-l-l8",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "97edd7be3cec8e3c"
+            },
+            {
+              "target": "i-hl-1",
+              "item": "i-hl-1",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "3adf6b46ef27d00d"
+            },
+            {
+              "target": "i-hl-2",
+              "item": "i-hl-2",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "62550560d1e8e1cd"
+            },
+            {
+              "target": "i-hl-3",
+              "item": "i-hl-3",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "aec2badaa7b72b9f"
+            },
+            {
+              "target": "i-hl-4",
+              "item": "i-hl-4",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "739f7729700ff59e"
+            },
+            {
+              "target": "i-hl-5",
+              "item": "i-hl-5",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "ad33e27851be9d61"
+            },
+            {
+              "target": "i-hl-6",
+              "item": "i-hl-6",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "5f435f96f9b44f99"
+            }
+          ]
+        }
+      ]
     }
   ],
   "sections": [
@@ -3378,6 +5050,11 @@
               "tone": "kept"
             },
             {
+              "label": "proof-preview answers the jobs",
+              "detail": "code",
+              "tone": "new"
+            },
+            {
               "label": "wait for CI",
               "detail": "before the page, only with a rule",
               "tone": "new"
@@ -3388,12 +5065,17 @@
               "you": true
             },
             {
+              "label": "mark-ready: only the job is open",
+              "detail": "code",
+              "tone": "new"
+            },
+            {
               "label": "comment your yes, start the job, wait",
               "detail": "instruction",
               "tone": "new"
             },
             {
-              "label": "mark-ready: gate, reviews, CI, jobs",
+              "label": "mark-ready: all passed",
               "detail": "code",
               "tone": "new"
             },
@@ -3407,7 +5089,7 @@
           {
             "type": "text",
             "props": {
-              "text": "You still stop once. Only the mark-ready step is code.",
+              "text": "You stop once. The first mark-ready proves that every other check passed.",
               "label": "What to see"
             },
             "id": "sec-crit-ship-see"
@@ -3437,6 +5119,11 @@
             "N-1-m-aspects-1"
           ],
           "text": "The proposal, the yes and the count of runs are instructions; the job check in mark-ready stays code."
+        },
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "proof-preview answers the jobs, and the first mark-ready proves the other checks before a start."
         }
       ]
     },
@@ -3518,6 +5205,120 @@
       ]
     },
     {
+      "id": "sec-l1",
+      "title": "Topology: inherited",
+      "state": "current",
+      "body": {
+        "type": "graph",
+        "id": "sec-l1-g",
+        "props": {
+          "direction": "right",
+          "groups": [
+            {
+              "id": "l1g-you",
+              "label": "Your machine"
+            },
+            {
+              "id": "l1g-net",
+              "label": "Forge"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "l1-ag",
+              "label": "agent + afkv2 plugin",
+              "group": "l1g-you"
+            },
+            {
+              "id": "l1-tools",
+              "label": "git, gh, glab",
+              "group": "l1g-you"
+            },
+            {
+              "id": "l1-forge",
+              "label": "GitLab or GitHub",
+              "group": "l1g-net"
+            }
+          ],
+          "edges": [
+            {
+              "from": "l1-ag",
+              "to": "l1-tools",
+              "label": "commands"
+            },
+            {
+              "from": "l1-tools",
+              "to": "l1-forge",
+              "label": "reads, writes"
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "Nothing new runs anywhere.",
+              "label": "What to see"
+            },
+            "id": "sec-l1-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "The plugin runs on your machine, as today.\nNo service, bot or account is added.",
+              "label": "Summary"
+            },
+            "id": "sec-l1-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l1-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "topology",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "Topology: inherited"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l1-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l2"
+      ],
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
       "id": "sec-l2",
       "title": "Boundaries: the ship steps decide, the forge port acts",
       "state": "current",
@@ -3536,7 +5337,7 @@
             },
             {
               "id": "l2-ccr",
-              "label": "mark-ready"
+              "label": "proof-preview and mark-ready"
             },
             {
               "id": "l2-port",
@@ -3546,8 +5347,8 @@
           "messages": [
             {
               "from": "l2-agent",
-              "to": "l2-port",
-              "text": "job-view",
+              "to": "l2-ccr",
+              "text": "proof-preview: comment and jobs",
               "tone": "new"
             },
             {
@@ -3564,8 +5365,14 @@
             },
             {
               "from": "l2-agent",
+              "to": "l2-ccr",
+              "text": "mark-ready: refused, only the job is open",
+              "tone": "new"
+            },
+            {
+              "from": "l2-agent",
               "to": "l2-port",
-              "text": "comment with your yes, job-start",
+              "text": "run comment, job-start, job-view with budget",
               "tone": "new"
             },
             {
@@ -3577,14 +5384,8 @@
             {
               "from": "l2-ccr",
               "to": "l2-port",
-              "text": "job-view of each required job",
+              "text": "job-view, then change-ready",
               "tone": "new"
-            },
-            {
-              "from": "l2-ccr",
-              "to": "l2-port",
-              "text": "change-ready, when each succeeded",
-              "tone": "kept"
             }
           ]
         },
@@ -3592,7 +5393,7 @@
           {
             "type": "text",
             "props": {
-              "text": "1 ship with a rule. The agent drives; mark-ready checks at the end.",
+              "text": "1 ship with a rule. The agent drives; the 2 commands read the rule themselves.",
               "label": "What to see"
             },
             "id": "sec-l2-see"
@@ -3600,7 +5401,7 @@
           {
             "type": "text",
             "props": {
-              "text": "The agent follows the ship steps and calls the port.\nmark-ready reads the rule and the jobs itself, and trusts no claim of the agent.",
+              "text": "The agent follows the ship steps and calls the port.\nThe commands trust no claim of the agent.",
               "label": "Summary"
             },
             "id": "sec-l2-sum"
@@ -3616,7 +5417,18 @@
               ],
               "rows": [
                 [
-                  "forge commands and mark-ready",
+                  "3 commands and the mark-ready check",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "settled",
+                      "tone": "kept"
+                    }
+                  },
+                  "3 thin forge commands"
+                ],
+                [
+                  "jobs in proof-preview",
                   {
                     "type": "chip",
                     "props": {
@@ -3624,7 +5436,7 @@
                       "tone": "proposed"
                     }
                   },
-                  "3 thin forge commands"
+                  "1 addition since your yes"
                 ]
               ]
             },
@@ -3632,7 +5444,7 @@
               {
                 "type": "text",
                 "props": {
-                  "text": "Nothing here is settled yet.",
+                  "text": "What is settled and what is proposed.",
                   "label": "What to see"
                 },
                 "id": "sec-l2-state-see"
@@ -3660,6 +5472,11 @@
             "N-1-m-aspects-1"
           ],
           "text": "3 skill commands and 1 option are gone; the agent calls the port directly."
+        },
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "proof-preview replaces the rule read by the agent."
         }
       ]
     },
@@ -3756,8 +5573,8 @@
                   {
                     "type": "chip",
                     "props": {
-                      "text": "proposed",
-                      "tone": "proposed"
+                      "text": "settled",
+                      "tone": "kept"
                     }
                   },
                   "1 new stored thing"
@@ -3767,11 +5584,22 @@
                   {
                     "type": "chip",
                     "props": {
+                      "text": "settled",
+                      "tone": "kept"
+                    }
+                  },
+                  "1 key: the exact job name"
+                ],
+                [
+                  "exact field rules",
+                  {
+                    "type": "chip",
+                    "props": {
                       "text": "proposed",
                       "tone": "proposed"
                     }
                   },
-                  "1 key: the exact job name"
+                  "Sign the data"
                 ]
               ]
             },
@@ -3779,7 +5607,7 @@
               {
                 "type": "text",
                 "props": {
-                  "text": "Nothing here is settled yet.",
+                  "text": "What is settled and what is proposed.",
                   "label": "What to see"
                 },
                 "id": "sec-l3-state-see"
@@ -3789,6 +5617,9 @@
           }
         ]
       },
+      "links": [
+        "sec-l4"
+      ],
       "changes": [
         {
           "round": 1,
@@ -3802,6 +5633,1004 @@
             "N-1-m-aspects-1"
           ],
           "text": "The local record is gone; a comment on the change holds your yes."
+        },
+        {
+          "round": 3,
+          "cause": "answer",
+          "text": "You accepted the rule file; its exact field rules wait for your signature.",
+          "card": "i-a-entities-2"
+        }
+      ]
+    },
+    {
+      "id": "sec-l4",
+      "title": "Cross-cutting: fail closed, read live",
+      "state": "current",
+      "body": {
+        "type": "table",
+        "id": "sec-l4-t",
+        "props": {
+          "columns": [
+            "Concern",
+            "Number or posture"
+          ],
+          "rows": [
+            [
+              "Rule read",
+              "1 attempt, 60 s limit; a failure keeps Draft"
+            ],
+            [
+              "Job read in mark-ready",
+              "1 attempt; a failure keeps Draft"
+            ],
+            [
+              "Job wait",
+              "1 read per 180 s, up to 5400 s"
+            ],
+            [
+              "Start",
+              "reads the state first; no second run while one runs"
+            ],
+            [
+              "Authorization",
+              "Ready in code; start, Draft and push by instruction"
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "No failure leads to Ready.",
+              "label": "What to see"
+            },
+            "id": "sec-l4-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "Each check fails closed.\nSizes and costs stand in Performance.",
+              "label": "Summary"
+            },
+            "id": "sec-l4-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l4-x",
+            "props": {
+              "columns": [
+                "Read",
+                "Changes",
+                "Batched",
+                "Scope",
+                "Why"
+              ],
+              "rows": [
+                [
+                  "The rule file of the default branch, through git",
+                  "rarely",
+                  "single (1 file)",
+                  "live each call",
+                  "a stale rule could let a change go Ready"
+                ],
+                [
+                  "The jobs of the head commit",
+                  "while CI runs",
+                  "1 call, all",
+                  "live each call",
+                  "an old success could let a change go Ready"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Both external reads are live.",
+                  "label": "What to see"
+                },
+                "id": "sec-l4-x-see"
+              }
+            ],
+            "fold": "External reads"
+          },
+          {
+            "type": "table",
+            "id": "sec-l4-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "external reads",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "settled",
+                      "tone": "kept"
+                    }
+                  },
+                  "2 new reads, both at ship"
+                ],
+                [
+                  "retry and wait",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "Cross-cutting"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l4-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l5"
+      ],
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-l5",
+      "title": "Domain: 2 states of a change, 6 states of a job",
+      "state": "current",
+      "body": {
+        "type": "diagram",
+        "id": "sec-l5-c",
+        "props": {
+          "caption": "The rule names jobs; a job has 1 state per commit",
+          "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }\n  class RequiredJob {\n    +string name PK\n    +string head_sha PK\n    +string state\n    +string url\n  }\n  class Change {\n    +string id PK\n    +bool draft\n    +string head_sha\n  }\n  ReadyRule \"0..1\" --> \"1..*\" RequiredJob : names\n  Change \"1\" --> \"0..*\" RequiredJob : head commit has"
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "The job is read from the forge, never stored.",
+              "label": "What to see"
+            },
+            "id": "sec-l5-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "Only success of every named job lets a change go Ready.\nThe forge owns each state.",
+              "label": "Summary"
+            },
+            "id": "sec-l5-sum"
+          },
+          {
+            "type": "diagram",
+            "id": "sec-l5-s",
+            "props": {
+              "caption": "Who may move a change",
+              "text": "stateDiagram-v2\n  [*] --> Draft\n  Draft --> Ready: agent by mark-ready\n  Ready --> Draft: agent, before its push\n  Ready --> [*]: a person merges"
+            },
+            "fold": "State diagram"
+          },
+          {
+            "type": "table",
+            "id": "sec-l5-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "moves",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "settled",
+                      "tone": "kept"
+                    }
+                  },
+                  "Ready can go back to Draft"
+                ],
+                [
+                  "job states",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "States"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l5-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l6"
+      ],
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-l6",
+      "title": "Process: 1 stop for you, then the build",
+      "state": "current",
+      "body": {
+        "type": "diagram",
+        "id": "sec-l6-f",
+        "props": {
+          "caption": "The ship steps, with and without a rule",
+          "text": "flowchart TD\n  A[Update the change] --> B[proof-preview]\n  B -->|rule broken or unreadable| X[Report, stay Draft]\n  B -->|jobs empty| P[Ship page: your mark]\n  B -->|jobs named| C[Wait for green CI]\n  C --> Q[Ship page: your mark and yes]\n  Q --> M[mark-ready]\n  P --> W[Wait for CI] --> M\n  M -->|job-not-green| S[Run comment, job-start]\n  M -->|ok| R[Ready]\n  S --> V[job-view with budget]\n  V -->|succeeded| M\n  V -->|failed, under 3 runs| F[Agent fixes, pushes, gate runs again, CI green]\n  F --> S\n  V -->|3 failed runs| X"
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "With no rule, the left path stays as today.",
+              "label": "What to see"
+            },
+            "id": "sec-l6-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "The first start needs your yes; a run after the agent's fix does not.\n3 failed runs end it.",
+              "label": "Summary"
+            },
+            "id": "sec-l6-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l6-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "order",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "settled",
+                      "tone": "kept"
+                    }
+                  },
+                  "Ready can go back to Draft; the build starts last"
+                ],
+                [
+                  "runs after a fix",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "A run after a fix starts without a new mark"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l6-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l7"
+      ],
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-transactions",
+      "title": "Write flows: 3, each safe when it stops halfway",
+      "state": "current",
+      "body": {
+        "type": "table",
+        "id": "sec-tx-t",
+        "props": {
+          "columns": [
+            "Flow",
+            "Transaction",
+            "Failure",
+            "Rollback or mitigation",
+            "What the user sees"
+          ],
+          "rows": [
+            [
+              "Start a required job",
+              "TX-1: from the run comment to the start on the forge",
+              "the comment fails",
+              "nothing started; the agent reports",
+              "the reason; the change is Draft"
+            ],
+            [
+              "Start a required job",
+              "TX-1",
+              "the start fails or is not allowed",
+              "the comment stays and counts as a run",
+              "the job link, to start it by hand"
+            ],
+            [
+              "Push to a Ready change",
+              "TX-2: from the Draft write to the push",
+              "Draft cannot be set",
+              "no push",
+              "the reason; the change is still Ready and unchanged"
+            ],
+            [
+              "Push to a Ready change",
+              "TX-2",
+              "the push fails",
+              "the change stays Draft; the agent pushes again",
+              "a Draft change with the old commit"
+            ],
+            [
+              "Mark Ready",
+              "TX-3: from the job check to Ready",
+              "a job did not succeed",
+              "nothing is posted",
+              "each job with its state and link"
+            ],
+            [
+              "Mark Ready",
+              "TX-3",
+              "the proof comment fails",
+              "the change stays Draft; mark again",
+              "the reason"
+            ],
+            [
+              "Mark Ready",
+              "TX-3",
+              "the Ready write fails",
+              "the comment stays; the next mark posts nothing twice",
+              "a Draft change with the proof comment"
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "No local store takes part: each box is an order of forge writes, not a database transaction.",
+              "label": "What to see"
+            },
+            "id": "sec-tx-see"
+          },
+          {
+            "type": "diagram",
+            "id": "sec-tx-1",
+            "props": {
+              "caption": "TX-1: comment first, then the start",
+              "text": "sequenceDiagram\n  participant A as Agent\n  participant P as Forge port\n  participant F as Forge\n  rect rgb(235, 243, 250)\n  Note over A,F: TX-1 begins\n  A->>P: change-comment, the run comment\n  P->>F: write the comment\n  break the comment fails\n    P-->>A: refused, nothing started\n  end\n  A->>P: job-start\n  P->>F: play or retry\n  break the start fails\n    P-->>A: refused with the link\n  end\n  Note over A,F: TX-1 commits\n  end"
+            }
+          },
+          {
+            "type": "diagram",
+            "id": "sec-tx-2",
+            "props": {
+              "caption": "TX-2: Draft first, then the push",
+              "text": "sequenceDiagram\n  participant A as Agent\n  participant P as Forge port\n  participant G as git\n  rect rgb(235, 243, 250)\n  Note over A,G: TX-2 begins\n  A->>P: change-draft\n  break the flag still reads Ready\n    P-->>A: draft-not-set, no push\n  end\n  A->>G: git push\n  break the push fails\n    G-->>A: refused, the change is Draft\n  end\n  Note over A,G: TX-2 commits\n  end"
+            }
+          },
+          {
+            "type": "diagram",
+            "id": "sec-tx-3",
+            "props": {
+              "caption": "TX-3: jobs first, then the comment, then Ready",
+              "text": "sequenceDiagram\n  participant M as mark-ready\n  participant P as Forge port\n  participant K as Ticket\n  rect rgb(235, 243, 250)\n  Note over M,K: TX-3 begins\n  M->>P: job-view\n  break a job did not succeed\n    P-->>M: job-not-green, nothing posted\n  end\n  M->>K: proof comment\n  break the comment fails\n    K-->>M: refused, the change is Draft\n  end\n  M->>P: change-ready\n  break change-ready fails\n    P-->>M: refused, the comment is there\n  end\n  Note over M,K: TX-3 commits\n  end"
+            }
+          }
+        ]
+      },
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-l7",
+      "title": "Modules: 3 existing parts change",
+      "state": "current",
+      "body": {
+        "type": "graph",
+        "id": "sec-l7-g",
+        "props": {
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "l7-core",
+              "label": "core behaviors (+ 1 line)"
+            },
+            {
+              "id": "l7-ccr",
+              "label": "create-change-request (+ rule reader, job check)"
+            },
+            {
+              "id": "l7-port",
+              "label": "forge port (+ 3 commands)"
+            }
+          ],
+          "edges": [
+            {
+              "from": "l7-core",
+              "to": "l7-port",
+              "label": "change-draft"
+            },
+            {
+              "from": "l7-ccr",
+              "to": "l7-port",
+              "label": "job-view, job-start"
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "Arrows point to the port only; there is no cycle.",
+              "label": "What to see"
+            },
+            "id": "sec-l7-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "No new module.\nThe port stays free of repository rules.",
+              "label": "Summary"
+            },
+            "id": "sec-l7-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l7-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "place of the check",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "Modules"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l7-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l8"
+      ],
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-l8",
+      "title": "Patterns per concern: direct code",
+      "state": "current",
+      "body": {
+        "type": "table",
+        "id": "sec-l8-t",
+        "props": {
+          "columns": [
+            "Concern",
+            "Choice",
+            "Beat"
+          ],
+          "rows": [
+            [
+              "Ready guard",
+              "1 check in mark-ready",
+              "instructions alone"
+            ],
+            [
+              "Job wait",
+              "the loop of ci-wait",
+              "a new command"
+            ],
+            [
+              "Your yes",
+              "a comment on the change",
+              "a local record"
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "3 concerns, each with the simplest choice that holds.",
+              "label": "What to see"
+            },
+            "id": "sec-l8-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "Existing helpers carry the work.",
+              "label": "Summary"
+            },
+            "id": "sec-l8-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l8-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "no pattern",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "Patterns: none needed"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l8-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l9"
+      ],
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-l9",
+      "title": "Seams: every changed place in existing code",
+      "state": "current",
+      "body": {
+        "type": "table",
+        "id": "sec-l9-t",
+        "props": {
+          "columns": [
+            "Where",
+            "Now",
+            "Proposed",
+            "Verdict"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "`forge_cli.py`, `gitlab.py`, `github.py`, `common.py`, `CONTRACT.md`",
+                  "markdown": true
+                }
+              },
+              "12 commands",
+              "3 more; no existing one changes",
+              "fits"
+            ],
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "`ci_watch.py`, `mark_ready_if_green`",
+                  "markdown": true
+                }
+              },
+              "gate, reviews, CI, comment, Ready",
+              "job check between CI and the comment",
+              "extends"
+            ],
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "`ci_watch.py`, `proof_preview`",
+                  "markdown": true
+                }
+              },
+              "the proof comment",
+              {
+                "type": "text",
+                "props": {
+                  "text": "+ `jobs`",
+                  "markdown": true
+                }
+              },
+              "extends"
+            ],
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "`create-change-request/SKILL.md`, Ship",
+                  "markdown": true
+                }
+              },
+              "5 steps",
+              "job proposal, start and wait; new refusal rows",
+              "extends"
+            ],
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "`CORE-BEHAVIORS.md`",
+                  "markdown": true
+                }
+              },
+              "\"Push to a Draft change\"",
+              "+ 1 line: set a Ready change to Draft first",
+              "extends"
+            ],
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "`execute`, `code-review`, `autopilot`",
+                  "markdown": true
+                }
+              },
+              "tell the agent to push",
+              "none: the core behaviors reach each agent",
+              "fits"
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "6 places; 2 of them fit with no change to what they promise.",
+              "label": "What to see"
+            },
+            "id": "sec-l9-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "Existing answers only gain fields.",
+              "label": "Summary"
+            },
+            "id": "sec-l9-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l9-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "seams",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "Seams"
+                ],
+                [
+                  "changed behavior",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "Sign the changes to existing behavior"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What is settled and what is proposed.",
+                  "label": "What to see"
+                },
+                "id": "sec-l9-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-patterns",
+      "title": "Design patterns",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "props": {
+          "text": "no pattern applied"
+        },
+        "id": "sec-pat-t"
+      },
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-performance",
+      "title": "Performance",
+      "state": "current",
+      "body": {
+        "type": "text",
+        "props": {
+          "text": "A ship adds 1 git fetch and 1 job read per check, and a rule holds a few names, so nothing grows.",
+          "label": "No performance risk"
+        },
+        "id": "sec-perf-t"
+      },
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
+        }
+      ]
+    },
+    {
+      "id": "sec-trace",
+      "title": "Requirements trace: 25 criteria, 9 answers",
+      "state": "current",
+      "body": {
+        "type": "table",
+        "id": "sec-trace-t",
+        "props": {
+          "columns": [
+            "Requirement",
+            "Solution",
+            "Where",
+            "Fit"
+          ],
+          "rows": [
+            [
+              "AC-001, AC-002, AC-005",
+              {
+                "type": "text",
+                "props": {
+                  "text": "`mark-ready` and `proof-preview` read the committed file of the default branch at each call, and look at no target branch.",
+                  "markdown": true
+                }
+              },
+              "L2 Boundaries",
+              "1 function reads the rule for both commands, so a change to it stays in 1 place. Beat the file interface of each forge, which needs 2 versions; git also serves a third forge."
+            ],
+            [
+              "AC-003, AC-004, AC-006",
+              "No file means no job. A failed read or a file that is not exactly a list of names refuses.",
+              "L3 Data",
+              "1 field keeps the check short to read and test. Beat a version field: an unknown field already refuses, so a later format is safe to add."
+            ],
+            [
+              "AC-016, AC-018, AC-019, AC-020",
+              {
+                "type": "text",
+                "props": {
+                  "text": "`mark-ready` asks for each named job on the head commit, and only success passes.",
+                  "markdown": true
+                }
+              },
+              "Ship",
+              {
+                "type": "text",
+                "props": {
+                  "text": "The guard stands in the only caller of `change-ready`, so no second place can drift. Beat a guard in the port, which would tie generic code to 1 policy; more checks can join the same list.",
+                  "markdown": true
+                }
+              }
+            ],
+            [
+              "AC-007, AC-008, AC-009",
+              {
+                "type": "text",
+                "props": {
+                  "text": "`proof-preview` gives the jobs for the ship page. The first start waits for your yes and for `job-not-green`.",
+                  "markdown": true
+                }
+              },
+              "L6 Process",
+              {
+                "type": "text",
+                "props": {
+                  "text": "It reuses the refusal order of `mark-ready` as proof, so the checks exist once. Beat a dry-run option, which would be a second path to keep equal.",
+                  "markdown": true
+                }
+              }
+            ],
+            [
+              "AC-010, AC-015",
+              {
+                "type": "text",
+                "props": {
+                  "text": "`job-start` starts the job or refuses with its link; `job-view` waits.",
+                  "markdown": true
+                }
+              },
+              "L2 Boundaries",
+              {
+                "type": "text",
+                "props": {
+                  "text": "The wait reuses the loop of `ci-wait`, so its limits stay equal. Beat a new wait command; GitHub starts can join later behind the same command.",
+                  "markdown": true
+                }
+              }
+            ],
+            [
+              "AC-011, AC-012, AC-013, AC-014",
+              "The ship steps say when a yes is needed. 1 comment per start holds the yes, the commit and the number.",
+              "L6 Process",
+              "A comment is visible to reviewers and to a new session on any machine. Beat a local record, which needs a format, a reader and a cleanup; a text rule is cheap to change."
+            ],
+            [
+              "AC-017",
+              {
+                "type": "text",
+                "props": {
+                  "text": "`job-view` gives 1 of 6 states, and the ship steps give the action for each.",
+                  "markdown": true
+                }
+              },
+              "L5 Domain",
+              "1 word list for both forges keeps the ship steps free of forge words. Beat raw forge states, which would put 2 lists into each reader; a new forge maps to the same words."
+            ],
+            [
+              "AC-021, AC-022, AC-023",
+              {
+                "type": "text",
+                "props": {
+                  "text": "1 line in the core behaviors: set Draft, and push only when `change-draft` answers ok. Then the ship steps run again.",
+                  "markdown": true
+                }
+              },
+              "Push",
+              "Every agent loads that text, so 4 skills need no copy. Beat a push command, which each skill would have to adopt; a hook can still be added later."
+            ],
+            [
+              "AC-024, AC-025",
+              "The same line: compare the author with your login, and report a head that is not yours.",
+              "L4 Cross-cutting",
+              "Both values are in answers that exist today, so no code is added. Beat a check in code, which would need to know whose yes it holds."
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "Each criterion of the PRD and the part that answers it.",
+              "label": "What to see"
+            },
+            "id": "sec-trace-see"
+          }
+        ]
+      },
+      "changes": [
+        {
+          "round": 3,
+          "cause": "finding",
+          "text": "First version, from the draft."
         }
       ]
     }
