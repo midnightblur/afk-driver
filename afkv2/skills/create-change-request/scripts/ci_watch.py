@@ -450,7 +450,8 @@ def _rule_text():
     """
     ref = f"{RULE_REFS}/{uuid.uuid4().hex}"
     try:
-        _rule_git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", f"+HEAD:{ref}")
+        _rule_git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance",
+                  "--no-write-fetch-head", "origin", f"+HEAD:{ref}")
         entry = _rule_git("ls-tree", "--full-tree", ref, "--", READY_RULE).split()
         if not entry:
             return None

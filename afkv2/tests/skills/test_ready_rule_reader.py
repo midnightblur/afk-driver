@@ -218,8 +218,20 @@ def test_a_fetch_between_the_fetch_and_the_read_changes_nothing(world, read, mon
     assert parallel == [names("lint")]
 
 
-def test_a_read_leaves_no_ref_and_moves_no_ref(world, read):
+@pytest.mark.parametrize("failing", ["", "cat-file"], ids=["good-read", "failed-read"])
+def test_a_read_leaves_no_ref_and_moves_no_ref(world, read, monkeypatch, failing):
     world.push_rule(names("full-build"))
+    real_git = ci_watch._rule_git
+    monkeypatch.setattr(ci_watch, "_rule_git", lambda verb, *rest: real_git(verb, *(["--no-such-option"] if verb == failing else []), *rest))
     before = git(world.work, "for-each-ref")
-    read()
-    assert git(world.work, "for-each-ref") == before
+    assert ("refused" in read()) == bool(failing)
+    assert git(world.work, "for-each-ref") == before and not (world.work / ".git" / "FETCH_HEAD").exists()
+
+
+def test_a_read_starts_no_maintenance_of_the_clone(world, read, tmp_path, monkeypatch):
+    world.push_rule(names("full-build"))
+    trace = tmp_path / "trace.txt"
+    monkeypatch.setenv("GIT_TRACE", str(trace))
+    assert read() == {"jobs": ["full-build"]}
+    text = trace.read_text(encoding="utf-8", errors="replace")
+    assert "ls-tree" in text and "maintenance run" not in text
