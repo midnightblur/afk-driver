@@ -6,15 +6,18 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 from pathlib import Path
 
 import pytest
 
 import plugins
 import afkv2_config
+import live_build
 import setup
 import tools
-from conftest import FakeUserEnv, NEW_ID, V1_CONFIG, V1_ID, end_marker, fire, hooks_dir, make_world, prepared_world
+from conftest import (FakeUserEnv, NEW_ID, V1_CONFIG, V1_ID, end_marker, fire, git_env, hooks_dir, make_world,
+                      prepared_world)
 from places import write_atomic
 from setup_test_v1_facts import BEHAVIORS_START, NEW_ID_ENABLED_LINE, V1_CONFIG_FOLDER, V1_PLUGIN_NAME
 
@@ -505,6 +508,69 @@ def test_copy_config_can_decline_the_v1_values(world, env, repo, system, plugin_
     code, answer = _cli(["copy-config", "--no-v1-values"], env, system, plugin_root, repo, capsys)
     assert code == 0 and answer["action"] == "written"
     assert json.loads((repo / ".afkv2" / "config.json").read_text(encoding="utf-8")) == {"spec_folder": "docs/specs"}
+
+
+def _excluded(repo):
+    return (repo / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines().count("/.afkv2/config.json")
+
+
+def test_copy_config_adds_1_ignore_line_for_the_config_and_no_other_file(env, repo, git, system, plugin_root, capsys):
+    argv = ["copy-config", "--spec-folder", "specs"]
+    first, again = (_cli(argv, env, system, plugin_root, repo, capsys)[1] for _ in range(2))
+    assert (first["exclude_added"], again["exclude_added"], _excluded(repo)) == (True, False, 1)
+    (repo / ".afkv2" / "ready.json").write_text("{}", encoding="utf-8")
+    assert git(repo, "status", "--porcelain", "--untracked-files=all") == "?? .afkv2/ready.json"
+    git(repo, "add", ".afkv2/ready.json")
+
+
+@pytest.mark.parametrize("rules, added, lines", [(".afkv2/\n", [False, False], 0), ("!.afkv2/config.json\n", [True, False], 1)])
+def test_copy_config_adds_no_second_rule(env, repo, system, plugin_root, capsys, rules, added, lines):
+    (repo / ".gitignore").write_text(rules, encoding="utf-8")
+    argv = ["copy-config", "--spec-folder", "specs"]
+    assert [_cli(argv, env, system, plugin_root, repo, capsys)[1]["exclude_added"] for _ in range(2)] == added
+    assert _excluded(repo) == lines
+
+
+def test_copy_config_in_a_linked_worktree_leaves_both_checkouts_clean(env, repo, worktree, git, system, plugin_root, capsys):
+    code, answer = _cli(["copy-config", "--spec-folder", "specs"], env, system, plugin_root, worktree, capsys)
+    assert code == 0 and answer["path"] == str(repo / ".afkv2" / "config.json") and answer["tracked"] is None
+    assert (_excluded(repo), git(repo, "status", "--porcelain"), git(worktree, "status", "--porcelain")) == (1, "", "")
+    assert _cli(["status"], env, system, plugin_root, worktree, capsys)[1]["config_file"] is True
+
+
+def test_the_report_on_a_tracked_config_gives_commands_that_untrack_it_and_bring_it_back(
+        env, repo, worktree, git, system, plugin_root, capsys, tmp_path):
+    """`repo` tracks the file and `worktree` has it by a merge, as 2 checkouts of a team."""
+    config, text = repo / ".afkv2" / "config.json", '{"spec_folder": "specs"}'
+    config.parent.mkdir()
+    config.write_text(text, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a tracked config")
+    branch = git(repo, "branch", "--show-current")
+    git(worktree, "merge", "-q", "--ff-only", branch)
+
+    code, answer = _cli(["copy-config"], env, system, plugin_root, repo, capsys)
+    assert code == 0 and answer["action"] == "exists"
+    report = answer["tracked"].splitlines()
+    assert report[0] == f"git tracks .afkv2/config.json in {repo}, on branch {branch}. The file is a local tool setting."
+    commands = [line.strip() for line in report if line.startswith("  ")]
+    assert [command.split()[:2] for command in commands] == [["git", "rm"], ["git", "commit"], ["git", "restore"]]
+
+    def run(folder, command):
+        shell = {**live_build.shell_env(), **git_env(tmp_path / "home"), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test",
+                 "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.test"}
+        done = subprocess.run(live_build.shell_argv(command), cwd=folder, env=shell, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        assert done.returncode == 0, done.stderr
+
+    run(repo, commands[0])
+    run(repo, commands[1])
+    assert config.read_text(encoding="utf-8") == text and git(repo, "status", "--porcelain") == ""
+    assert _cli(["copy-config"], env, system, plugin_root, repo, capsys)[1]["tracked"] is None
+    git(worktree, "merge", "-q", "--ff-only", branch)
+    assert not (worktree / ".afkv2" / "config.json").exists()
+    run(worktree, commands[2])
+    assert (worktree / ".afkv2" / "config.json").read_text(encoding="utf-8") == text
+    assert git(worktree, "status", "--porcelain") == ""
 
 
 def test_prepare_exits_1_on_a_red_shell(env, repo, runner, system, plugin_root, capsys):

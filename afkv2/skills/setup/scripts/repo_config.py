@@ -11,10 +11,10 @@ import json
 import re
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+import afkv2_config as reader
 from places import Places, write_atomic
 import setup_v1_facts
 
-AFKV2_CONFIG = (".afkv2", "config.json")
 TRACKER_KINDS = ("jira", "github-issues")  # the kinds the config reader accepts
 FORGE_KINDS = ("github", "gitlab")
 OWNERSHIP_GRADES = ("own", "shared")
@@ -30,7 +30,8 @@ def v1_config(repo: Path) -> Path:
 
 
 def afkv2_config(repo: Path) -> Path:
-    return repo.joinpath(*AFKV2_CONFIG)
+    """The file that the config reader reads for this checkout: in a linked worktree, that of the main checkout."""
+    return reader.config_path(repo)
 
 
 def _refused(code: str, reason: str) -> dict:

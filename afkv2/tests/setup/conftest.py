@@ -186,6 +186,26 @@ def repo(tmp_path):
 
 
 @pytest.fixture
+def git(tmp_path):
+    """Runs git in a folder with no user config, and answers its output."""
+    def run(folder, *args):
+        done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", *map(str, args)], cwd=folder,
+                              capture_output=True, text=True, env=git_env(tmp_path / "home"), stdin=subprocess.DEVNULL)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+    return run
+
+
+@pytest.fixture
+def worktree(repo, git):
+    """A linked worktree of `repo`."""
+    git(repo, "commit", "-q", "--allow-empty", "-m", "start")
+    folder = repo.parent / "repo-worktrees" / "a"
+    git(repo, "worktree", "add", "-q", "-b", "feat/a", folder)
+    return folder
+
+
+@pytest.fixture
 def plugin_root(tmp_path):
     root = tmp_path / "plugin"
     (root / "hooks").mkdir(parents=True)
