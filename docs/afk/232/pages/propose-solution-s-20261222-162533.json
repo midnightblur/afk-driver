@@ -1,0 +1,3809 @@
+{
+  "schema": "afkv2.page/2",
+  "session": {
+    "step": "Design",
+    "private": false,
+    "takeovers": [],
+    "id": "s-20261222-162533",
+    "skill": "propose-solution",
+    "feature": "232",
+    "ticket": "232",
+    "started": "2026-12-22T16:29:17Z",
+    "links": {
+      "issue": "https://github.com/midnightblur/afk-driver/issues/{id}",
+      "change": "https://github.com/midnightblur/afk-driver/pull/{id}",
+      "commit": "https://github.com/midnightblur/afk-driver/commit/{id}",
+      "titles": {
+        "JS-1": "succeeded · can go Ready · continues the Ready process",
+        "JS-2": "not started · stays Draft · proposes the job to the developer",
+        "JS-3": "running · stays Draft · waits for the result, and starts no second run",
+        "JS-4": "failed because of this change · stays Draft · fixes it, pushes, and starts the job again with no new yes",
+        "JS-5": "failed because of the target branch · stays Draft · merges the fix from the target branch; with no fix there, reports it and waits",
+        "JS-6": "failed or canceled with no code cause, such as a lost runner · stays Draft · reports it, and starts the job again only after a new yes",
+        "JS-7": "no such job, or it was renamed · stays Draft · reports the name that the rule holds",
+        "JS-8": "succeeded on an older commit only · stays Draft · treats it as JS-2",
+        "AC-001": "The default branch of a repository holds a Ready rule that names 1 or more CI jobs → every afkv2 agent in that repository applies it, with no step per user.",
+        "AC-002": "The branch of the change is older than the rule, or holds another version of it → the rule of the default branch applies.",
+        "AC-003": "The repository has no Ready rule → the change goes Ready on the other ship checks alone, and the agent proposes and starts no job.",
+        "AC-004": "The rule is broken or cannot be read → the change stays Draft, and the agent reports the reason. It never counts as no rule.",
+        "AC-005": "The rule applies to every change, whatever branch the change merges into.",
+        "AC-006": "The rule names something other than a CI job → it counts as a broken rule (AC-004).",
+        "AC-007": "Another ship check has not passed → the agent does not propose and does not start a required job.",
+        "AC-008": "Every other ship check passed and a required job has not run on the head commit → the agent proposes the job in the same stop as the developer's mark on the proof comment.",
+        "AC-009": "The developer has not said yes → the agent starts no required job, and the change stays Draft.",
+        "AC-010": "The developer said yes → the agent starts the job on the head commit and waits for its result with no further message from the developer.",
+        "AC-011": "A required job failed and the agent pushed a fix for it → the agent starts the job again with no new yes.",
+        "AC-012": "A required job failed 3 times on a change since the developer's yes → the agent starts no further run and reports the 3 failures. After the second failure it can still run once more.",
+        "AC-013": "A push has another reason than the failed job → the next run needs a new yes.",
+        "AC-014": "The yes is recorded for the change → a new session on the same change reads it and does not ask again for the same run.",
+        "AC-015": "The login of the agent has no right to start the job, or the forge is GitHub → the agent gives the developer the link of the job, waits for the result, and continues with no further message.",
+        "AC-016": "Every required job is in state JS-1 → the change goes Ready when the other ship checks still pass.",
+        "AC-017": "At least 1 required job is in a state from JS-2 to JS-8 → the change stays Draft, and the agent does what the row says.",
+        "AC-018": "The pipeline is green while a required job failed or never ran → the change stays Draft.",
+        "AC-019": "A required job succeeded on the head commit and the target branch moved after that → the result stays valid.",
+        "AC-020": "No agent marks a change Ready while a required job has not succeeded, on any request. The agent tells the developer to mark it Ready in the forge by hand.",
+        "AC-021": "An agent is about to push to a Ready change, in any repository, with or without a Ready rule → the agent sets the change to Draft before the push.",
+        "AC-022": "The change could not be set to Draft → the agent does not push, and reports the reason.",
+        "AC-023": "A change went back to Draft → it goes Ready again only through the whole Ready process, a push of 1 line or of documents only included.",
+        "AC-024": "The Ready change belongs to another person and the developer gave no yes → the agent sets no Draft and does not push.",
+        "AC-025": "A person pushed to a Ready change → the agent changes nothing on it, and reports it when it next reads the change.",
+        "WE-01": "frequent: the full build passes",
+        "WE-02": "edge: a review comment after Ready",
+        "WE-03": "risky: the target branch is already broken",
+        "WE-04": "edge: the agent's own fix fails twice",
+        "ADR-0001": "A Ready rule names CI jobs only",
+        "ADR-0002": "The rule comes from the default branch, with no exception"
+      }
+    },
+    "short_title": "Ready rule per repository"
+  },
+  "maps": [
+    {
+      "type": "map",
+      "id": "m-aspects",
+      "props": {
+        "title": "Critical aspects",
+        "nodes": [
+          {
+            "id": "aspect-entities",
+            "label": "Entities",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-relations",
+            "label": "Relations",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-keys",
+            "label": "Keys",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-constraints",
+            "label": "Constraints",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-cascade",
+            "label": "Cascade",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-api",
+            "label": "API contract and compatibility",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-migration",
+            "label": "Data migration",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-authorization",
+            "label": "Authorization",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-lifecycle",
+            "label": "Entity life cycle and states",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-other-teams",
+            "label": "Other teams' modules",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-large-data",
+            "label": "Large data",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-external-reads",
+            "label": "External reads",
+            "state": "focus",
+            "round": 1
+          },
+          {
+            "id": "aspect-integrations",
+            "label": "Integrations",
+            "state": "focus",
+            "round": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "aspect-entities",
+            "to": "aspect-relations"
+          },
+          {
+            "from": "aspect-relations",
+            "to": "aspect-keys"
+          },
+          {
+            "from": "aspect-keys",
+            "to": "aspect-constraints"
+          },
+          {
+            "from": "aspect-constraints",
+            "to": "aspect-cascade"
+          },
+          {
+            "from": "aspect-cascade",
+            "to": "aspect-api"
+          },
+          {
+            "from": "aspect-api",
+            "to": "aspect-migration"
+          },
+          {
+            "from": "aspect-migration",
+            "to": "aspect-authorization"
+          },
+          {
+            "from": "aspect-authorization",
+            "to": "aspect-lifecycle"
+          },
+          {
+            "from": "aspect-lifecycle",
+            "to": "aspect-other-teams"
+          },
+          {
+            "from": "aspect-other-teams",
+            "to": "aspect-large-data"
+          },
+          {
+            "from": "aspect-large-data",
+            "to": "aspect-external-reads"
+          },
+          {
+            "from": "aspect-external-reads",
+            "to": "aspect-integrations"
+          }
+        ]
+      }
+    },
+    {
+      "type": "map",
+      "id": "m-layers",
+      "props": {
+        "title": "Design layers",
+        "nodes": [
+          {
+            "id": "layer-l1",
+            "label": "System Topology",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l2",
+            "label": "Service Boundaries & Integration",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l3",
+            "label": "Data Architecture",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l4",
+            "label": "Cross-Cutting & Quality Attributes",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l5",
+            "label": "Domain Model",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l6",
+            "label": "Process & Coordination",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l7",
+            "label": "Module Decomposition",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l8",
+            "label": "Tactical Patterns",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "layer-l9",
+            "label": "Implementation Seams & Change Impact",
+            "state": "open",
+            "round": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "layer-l1",
+            "to": "layer-l2"
+          },
+          {
+            "from": "layer-l2",
+            "to": "layer-l3"
+          },
+          {
+            "from": "layer-l3",
+            "to": "layer-l4"
+          },
+          {
+            "from": "layer-l4",
+            "to": "layer-l5"
+          },
+          {
+            "from": "layer-l5",
+            "to": "layer-l6"
+          },
+          {
+            "from": "layer-l6",
+            "to": "layer-l7"
+          },
+          {
+            "from": "layer-l7",
+            "to": "layer-l8"
+          },
+          {
+            "from": "layer-l8",
+            "to": "layer-l9"
+          }
+        ]
+      }
+    },
+    {
+      "type": "map",
+      "id": "m-locked",
+      "props": {
+        "title": "Human-locked aspects",
+        "nodes": [
+          {
+            "id": "locked-hl-1",
+            "label": "Persistence and entity design",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "locked-hl-2",
+            "label": "API surface",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "locked-hl-3",
+            "label": "Authorization and data scoping",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "locked-hl-4",
+            "label": "Life cycle and invariants",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "locked-hl-5",
+            "label": "Irreversible and outward side effects",
+            "state": "open",
+            "round": 1
+          },
+          {
+            "id": "locked-hl-6",
+            "label": "Change to existing behaviour",
+            "state": "open",
+            "round": 1
+          }
+        ]
+      }
+    }
+  ],
+  "notes": [
+    {
+      "id": "N-1-m-aspects-1",
+      "round": 1,
+      "target": "m-aspects",
+      "item": null,
+      "text": "this is getting way more complex than I anticipated. I imagined it is a few instructions for agents to follow\n\nare we over engineering? or I am missing something",
+      "deleted": false
+    }
+  ],
+  "rounds": [
+    {
+      "n": 1,
+      "state": "settled",
+      "banner": {
+        "settled": [],
+        "unlocks": [
+          "The full draft, by 1 or 2 solution proposers, once these 13 aspects are settled"
+        ],
+        "parked": [
+          "Exact fields and refusal codes, for your signature in the draft rounds"
+        ]
+      },
+      "items": [
+        {
+          "id": "i-ticket",
+          "kind": "info",
+          "title": "What the ticket says",
+          "state": "open",
+          "body": {
+            "type": "text",
+            "id": "i-ticket-title",
+            "props": {
+              "text": "#232: afkv2: each repository can define what must pass before a change goes Ready"
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "i-ticket-description",
+                "props": {
+                  "text": "## Why\n\nSome repositories have an expensive CI job that is optional, so the pipeline is green even when that job failed or never ran. Today afkv2 checks only the pipeline status, so it can mark such a change Ready.\n\n## Requirements\n\n- A repository can commit its own Ready rule. afkv2 holds only the generic mechanism.\n- The agent does what the rule names once every other ship check has passed. The change stays Draft until that succeeds on the head commit.\n- The rule is read from the default branch, so older branches follow it too.\n- In every repository, the agent sets a Ready change back to Draft before it pushes again. The change then repeats the whole Ready process.\n- A repository with no rule ships as today, apart from the return to Draft.\n\n## Open question\n\nCan a rule name only CI jobs, or also commands and written steps?\n\n<!-- afkv2:prd:start -->\n# PRD — 232: each repository defines what must pass before a change goes Ready\n\n## Problem Statement\n\n- A repository can hold an expensive CI job that is optional, such as a full build. The pipeline is green when that job failed or never ran.\n- afkv2 reads only the pipeline status. So it marks a change Ready when the full build failed or never ran, and a reviewer can merge a change that breaks the target branch.\n- A Ready change can still change. An agent that pushes a fix leaves it Ready, while the checks belong to the old commit.\n\n## Solution\n\nEach repository can commit a **Ready rule**: a file that names the CI jobs that must succeed before a change goes Ready. afkv2 holds the generic mechanism and no rule of any repository.\n\nWhen every other ship check passed, the agent proposes to start each **required job**. The developer says yes, the agent starts the job and waits. The change goes Ready only when each required job succeeded on the head commit. When an agent changes a Ready change again, it sets the change back to Draft first, and the whole **Ready process** starts again.\n\nTerms (`afkv2/GLOSSARY.md`): Ready rule, required job, Ready process.\n\n```mermaid\nflowchart TD\n  A[Draft] --> B{Every other ship check passed?}\n  B -->|no| A\n  B -->|yes| C{Ready rule?}\n  C -->|none| R[Ready]\n  C -->|broken or unreadable| A\n  C -->|names jobs| D[Agent proposes the jobs]\n  D -->|developer says yes| E[Jobs run on the head commit]\n  E -->|all succeeded| R\n  E -->|failed| F[Agent fixes and pushes]\n  F -->|fewer than 3 failed runs| E\n  F -->|3 failed runs| G[Agent stops and reports]\n  R -->|agent must push again| A\n```\n\n## Catalog\n\nWhat the state of a required job on the head commit means for the change.\n\n| Id | State of the required job | The change | What the agent does |\n|----|---------------------------|------------|---------------------|\n| JS-1 | succeeded | can go Ready | continues the Ready process |\n| JS-2 | not started | stays Draft | proposes the job to the developer |\n| JS-3 | running | stays Draft | waits for the result, and starts no second run |\n| JS-4 | failed because of this change | stays Draft | fixes it, pushes, and starts the job again with no new yes |\n| JS-5 | failed because of the target branch | stays Draft | merges the fix from the target branch; with no fix there, reports it and waits |\n| JS-6 | failed or canceled with no code cause, such as a lost runner | stays Draft | reports it, and starts the job again only after a new yes |\n| JS-7 | no such job, or it was renamed | stays Draft | reports the name that the rule holds |\n| JS-8 | succeeded on an older commit only | stays Draft | treats it as JS-2 |\n\n## User Stories\n\n1. As a repository team, we want to commit a rule once, so that every afkv2 agent follows it with no setup per person.\n2. As a developer, I want a change marked Ready only after the jobs my repository names succeeded on its last commit, so that a green pipeline cannot hide a failed build.\n3. As a developer, I want to confirm an expensive job before its first run, so that it runs only when the change is ready.\n4. As a reviewer, I want a change to be Draft while it still changes, so that Ready means that every check ran on what I read.\n\n## Acceptance Criteria\n\nThe rule:\n\n- [ ] AC-001 The default branch of a repository holds a Ready rule that names 1 or more CI jobs → every afkv2 agent in that repository applies it, with no step per user.\n- [ ] AC-002 The branch of the change is older than the rule, or holds another version of it → the rule of the default branch applies.\n- [ ] AC-003 The repository has no Ready rule → the change goes Ready on the other ship checks alone, and the agent proposes and starts no job.\n- [ ] AC-004 The rule is broken or cannot be read → the change stays Draft, and the agent reports the reason. It never counts as no rule.\n- [ ] AC-005 The rule applies to every change, whatever branch the change merges into.\n- [ ] AC-006 The rule names something other than a CI job → it counts as a broken rule (AC-004).\n\nThe start of a required job:\n\n- [ ] AC-007 Another ship check has not passed → the agent does not propose and does not start a required job.\n- [ ] AC-008 Every other ship check passed and a required job has not run on the head commit → the agent proposes the job in the same stop as the developer's mark on the proof comment.\n- [ ] AC-009 The developer has not said yes → the agent starts no required job, and the change stays Draft.\n- [ ] AC-010 The developer said yes → the agent starts the job on the head commit and waits for its result with no further message from the developer.\n- [ ] AC-011 A required job failed and the agent pushed a fix for it → the agent starts the job again with no new yes.\n- [ ] AC-012 A required job failed 3 times on a change since the developer's yes → the agent starts no further run and reports the 3 failures. After the second failure it can still run once more.\n- [ ] AC-013 A push has another reason than the failed job → the next run needs a new yes.\n- [ ] AC-014 The yes is recorded for the change → a new session on the same change reads it and does not ask again for the same run.\n- [ ] AC-015 The login of the agent has no right to start the job, or the forge is GitHub → the agent gives the developer the link of the job, waits for the result, and continues with no further message.\n\nReady:\n\n- [ ] AC-016 Every required job is in state JS-1 → the change goes Ready when the other ship checks still pass.\n- [ ] AC-017 At least 1 required job is in a state from JS-2 to JS-8 → the change stays Draft, and the agent does what the row says.\n- [ ] AC-018 The pipeline is green while a required job failed or never ran → the change stays Draft.\n- [ ] AC-019 A required job succeeded on the head commit and the target branch moved after that → the result stays valid.\n- [ ] AC-020 No agent marks a change Ready while a required job has not succeeded, on any request. The agent tells the developer to mark it Ready in the forge by hand.\n\nBack to Draft:\n\n- [ ] AC-021 An agent is about to push to a Ready change, in any repository, with or without a Ready rule → the agent sets the change to Draft before the push.\n- [ ] AC-022 The change could not be set to Draft → the agent does not push, and reports the reason.\n- [ ] AC-023 A change went back to Draft → it goes Ready again only through the whole Ready process, a push of 1 line or of documents only included.\n- [ ] AC-024 The Ready change belongs to another person and the developer gave no yes → the agent sets no Draft and does not push.\n- [ ] AC-025 A person pushed to a Ready change → the agent changes nothing on it, and reports it when it next reads the change.\n\n## Worked examples\n\n### WE-01 — frequent: the full build passes\n\n| Step | Data | Result |\n|------|------|--------|\n| Rule | job `full-build`, on the default branch | applies to the change |\n| Commit a1, every other check passed | `full-build` not started | the agent proposes it; Draft |\n| The developer says yes | | the agent starts `full-build` on a1; Draft |\n| `full-build` succeeds after 50 minutes | the head is still a1 | Ready |\n\n### WE-02 — edge: a review comment after Ready\n\n| Step | Data | Result |\n|------|------|--------|\n| Ready on commit a1 | the reviewer asks for a fix | the agent sets Draft |\n| The agent pushes a2 | the success on a1 does not count | the agent proposes `full-build` on a2 |\n| The developer says yes, and the job succeeds on a2 | every other check passed | Ready |\n\n### WE-03 — risky: the target branch is already broken\n\n| Step | Data | Result |\n|------|------|--------|\n| `full-build` fails on a1 | the failed module is not in the change, and fails on the target branch too | Draft |\n| The agent reads the log | no fix on the target branch yet | the agent reports the module and waits |\n| The fix lands on the target branch | the agent merges the target branch in, as a2 | the agent starts `full-build` on a2 with no new yes |\n\n### WE-04 — edge: the agent's own fix fails twice\n\n| Run | Commit | Result |\n|-----|--------|--------|\n| 1, after the developer's yes | a1 | failed; the agent pushes a2 |\n| 2, no new yes | a2 | failed; the agent pushes a3 |\n| 3, no new yes | a3 | failed; the agent stops and reports the 3 failures |\n\n## Access & validation policy\n\n| Capability | Permitted | Denied | Data scope | Validation |\n|------------|-----------|--------|------------|------------|\n| Change the Ready rule | people who can merge to the default branch | an agent on its feature branch: its copy has no effect | the repository | a broken file keeps every change Draft |\n| Start a required job | the agent after the developer's yes, and after its own fix of a failed run | the agent with no yes; a login with no right to run CI jobs | the change of the agent | every other ship check passed |\n| Mark Ready without a required job | the developer, by hand in the forge | every agent | the change | none |\n| Set a Ready change back to Draft | the agent, before its own push | an agent on another person's change with no yes | the change that the agent pushes to | the change is open |\n\n## Implementation Decisions\n\n- A Ready rule names CI jobs only: [ADR-0001](adr/requirements/0001-a-ready-rule-names-ci-jobs-only.md).\n- The rule comes from the default branch, with no exception for a change that repairs it: [ADR-0002](adr/requirements/0002-the-rule-comes-from-the-default-branch.md).\n- The rule is the file `.afkv2/ready.json` of the repository. It is separate from the afkv2 config of a developer or a team.\n- The forge commands of afkv2 gain 3 abilities: set a change to Draft, read 1 job of the head commit, and start 1 job.\n- The return to Draft holds for every skill that pushes, not only for the ship step.\n\n## Testing Decisions\n\n- A good test runs the real ship command against a fake forge that keeps state, and checks what the forge received.\n- The main proof: the pipeline is green and the required job never ran, so the change stays Draft; the job succeeds, so the change goes Ready.\n- Each state of the Catalog gets a test. Both forges get a contract test for each new ability.\n- Prior art: the tests of the Ready step and the fake forge commands of the plugin.\n\n## Out of Scope\n\n- Start a CI job on GitHub: later work. The first version checks the result and gives the link.\n- Local commands and written steps in a rule: ADR-0001.\n- Stop a person who marks a change Ready, or merges it, by hand.\n- A change to the CI of any repository.\n- A limit on the number of builds over all changes: the CI of the repository holds it.\n- A rule that depends on the target branch.\n\n## Further Notes\n\n- An earlier requirement, AC-064 of the first afkv2 PRD, marks a change Ready on settled reviews and green CI. This feature adds the Ready rule to it.\n- A user gets the mechanism with the plugin release that holds it. An older plugin ignores the rule.\n- 2 changes that each pass can still break the target branch together (AC-019).\n- A change that repairs a broken rule, or renames a required job, meets the old rule. The developer marks it Ready by hand.\n\nRisks:\n\n- Risk: Yes. The developer still asks the CI owners before the rule file goes into the first repository; on a no, only that file stays out. (May this repository commit a file that makes agents run the full build before each change goes Ready?) — assumed, CI owners must confirm.\n<!-- afkv2:prd:end -->",
+                  "markdown": true
+                },
+                "fold": "The ticket text"
+              },
+              {
+                "type": "table",
+                "id": "i-ticket-comments",
+                "props": {
+                  "columns": [
+                    "Author",
+                    "Comment"
+                  ],
+                  "rows": [
+                    [
+                      "midnightblur",
+                      "afkv2 change https://github.com/midnightblur/afk-driver/pull/233\n\nafkv2: a Ready rule per repository (#232), and GitHub issues read in full\n"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "i-a-entities",
+          "kind": "debate",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-entities-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ae-rule",
+                    "props": {
+                      "caption": "The rule: a version and a list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +int version\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Ready record: the yes and its runs",
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ae-yes",
+                    "props": {
+                      "caption": "1 record per change holds 1 yes and the runs it allowed",
+                      "text": "classDiagram\n  class ReadyRecord {\n    +string change PK\n    +int version\n    +Yes yes\n  }\n  class Yes {\n    +string[] jobs\n    +string head\n    +string at\n    +string words\n  }\n  class Run {\n    +string run_id PK\n    +string job\n    +string head\n    +string at\n    +string cause\n    +string[] fix_commits\n  }\n  ReadyRecord \"1\" *-- \"1\" Yes : owns\n  Yes \"1\" *-- \"0..*\" Run : owns"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-ae-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "Watch record of CI",
+                  {
+                    "type": "diagram",
+                    "id": "i-ae-watch",
+                    "props": {
+                      "caption": "The local result of the last CI watch",
+                      "text": "classDiagram\n  class WatchRecord {\n    +string id PK\n    +string token\n    +string state\n    +string status\n    +string head_sha\n    +string change_state\n    +float beat_at\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "2 new shapes on top, 2 shapes that keep their fields below.",
+                  "label": "What to see"
+                },
+                "id": "i-a-entities-see"
+              },
+              {
+                "type": "text",
+                "id": "i-a-entities-question",
+                "props": {
+                  "text": "The feature stores 2 things: the rule file, and a record of your yes with the runs it allowed. The rule file is settled. Where does the record live?"
+                }
+              },
+              {
+                "type": "table",
+                "id": "i-a-entities-options",
+                "props": {
+                  "columns": [
+                    "A — A file in the shared git folder",
+                    "B — A comment on the change"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "id": "i-a-entities-opt-a",
+                        "props": {
+                          "text": "<git folder>/afkv2-ready/<change number>.json. Every worktree and every new session of this clone reads it. No forge write, nobody else can edit it, and the mark of a posted proof comment already lives this way. Cost: a session in another clone or on another machine does not see it and asks you again."
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "i-a-entities-opt-b",
+                        "props": {
+                          "text": "Every machine reads it, and reviewers see that you said yes. Cost: 1 more public comment that changes after each run, a parser for it, and anyone who can edit the comment can forge a yes."
+                        }
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-a-entities-recommend",
+                "props": {
+                  "text": "This is a judgment, because it decides who can see and change a yes. The file is safer, and its only failure is 1 repeated question. The comment wins only if you often move a change between machines.",
+                  "label": "Recommended: A"
+                }
+              }
+            ]
+          },
+          "title": "2 new stored things; where does your yes live?",
+          "node": "aspect-entities",
+          "section": "sec-l3"
+        },
+        {
+          "id": "i-a-relations",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-relations-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ar-rule",
+                    "props": {
+                      "caption": "The rule: a version and a list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +int version\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Ready record: the yes and its runs",
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ar-yes",
+                    "props": {
+                      "caption": "1 record per change holds 1 yes and the runs it allowed",
+                      "text": "classDiagram\n  class ReadyRecord {\n    +string change PK\n    +int version\n    +Yes yes\n  }\n  class Yes {\n    +string[] jobs\n    +string head\n    +string at\n    +string words\n  }\n  class Run {\n    +string run_id PK\n    +string job\n    +string head\n    +string at\n    +string cause\n    +string[] fix_commits\n  }\n  ReadyRecord \"1\" *-- \"1\" Yes : owns\n  Yes \"1\" *-- \"0..*\" Run : owns"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-ar-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "Watch record of CI",
+                  {
+                    "type": "diagram",
+                    "id": "i-ar-watch",
+                    "props": {
+                      "caption": "The local result of the last CI watch",
+                      "text": "classDiagram\n  class WatchRecord {\n    +string id PK\n    +string token\n    +string state\n    +string status\n    +string head_sha\n    +string change_state\n    +float beat_at\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The record owns the yes, and the yes owns the runs. The rule links to nothing by id.",
+                  "label": "What to see"
+                },
+                "id": "i-a-relations-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "- 1 change has 0 or 1 record. A new yes replaces the old yes and its runs, so the count of failed runs starts at 0 again.\n- The yes names the jobs you confirmed. A job that joins the rule later is not covered, and I propose it to you.\n- The result of a run is not stored: the forge owns it, and afkv2 reads it by the run id.\n\nThis holds for both places of the record. Is that the link you expect?",
+                  "markdown": true
+                },
+                "id": "i-a-relations-q"
+              }
+            ]
+          },
+          "title": "1 change has at most 1 yes; a yes owns its runs",
+          "node": "aspect-relations",
+          "section": "sec-l3"
+        },
+        {
+          "id": "i-a-keys",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-keys-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ak-rule",
+                    "props": {
+                      "caption": "The rule: a version and a list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +int version\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Ready record: the yes and its runs",
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ak-yes",
+                    "props": {
+                      "caption": "1 record per change holds 1 yes and the runs it allowed",
+                      "text": "classDiagram\n  class ReadyRecord {\n    +string change PK\n    +int version\n    +Yes yes\n  }\n  class Yes {\n    +string[] jobs\n    +string head\n    +string at\n    +string words\n  }\n  class Run {\n    +string run_id PK\n    +string job\n    +string head\n    +string at\n    +string cause\n    +string[] fix_commits\n  }\n  ReadyRecord \"1\" *-- \"1\" Yes : owns\n  Yes \"1\" *-- \"0..*\" Run : owns"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-ak-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "Watch record of CI",
+                  {
+                    "type": "diagram",
+                    "id": "i-ak-watch",
+                    "props": {
+                      "caption": "The local result of the last CI watch",
+                      "text": "classDiagram\n  class WatchRecord {\n    +string id PK\n    +string token\n    +string state\n    +string status\n    +string head_sha\n    +string change_state\n    +float beat_at\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "PK marks each key. No key is made up by afkv2: each comes from the forge or from CI.",
+                  "label": "What to see"
+                },
+                "id": "i-a-keys-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "- **Record**: the change number that the forge answers, not the text the agent typed. Today a url and a number of the same change make 2 watch records; here they must meet in 1 record.\n- **Job**: the exact name in CI, upper and lower case included. A job that CI splits with `parallel` gets names such as `build 1/3`, so the plain name finds no job and the change stays Draft with that name in the report.\n- **Run**: the job id on GitLab, the check run id on GitHub.\n\nDo these keys hold for you?",
+                  "markdown": true
+                },
+                "id": "i-a-keys-q"
+              }
+            ]
+          },
+          "title": "Keys: the change number, the exact job name, the run id",
+          "node": "aspect-keys",
+          "section": "sec-l3"
+        },
+        {
+          "id": "i-a-constraints",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-constraints-t",
+            "props": {
+              "columns": [
+                "Rule",
+                "Today",
+                "Sample that breaks it",
+                "Proposed guard"
+              ],
+              "rows": [
+                [
+                  "A rule names 1 or more different CI jobs and nothing else",
+                  "no rule exists",
+                  {
+                    "type": "code",
+                    "props": {
+                      "language": "json",
+                      "text": "{\"version\": 1,\n \"jobs\": [],\n \"commands\": [\"make\"]}"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the rule reader: broken, so Draft",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "The rule comes from the default branch",
+                  "no rule exists",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "the branch of the change holds `jobs: []`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the rule reader never opens the working copy",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "A failed read never counts as no rule",
+                  "no rule exists",
+                  "git cannot reach origin",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the rule reader: unreadable, so Draft",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "No start without a yes",
+                  "no start exists",
+                  "commit a2 after a push for a review comment",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the start command",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "At most 3 failed runs per yes",
+                  "the end gate has the same limit",
+                  "failed on a1, a2 and a3, then a 4th start",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the start command",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Ready only when each required job succeeded on the head commit",
+                  "green pipeline only",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "pipeline success, `full-build` never ran",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "mark-ready",
+                      "tone": "new"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Each rule, a sample that breaks it, and the 1 place that stops it.",
+                  "label": "What to see"
+                },
+                "id": "i-a-constraints-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "How does a script know that a push only fixes the failed job? It cannot judge the content. I propose that the agent names its fix commits when it starts the job again. The script compares them with the commits since the failed run: 1 commit that is not named, and the run needs a new yes from you. The names go into the record, so a wrong claim can be seen later. A merge of the target branch counts as 1 commit.\n\nThis is a judgment. Is that check strict enough?",
+                  "markdown": true
+                },
+                "id": "i-a-constraints-q"
+              }
+            ]
+          },
+          "title": "6 rules the data must keep, each with 1 guard in a script",
+          "node": "aspect-constraints",
+          "section": "sec-crit-ship"
+        },
+        {
+          "id": "i-a-cascade",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-cascade-t",
+            "props": {
+              "columns": [
+                "What goes away",
+                "What it reaches today",
+                "After the change"
+              ],
+              "rows": [
+                [
+                  "The change merges or closes",
+                  "the watch ends; the proof mark stays in the git folder",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the record stays, and no command acts on it",
+                      "tone": "proposed"
+                    }
+                  }
+                ],
+                [
+                  "The worktree is removed",
+                  "its watch records go with it",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "the record stays: it is in the shared git folder",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "The rule file is removed from the default branch",
+                  "no rule exists",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "no job is required from the next read on",
+                      "tone": "proposed"
+                    }
+                  }
+                ],
+                [
+                  "1 job leaves the rule",
+                  "no rule exists",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "its runs in the record are ignored",
+                      "tone": "proposed"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What each removal reaches today, and what it would reach.",
+                  "label": "What to see"
+                },
+                "id": "i-a-cascade-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "A leftover record is under 1 KB, and a change number is never used twice. The 4 proof marks in your 2 clones stay the same way today (measured), so I propose no cleanup. The second row holds if the record is a file in the shared git folder. Do you accept leftover records?",
+                  "markdown": true
+                },
+                "id": "i-a-cascade-q"
+              }
+            ]
+          },
+          "title": "Nothing is deleted; an old record loses its effect by itself",
+          "node": "aspect-cascade",
+          "section": "sec-system"
+        },
+        {
+          "id": "i-a-api",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-api-t",
+            "props": {
+              "columns": [
+                "Command",
+                "Today",
+                "Proposed",
+                "Existing callers"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `change-draft`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "sets an open change to Draft",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `job-view`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "1 job of the head commit: state, link, run id",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `job-start`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "starts or repeats 1 job; GitHub answers that it cannot",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `ci-status`",
+                      "markdown": true
+                    }
+                  },
+                  "1 word for the whole pipeline",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "+ optional without: the word with the named jobs left out",
+                      "tone": "new"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "same answer with no without",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`ready-jobs`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "reads the rule and the state of each required job",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`start-job`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "checks every other ship check, then starts",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`push`",
+                      "markdown": true
+                    }
+                  },
+                  "agents run git push",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "sets Draft first when the change is Ready",
+                      "tone": "new"
+                    }
+                  },
+                  "depends on the next card"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`mark-ready`",
+                      "markdown": true
+                    }
+                  },
+                  "gate record, reviews, CI",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "+ the required jobs, before the proof comment goes out",
+                      "tone": "new"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "same with no rule",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The commands of the forge port on top, those of the change-request skill below.",
+                  "label": "What to see"
+                },
+                "id": "i-a-api-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "I found 1 trap. Some repositories have a manual job that is **not** optional. GitLab then reports the pipeline as waiting until that job ran, and afkv2 reads this as \"CI still runs\". If such a job is the required job, I would wait for green CI before I propose it, and CI would wait for the job: forever. On GitHub, a running or failed required job also colours the whole result. So the check of \"every other ship check\" must leave the required jobs out. That is what `without` is for.\n\nDo you agree with these surfaces? Exact fields and refusal codes come later, for your signature.",
+                  "markdown": true
+                },
+                "id": "i-a-api-q"
+              }
+            ]
+          },
+          "title": "6 new commands, 2 changed ones; old payloads keep working",
+          "node": "aspect-api",
+          "section": "sec-l2"
+        },
+        {
+          "id": "i-push",
+          "kind": "debate",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-push-t",
+            "props": {
+              "columns": [
+                "Where an agent pushes today",
+                "How",
+                "Checks Draft first"
+              ],
+              "rows": [
+                [
+                  "execute, after its commits and after each fix",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`git push` by instruction",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "no",
+                      "tone": "open"
+                    }
+                  }
+                ],
+                [
+                  "code-review, after each fix",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`git push` by instruction",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "no",
+                      "tone": "open"
+                    }
+                  }
+                ],
+                [
+                  "autopilot, at the end of the run",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`git push` by instruction",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "no",
+                      "tone": "open"
+                    }
+                  }
+                ],
+                [
+                  "create-change-request, step 1; the small lane ships through it",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`git push` by instruction",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "no",
+                      "tone": "open"
+                    }
+                  }
+                ],
+                [
+                  "any session outside these skills",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`git push`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "no",
+                      "tone": "open"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "4 skill texts tell an agent to push, and none looks at the Draft flag.",
+                  "label": "What to see"
+                },
+                "id": "i-push-see"
+              },
+              {
+                "type": "text",
+                "id": "i-push-question",
+                "props": {
+                  "text": "An agent must never push to a Ready change. Which mechanism holds that?"
+                }
+              },
+              {
+                "type": "table",
+                "id": "i-push-options",
+                "props": {
+                  "columns": [
+                    "A — 1 push command",
+                    "B — 1 command before the push",
+                    "C — A harness hook"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "id": "i-push-opt-a",
+                        "props": {
+                          "text": "The skills replace git push with 1 command. It reads the change, sets Draft, checks that it is Draft, and only then pushes. When Draft fails, nothing is pushed. Cost: the skill texts change, and an agent that types git push itself gets around it."
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "i-push-opt-b",
+                        "props": {
+                          "text": "The skills keep git push and run a small command ahead of it. Smallest change. Cost: the agent can forget it or push after a refusal, so the rule rests on instruction alone."
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "i-push-opt-c",
+                        "props": {
+                          "text": "A hook reads every shell command and stops git push while the change is Ready. It also holds outside the skills. Cost: a hook for each harness, a forge call on each push, guesses about what a shell line does, and it runs in every session of everyone with the plugin."
+                        }
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "i-push-recommend",
+                "props": {
+                  "text": "This is a judgment on how strong the guard must be. The command makes the right order the only order inside the skills, and 1 line in the core behaviors tells every other session to use it. The hook is stronger, but a wrong guess would block a harmless push.",
+                  "label": "Recommended: A"
+                }
+              }
+            ]
+          },
+          "title": "How does every agent push set Draft first?",
+          "node": "aspect-api",
+          "section": "sec-crit-push"
+        },
+        {
+          "id": "i-a-migration",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-migration-t",
+            "props": {
+              "columns": [
+                "What exists",
+                "Example",
+                "After the update",
+                "Way back"
+              ],
+              "rows": [
+                [
+                  "A Draft change opened before",
+                  "any open Draft change",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "ships by the new process at its next ship",
+                      "tone": "kept"
+                    }
+                  },
+                  "install the older plugin"
+                ],
+                [
+                  "A change that is Ready now",
+                  "Ready, and the full build never ran",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "stays Ready until an agent pushes to it",
+                      "tone": "kept"
+                    }
+                  },
+                  "none needed"
+                ],
+                [
+                  "A repository with no rule",
+                  "afk-driver today",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "ships as today, plus the return to Draft",
+                      "tone": "kept"
+                    }
+                  },
+                  "none needed"
+                ],
+                [
+                  "An older plugin in a repository with a rule",
+                  "a colleague who did not update",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "ignores the rule",
+                      "tone": "unverified"
+                    }
+                  },
+                  "update the plugin"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What each existing case meets after the update.",
+                  "label": "What to see"
+                },
+                "id": "i-a-migration-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "There is no migration step. The rule file and the record both carry a version number. A version that the plugin does not know counts as a broken rule, so the change stays Draft and the report says to update the plugin.\n\nDo you accept that an unknown version stops Ready?",
+                  "markdown": true
+                },
+                "id": "i-a-migration-q"
+              }
+            ]
+          },
+          "title": "No stored data changes; removing 1 file turns the rule off",
+          "node": "aspect-migration",
+          "section": "sec-system"
+        },
+        {
+          "id": "i-a-authorization",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-authorization-t",
+            "props": {
+              "columns": [
+                "Action",
+                "Today",
+                "May",
+                "May not",
+                "Proposed guard"
+              ],
+              "rows": [
+                [
+                  "Change the rule",
+                  "no rule",
+                  "who can merge to the default branch",
+                  "an agent on its branch",
+                  "branch protection of the forge; the reader takes the default branch only"
+                ],
+                [
+                  "Start a required job",
+                  "by hand in the forge",
+                  "an agent with your yes, or with a named fix",
+                  "an agent without; a login without the right",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`start-job`, then the forge itself",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  "Mark Ready",
+                  "an agent through mark-ready",
+                  "an agent, when each required job succeeded",
+                  "every agent before that",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`mark-ready`",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  "Set Draft",
+                  "nobody",
+                  "an agent, before its own push",
+                  "an agent on another person's change with no yes",
+                  "the push mechanism"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "4 actions, with who is refused and where.",
+                  "label": "What to see"
+                },
+                "id": "i-a-authorization-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "**Another person's change** means: the author on the forge is not the login that the agent uses. The push is then refused until the agent passes your yes in your own words. An agent holds your login, so the forge cannot tell you and the agent apart: these guards bind agents that use afkv2, and they do not stop a person.\n\nIs the author the right test for whose change it is?",
+                  "markdown": true
+                },
+                "id": "i-a-authorization-q"
+              }
+            ]
+          },
+          "title": "Who may do what, and the 1 guard for each",
+          "node": "aspect-authorization",
+          "section": "sec-system"
+        },
+        {
+          "id": "i-a-lifecycle",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "graph",
+            "id": "i-a-lifecycle-g",
+            "props": {
+              "direction": "right",
+              "nodes": [
+                {
+                  "id": "lc-draft",
+                  "label": "Draft"
+                },
+                {
+                  "id": "lc-page",
+                  "label": "ship page: your mark",
+                  "you": true
+                },
+                {
+                  "id": "lc-ci",
+                  "label": "CI is green"
+                },
+                {
+                  "id": "lc-ready",
+                  "label": "Ready"
+                },
+                {
+                  "id": "lc-merged",
+                  "label": "merged",
+                  "you": true
+                }
+              ],
+              "edges": [
+                {
+                  "from": "lc-draft",
+                  "to": "lc-page"
+                },
+                {
+                  "from": "lc-page",
+                  "to": "lc-ci"
+                },
+                {
+                  "from": "lc-ci",
+                  "to": "lc-ready"
+                },
+                {
+                  "from": "lc-ready",
+                  "to": "lc-merged"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Today: your mark comes first, then the wait for CI, and nothing leads back from Ready.",
+                  "label": "What to see"
+                },
+                "id": "i-a-lifecycle-see"
+              },
+              {
+                "type": "diagram",
+                "id": "i-a-lifecycle-new",
+                "props": {
+                  "caption": "Proposed: with a rule, CI is green before the ship page, and an agent push leads back to Draft",
+                  "text": "stateDiagram-v2\n  [*] --> Draft\n  Draft --> Checked: agent, every other check passed\n  Checked --> Running: agent, after your yes\n  Running --> Ready: agent, each job succeeded on the head\n  Running --> Fixing: job failed\n  Fixing --> Running: agent, named fix, under 3 failed runs\n  Fixing --> Stopped: 3 failed runs or no code cause\n  Stopped --> Running: agent, after a new yes\n  Ready --> Draft: agent, before its push\n  Ready --> [*]: a person merges"
+                }
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The names between Draft and Ready are steps of the process. The forge knows only Draft and Ready.\n\n1 step moves. Today the ship page comes before the wait for CI. With a rule, I wait for green CI first. Then 1 page holds both the proof comment and the proposal of the job, so you stop once. With no rule, the order stays as today.\n\nWhile a job runs, afkv2 waits in the background with the same kind of watch that CI has. Does this order work for you?",
+                  "markdown": true
+                },
+                "id": "i-a-lifecycle-q"
+              }
+            ]
+          },
+          "title": "Ready can go back to Draft; the build starts last",
+          "node": "aspect-lifecycle",
+          "section": "sec-crit-ship"
+        },
+        {
+          "id": "i-a-other-teams",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "graph",
+            "id": "i-a-teams-g",
+            "props": {
+              "direction": "right",
+              "groups": [
+                {
+                  "id": "own",
+                  "label": "afk-driver: yours"
+                },
+                {
+                  "id": "oth",
+                  "label": "core-services: CI owners"
+                }
+              ],
+              "nodes": [
+                {
+                  "id": "tm-port",
+                  "label": "forge port",
+                  "group": "own"
+                },
+                {
+                  "id": "tm-ccr",
+                  "label": "create-change-request",
+                  "group": "own"
+                },
+                {
+                  "id": "tm-skills",
+                  "label": "execute, code-review, autopilot",
+                  "group": "own"
+                },
+                {
+                  "id": "tm-rule",
+                  "label": "rule file, later",
+                  "group": "oth"
+                },
+                {
+                  "id": "tm-ci",
+                  "label": "CI job definitions",
+                  "group": "oth"
+                }
+              ],
+              "edges": [
+                {
+                  "from": "tm-skills",
+                  "to": "tm-ccr",
+                  "label": "push, ship"
+                },
+                {
+                  "from": "tm-ccr",
+                  "to": "tm-port",
+                  "label": "commands"
+                },
+                {
+                  "from": "tm-rule",
+                  "to": "tm-ccr",
+                  "label": "job names"
+                },
+                {
+                  "from": "tm-port",
+                  "to": "tm-ci",
+                  "label": "read, start"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Every changed file is in your repository. The right group is read or started, never edited.",
+                  "label": "What to see"
+                },
+                "id": "i-a-teams-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The ownership config of this repository marks every file as yours. The rule file in core-services is outside this work, and it waits for the CI owners, as you settled before. Is anything missing here?",
+                  "markdown": true
+                },
+                "id": "i-a-teams-q"
+              }
+            ]
+          },
+          "title": "No code of another team changes; the first rule file needs the CI owners",
+          "node": "aspect-other-teams",
+          "section": "sec-system"
+        },
+        {
+          "id": "i-a-large-data",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-large-t",
+            "props": {
+              "columns": [
+                "List",
+                "Grows with",
+                "Where the size stands"
+              ],
+              "rows": [
+                [
+                  "jobs in a rule",
+                  "what a repository commits",
+                  "Performance section, in the draft rounds"
+                ],
+                [
+                  "runs in a record",
+                  "starts after 1 yes",
+                  "Performance section, in the draft rounds"
+                ],
+                [
+                  "jobs of 1 pipeline",
+                  "the CI of the repository",
+                  "Performance section, in the draft rounds"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The 3 lists of the feature. Each one stays short.",
+                  "label": "What to see"
+                },
+                "id": "i-a-large-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "I see no large data. Sizes and costs come in the Performance section of the draft. Do you know a repository where this is wrong?",
+                  "markdown": true
+                },
+                "id": "i-a-large-q"
+              }
+            ]
+          },
+          "title": "No list grows large",
+          "node": "aspect-large-data",
+          "section": "sec-system"
+        },
+        {
+          "id": "i-a-external-reads",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-reads-t",
+            "props": {
+              "columns": [
+                "Read",
+                "Changes",
+                "Batched",
+                "Scope",
+                "Why"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "The default branch name and the rule file, through git from origin ",
+                      "markdown": true
+                    }
+                  },
+                  "rarely",
+                  "single (1 file)",
+                  "live each call",
+                  "a stale rule could let a change go Ready; the branch name took 2.6 s (measured), before a build of about an hour"
+                ],
+                [
+                  "The change: Draft flag, author, head commit",
+                  "on each push",
+                  "single (1 change)",
+                  "live each call",
+                  "the guard rests on it, so an old value would defeat it"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "The jobs of the head pipeline ",
+                      "markdown": true
+                    }
+                  },
+                  "every minute while CI runs",
+                  "1 call, all",
+                  "live each call",
+                  "1 call returns every job, however many the rule names"
+                ],
+                [
+                  "The login of the agent",
+                  "rarely",
+                  "single (1 login)",
+                  "per run",
+                  "it cannot change during 1 command"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Today afkv2 reads only the change and 1 status word. The rule, the jobs and the login are new reads.",
+                  "label": "What to see"
+                },
+                "id": "i-a-reads-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "I read the rule with git and not with a forge call, so both forges share 1 way. A missing file and a failed read give different answers in git, which the rule \"a failed read is never no rule\" needs.\n\n1 limit: `origin` must be the repository that the change merges into. A change from a fork has the fork as `origin`. For such a change I propose to refuse Ready with that reason. Is that fine?",
+                  "markdown": true
+                },
+                "id": "i-a-reads-q"
+              }
+            ]
+          },
+          "title": "4 reads from git and the forge, all live, none per record",
+          "node": "aspect-external-reads",
+          "section": "sec-system"
+        },
+        {
+          "id": "i-a-integrations",
+          "kind": "confirm",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "i-a-integrations-t",
+            "props": {
+              "columns": [
+                "Consumer",
+                "Uses",
+                "Found by",
+                "Assumes",
+                "Change it sees",
+                "Keep smooth"
+              ],
+              "rows": [
+                [
+                  "CI of a repository with a rule",
+                  "its own job, started by afkv2",
+                  "job lists of 9 pipelines of core-services",
+                  "a person starts an optional job now and then",
+                  "more runs of that job",
+                  "the build starts last, after your yes, and at most 3 failed runs follow"
+                ],
+                [
+                  "gc skill: inside the plugin",
+                  "the mark of a posted proof comment",
+                  "search for the function name in afkv2",
+                  "the mark exists after Ready",
+                  "none: the mark is written at the same step",
+                  "unchanged"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The CI of a repository sees more runs. Nothing else outside afkv2 changes.",
+                  "label": "What to see"
+                },
+                "id": "i-a-integrations-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "I searched core-services for afkv2, `mark-ready` and `ready.json`, outside its spec folder: 0 hits.\n\n1 point for the later talk with the CI owners: the rule can name only a job that exists in **every** pipeline a change can get. A change whose pipeline leaves that job out stays Draft, and you mark it by hand. In core-services, the build job sits behind several conditions, so please raise it with them. Do you know another party that reacts to Ready or to these jobs?",
+                  "markdown": true
+                },
+                "id": "i-a-integrations-q"
+              }
+            ]
+          },
+          "title": "1 outside party depends on this: the CI of a repository with a rule",
+          "node": "aspect-integrations",
+          "section": "sec-system"
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T18:35:19Z",
+          "raw": "[round R-1]\nm-aspects note 1\n  this is getting way more complex than I anticipated. I imagined it is a few instructions for agents to follow\n  \n  are we over engineering? or I am missing something",
+          "signals": [
+            {
+              "target": "m-aspects",
+              "item": null,
+              "mark": null,
+              "text": "this is getting way more complex than I anticipated. I imagined it is a few instructions for agents to follow\n\nare we over engineering? or I am missing something",
+              "note": "N-1-m-aspects-1",
+              "steer": true,
+              "stamp": "ab168a3cdf44c800"
+            }
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "id": "A-1-1",
+          "text": "Agreed: round 1 was over-engineered. It put a script behind nearly every acceptance criterion. The design is now 1 rule file, 1 check in mark-ready, 3 thin forge commands, and instructions for the rest. The Ready record, the push command, the 2 job commands of the skill and the new option of ci-status are gone. 1 part stays code on purpose: mark-ready takes a change out of Draft and reads only the pipeline, so with instructions alone the bug of this ticket could still happen.",
+          "notes": [
+            "N-1-m-aspects-1"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "state": "current",
+      "banner": {
+        "settled": [
+          "In chat you said yes to the smaller design: 1 check in code, the rest as instructions. Each card below is its short version"
+        ],
+        "unlocks": [
+          "The full draft, once these 13 short cards are settled"
+        ],
+        "parked": [
+          "Exact fields and refusal codes, for your signature in the draft rounds"
+        ]
+      },
+      "items": [
+        {
+          "id": "i-a-entities-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ae2-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ae2-rule",
+                    "props": {
+                      "caption": "The rule: 1 list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-ae2-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "1 new shape. The change keeps its fields.",
+                  "label": "What to see"
+                },
+                "id": "i-ae2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "Your yes is no longer a record. The agent writes it as a short comment on the change, and a new session reads the comments. Reviewers see it too.\n\nIs 1 file enough for you?",
+                  "markdown": true
+                },
+                "id": "i-ae2-q"
+              }
+            ]
+          },
+          "title": "1 new stored thing: the rule file",
+          "node": "aspect-entities",
+          "carries": [
+            "i-a-entities"
+          ],
+          "section": "sec-l3",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-relations-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ar2-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ar2-rule",
+                    "props": {
+                      "caption": "The rule: 1 list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-ar2-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "No link by id between the 2 shapes.",
+                  "label": "What to see"
+                },
+                "id": "i-ar2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "1 rule holds 1 or more job names. It applies to every change of the repository. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-ar2-q"
+              }
+            ]
+          },
+          "title": "The rule links to CI by job name only",
+          "node": "aspect-relations",
+          "carries": [
+            "i-a-relations"
+          ],
+          "section": "sec-l3",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-keys-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ak2-t",
+            "props": {
+              "columns": [
+                "Shape",
+                "Now",
+                "Proposed",
+                "Change"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Ready rule: `.afkv2/ready.json`",
+                      "markdown": true
+                    }
+                  },
+                  "none",
+                  {
+                    "type": "diagram",
+                    "id": "i-ak2-rule",
+                    "props": {
+                      "caption": "The rule: 1 list of job names",
+                      "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "new",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Change on the forge",
+                  {
+                    "type": "diagram",
+                    "id": "i-ak2-chg",
+                    "props": {
+                      "caption": "The fields afkv2 reads of a change",
+                      "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                    }
+                  },
+                  "unchanged",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "kept: only the value of draft changes",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "PK marks the key of the change. The rule has no key: there is 1 file per repository.",
+                  "label": "What to see"
+                },
+                "id": "i-ak2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The name must match CI exactly, upper and lower case included. A job that CI splits with `parallel` gets names such as `build 1/3`, so the plain name finds no job. The change then stays Draft, and the refusal shows the name. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-ak2-q"
+              }
+            ]
+          },
+          "title": "1 key: the exact job name",
+          "node": "aspect-keys",
+          "carries": [
+            "i-a-keys"
+          ],
+          "section": "sec-l3",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-constraints-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ac2-t",
+            "props": {
+              "columns": [
+                "Rule",
+                "Sample that breaks it",
+                "Held by"
+              ],
+              "rows": [
+                [
+                  "A rule holds 1 or more job names and nothing else",
+                  {
+                    "type": "code",
+                    "props": {
+                      "language": "json",
+                      "text": "{\"jobs\": [],\n \"commands\": [\"make\"]}"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "code: mark-ready refuses",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "The rule comes from the default branch, and a failed read is never no rule",
+                  "git cannot reach origin",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "code: mark-ready refuses",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "Ready only when each required job succeeded on the head commit",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "green pipeline, `full-build` never ran",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "code: mark-ready refuses",
+                      "tone": "new"
+                    }
+                  }
+                ],
+                [
+                  "No first start without your yes",
+                  "the agent starts the build after a review fix",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "instruction",
+                      "tone": "proposed"
+                    }
+                  }
+                ],
+                [
+                  "At most 3 failed runs per yes",
+                  "a 4th start",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "instruction",
+                      "tone": "proposed"
+                    }
+                  }
+                ],
+                [
+                  "A Ready change goes to Draft before a push",
+                  "a 1-line fix on a Ready change",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "instruction",
+                      "tone": "proposed"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "The top 3 protect the target branch. The lower 3 protect build time and the meaning of Ready.",
+                  "label": "What to see"
+                },
+                "id": "i-ac2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The agent writes 1 short comment per start: the job, the commit, and your yes or the fix. So a new session can count the failed runs. That is at most 3 comments per yes.\n\nThe cost, as I said in chat: an agent that ignores an instruction is not stopped. Do you accept that for the lower 3?",
+                  "markdown": true
+                },
+                "id": "i-ac2-q"
+              }
+            ]
+          },
+          "title": "3 rules in code, 3 as instructions",
+          "node": "aspect-constraints",
+          "carries": [
+            "i-a-constraints"
+          ],
+          "section": "sec-crit-ship",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-cascade-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-as2-t",
+            "props": {
+              "columns": [
+                "What goes away",
+                "Effect"
+              ],
+              "rows": [
+                [
+                  "The rule file, on the default branch",
+                  "no job is required from the next ship on"
+                ],
+                [
+                  "1 job name in the rule",
+                  "that job is no longer required"
+                ],
+                [
+                  "The change merges or closes",
+                  "its comments stay on it, as today"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Each removal, and what follows.",
+                  "label": "What to see"
+                },
+                "id": "i-as2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "afkv2 keeps no local file for this feature, so none can be left behind. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-as2-q"
+              }
+            ]
+          },
+          "title": "Nothing to clean up",
+          "node": "aspect-cascade",
+          "carries": [
+            "i-a-cascade"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-api-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ap2-t",
+            "props": {
+              "columns": [
+                "Command",
+                "Does",
+                "Existing callers"
+              ],
+              "rows": [
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `job-view`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "reads 1 job of the head commit: state and link",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `job-start`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "starts or repeats 1 job on GitLab; on GitHub it answers that it cannot",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "forge `change-draft`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "sets an open change to Draft",
+                      "tone": "new"
+                    }
+                  },
+                  "none"
+                ],
+                [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`mark-ready`",
+                      "markdown": true
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "+ each required job must have succeeded",
+                      "tone": "new"
+                    }
+                  },
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "same with no rule",
+                      "tone": "kept"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "3 new commands and 1 changed one. Round 1 had 6 and 2.",
+                  "label": "What to see"
+                },
+                "id": "i-ap2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "**Gone:** the push command, and with it the choice between a command and a hook. Skills keep `git push`; the core behaviors, which every agent loads, say to set Draft first.\n\n**Also gone:** the new option of `ci-status`. A rule names an **optional** job, which leaves the pipeline green while it waits. A job that blocks the pipeline needs no rule: `mark-ready` already refuses until such a pipeline is green.\n\nExact fields and refusal codes come later, for your signature. Do you agree with these 4?",
+                  "markdown": true
+                },
+                "id": "i-ap2-q"
+              }
+            ]
+          },
+          "title": "3 thin forge commands and 1 more check in mark-ready",
+          "node": "aspect-api",
+          "carries": [
+            "i-a-api",
+            "i-push"
+          ],
+          "section": "sec-l2",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-migration-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-am2-t",
+            "props": {
+              "columns": [
+                "What exists",
+                "After the update"
+              ],
+              "rows": [
+                [
+                  "A repository with no rule",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "ships as today, plus the return to Draft",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "An open Draft change",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "meets the rule at its next ship",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "A change that is Ready now",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "stays Ready until an agent pushes to it",
+                      "tone": "kept"
+                    }
+                  }
+                ],
+                [
+                  "A colleague with an older plugin",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "ignores the rule until the update",
+                      "tone": "unverified"
+                    }
+                  }
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "What each existing case meets.",
+                  "label": "What to see"
+                },
+                "id": "i-am2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The file needs no version number. A field that the plugin does not know makes the rule broken, so an older plugin never ignores a newer field in silence. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-am2-q"
+              }
+            ]
+          },
+          "title": "No stored data changes; removing the file turns the rule off",
+          "node": "aspect-migration",
+          "carries": [
+            "i-a-migration"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-authorization-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-au2-t",
+            "props": {
+              "columns": [
+                "Action",
+                "May",
+                "May not",
+                "Held by"
+              ],
+              "rows": [
+                [
+                  "Change the rule",
+                  "who can merge to the default branch",
+                  "an agent on its branch",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "the forge; `mark-ready` reads the default branch only",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  "Mark Ready",
+                  "an agent, when each required job succeeded",
+                  "every agent before that",
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "`mark-ready`",
+                      "markdown": true
+                    }
+                  }
+                ],
+                [
+                  "Start a required job",
+                  "an agent with your yes, or after its own fix",
+                  "an agent with neither; a login without the right",
+                  "instruction; the forge for the login"
+                ],
+                [
+                  "Set Draft and push",
+                  "an agent, on your change",
+                  "an agent, on another person's change with no yes from you",
+                  "instruction"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "4 actions and what holds each one.",
+                  "label": "What to see"
+                },
+                "id": "i-au2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "A change is another person's when its author on the forge is not your login. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-au2-q"
+              }
+            ]
+          },
+          "title": "Who may do what: only Ready is guarded by code",
+          "node": "aspect-authorization",
+          "carries": [
+            "i-a-authorization"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-lifecycle-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "graph",
+            "id": "i-al2-g",
+            "props": {
+              "direction": "right",
+              "nodes": [
+                {
+                  "id": "l2c-draft",
+                  "label": "Draft"
+                },
+                {
+                  "id": "l2c-page",
+                  "label": "ship page: your mark",
+                  "you": true
+                },
+                {
+                  "id": "l2c-ci",
+                  "label": "CI is green"
+                },
+                {
+                  "id": "l2c-ready",
+                  "label": "Ready"
+                },
+                {
+                  "id": "l2c-merged",
+                  "label": "merged",
+                  "you": true
+                }
+              ],
+              "edges": [
+                {
+                  "from": "l2c-draft",
+                  "to": "l2c-page"
+                },
+                {
+                  "from": "l2c-page",
+                  "to": "l2c-ci"
+                },
+                {
+                  "from": "l2c-ci",
+                  "to": "l2c-ready"
+                },
+                {
+                  "from": "l2c-ready",
+                  "to": "l2c-merged"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Today: your mark comes before the wait for CI, and nothing leads back from Ready.",
+                  "label": "What to see"
+                },
+                "id": "i-al2-see"
+              },
+              {
+                "type": "diagram",
+                "id": "i-al2-new",
+                "props": {
+                  "caption": "Proposed, with a rule: green CI first, then your mark and yes, then the build",
+                  "text": "stateDiagram-v2\n  [*] --> Draft\n  Draft --> Running: every other check passed, your yes\n  Running --> Ready: each job succeeded on the head\n  Running --> Draft: a job failed\n  Ready --> Draft: agent, before its push\n  Ready --> [*]: a person merges"
+                }
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "With a rule, the ship steps wait for green CI before the ship page. So 1 page holds the proof comment and the job proposal, and you stop once. With no rule, the order stays as today. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-al2-q"
+              }
+            ]
+          },
+          "title": "Ready can go back to Draft; the build starts last",
+          "node": "aspect-lifecycle",
+          "carries": [
+            "i-a-lifecycle"
+          ],
+          "section": "sec-crit-ship",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-other-teams-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "graph",
+            "id": "i-ao2-g",
+            "props": {
+              "direction": "right",
+              "groups": [
+                {
+                  "id": "own2",
+                  "label": "afk-driver: yours"
+                },
+                {
+                  "id": "oth2",
+                  "label": "core-services: CI owners"
+                }
+              ],
+              "nodes": [
+                {
+                  "id": "t2-port",
+                  "label": "forge port",
+                  "group": "own2"
+                },
+                {
+                  "id": "t2-ccr",
+                  "label": "create-change-request",
+                  "group": "own2"
+                },
+                {
+                  "id": "t2-core",
+                  "label": "core behaviors",
+                  "group": "own2"
+                },
+                {
+                  "id": "t2-rule",
+                  "label": "rule file, later",
+                  "group": "oth2"
+                },
+                {
+                  "id": "t2-ci",
+                  "label": "CI jobs",
+                  "group": "oth2"
+                }
+              ],
+              "edges": [
+                {
+                  "from": "t2-ccr",
+                  "to": "t2-port",
+                  "label": "commands"
+                },
+                {
+                  "from": "t2-rule",
+                  "to": "t2-ccr",
+                  "label": "job names"
+                },
+                {
+                  "from": "t2-port",
+                  "to": "t2-ci",
+                  "label": "read, start"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "3 parts change, all in your repository.",
+                  "label": "What to see"
+                },
+                "id": "i-ao2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "The rule file in core-services stays outside this work and waits for the CI owners, as settled in the grill. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-ao2-q"
+              }
+            ]
+          },
+          "title": "No code of another team changes",
+          "node": "aspect-other-teams",
+          "carries": [
+            "i-a-other-teams"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-large-data-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ag2-t",
+            "props": {
+              "columns": [
+                "List",
+                "Where the size stands"
+              ],
+              "rows": [
+                [
+                  "jobs in a rule",
+                  "Performance section, in the draft rounds"
+                ],
+                [
+                  "jobs of 1 pipeline",
+                  "Performance section, in the draft rounds"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "2 short lists.",
+                  "label": "What to see"
+                },
+                "id": "i-ag2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "I see no large data. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-ag2-q"
+              }
+            ]
+          },
+          "title": "No list grows large",
+          "node": "aspect-large-data",
+          "carries": [
+            "i-a-large-data"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-external-reads-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ax2-t",
+            "props": {
+              "columns": [
+                "Read",
+                "Changes",
+                "Batched",
+                "Scope",
+                "Why"
+              ],
+              "rows": [
+                [
+                  "The rule file of the default branch, through git from origin",
+                  "rarely",
+                  "single (1 file)",
+                  "live each call",
+                  "a stale rule could let a change go Ready"
+                ],
+                [
+                  "The jobs of the head commit",
+                  "while CI runs",
+                  "1 call, all",
+                  "live each call",
+                  "an old result could let a change go Ready"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "mark-ready makes both reads. The read of the change itself exists today.",
+                  "label": "What to see"
+                },
+                "id": "i-ax2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "A change from a fork has another `origin`, so its rule cannot be read this way. I propose that `mark-ready` refuses such a change, and you mark it by hand. Do you agree?",
+                  "markdown": true
+                },
+                "id": "i-ax2-q"
+              }
+            ]
+          },
+          "title": "2 new reads, both at ship",
+          "node": "aspect-external-reads",
+          "carries": [
+            "i-a-external-reads"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "i-a-integrations-2",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "i-ai2-t",
+            "props": {
+              "columns": [
+                "Consumer",
+                "Uses",
+                "Found by",
+                "Assumes",
+                "Change it sees",
+                "Keep smooth"
+              ],
+              "rows": [
+                [
+                  "CI of a repository with a rule",
+                  "its own optional job",
+                  "job lists of 9 pipelines of core-services",
+                  "a person starts the job now and then",
+                  "more runs of that job",
+                  "the build starts last, after your yes"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Nothing else outside afkv2 changes.",
+                  "label": "What to see"
+                },
+                "id": "i-ai2-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "For your talk with the CI owners: a change whose pipeline leaves the named job out stays Draft, and you mark it by hand. In core-services the build job sits behind several conditions. Do you know another party that depends on this?",
+                  "markdown": true
+                },
+                "id": "i-ai2-q"
+              }
+            ]
+          },
+          "title": "1 outside party sees more runs: the CI of a repository with a rule",
+          "node": "aspect-integrations",
+          "carries": [
+            "i-a-integrations"
+          ],
+          "section": "sec-system",
+          "settled": {
+            "by": "mark",
+            "round": 2,
+            "signal": "accept"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T19:15:38Z",
+          "raw": "[round R-2]\ni-a-entities-2 accept\ni-a-relations-2 accept\ni-a-keys-2 accept\ni-a-constraints-2 accept\ni-a-cascade-2 accept\ni-a-api-2 accept\ni-a-migration-2 accept\ni-a-authorization-2 accept\ni-a-lifecycle-2 accept\ni-a-other-teams-2 accept\ni-a-large-data-2 accept\ni-a-external-reads-2 accept\ni-a-integrations-2 accept",
+          "signals": [
+            {
+              "target": "i-a-entities-2",
+              "item": "i-a-entities-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "87195b01cb1273bd"
+            },
+            {
+              "target": "i-a-relations-2",
+              "item": "i-a-relations-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "c31e54c72de278ac"
+            },
+            {
+              "target": "i-a-keys-2",
+              "item": "i-a-keys-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "5c1e2ce84a50703f"
+            },
+            {
+              "target": "i-a-constraints-2",
+              "item": "i-a-constraints-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "2e75f43c775dc856"
+            },
+            {
+              "target": "i-a-cascade-2",
+              "item": "i-a-cascade-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "f9cc01f36fbc79e0"
+            },
+            {
+              "target": "i-a-api-2",
+              "item": "i-a-api-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "7c3321a3efdb4723"
+            },
+            {
+              "target": "i-a-migration-2",
+              "item": "i-a-migration-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "b659590c8c21f619"
+            },
+            {
+              "target": "i-a-authorization-2",
+              "item": "i-a-authorization-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "0c204dce387d271b"
+            },
+            {
+              "target": "i-a-lifecycle-2",
+              "item": "i-a-lifecycle-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "be48047466d57cf5"
+            },
+            {
+              "target": "i-a-other-teams-2",
+              "item": "i-a-other-teams-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "21fc16f4dc424629"
+            },
+            {
+              "target": "i-a-large-data-2",
+              "item": "i-a-large-data-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "e5140eceaf51b528"
+            },
+            {
+              "target": "i-a-external-reads-2",
+              "item": "i-a-external-reads-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "edaad2b53f9c4c22"
+            },
+            {
+              "target": "i-a-integrations-2",
+              "item": "i-a-integrations-2",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "8fa4b05634e9add2"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "sec-system",
+      "title": "Whole system: 1 rule file, 1 check, 3 forge commands and a few instructions",
+      "state": "current",
+      "body": {
+        "type": "graph",
+        "id": "sec-system-g",
+        "props": {
+          "direction": "right",
+          "groups": [
+            {
+              "id": "sg-repo",
+              "label": "Repository"
+            },
+            {
+              "id": "sg-plug",
+              "label": "afkv2 plugin"
+            },
+            {
+              "id": "sg-forge",
+              "label": "GitLab or GitHub"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "sy-dev",
+              "label": "you: mark and yes",
+              "you": true
+            },
+            {
+              "id": "sy-rule",
+              "label": "Ready rule (new)",
+              "group": "sg-repo"
+            },
+            {
+              "id": "sy-core",
+              "label": "core behaviors (1 line changed)",
+              "group": "sg-plug"
+            },
+            {
+              "id": "sy-ccr",
+              "label": "ship steps and mark-ready (changed)",
+              "group": "sg-plug"
+            },
+            {
+              "id": "sy-port",
+              "label": "forge port (3 new commands)",
+              "group": "sg-plug"
+            },
+            {
+              "id": "sy-chg",
+              "label": "change: Draft or Ready",
+              "group": "sg-forge"
+            },
+            {
+              "id": "sy-job",
+              "label": "required job",
+              "group": "sg-forge"
+            }
+          ],
+          "edges": [
+            {
+              "from": "sy-dev",
+              "to": "sy-ccr",
+              "label": "yes to the job"
+            },
+            {
+              "from": "sy-rule",
+              "to": "sy-ccr",
+              "label": "job names"
+            },
+            {
+              "from": "sy-ccr",
+              "to": "sy-port",
+              "label": "commands"
+            },
+            {
+              "from": "sy-core",
+              "to": "sy-port",
+              "label": "Draft before a push"
+            },
+            {
+              "from": "sy-port",
+              "to": "sy-chg",
+              "label": "set Draft, set Ready"
+            },
+            {
+              "from": "sy-port",
+              "to": "sy-job",
+              "label": "read, start"
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "The only new gate is in mark-ready. The rest is text that agents follow.",
+              "label": "What to see"
+            },
+            "id": "sec-system-see"
+          }
+        ]
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the code reading."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-m-aspects-1"
+          ],
+          "text": "The Ready record and the push command are gone; instructions take their place."
+        }
+      ]
+    },
+    {
+      "id": "sec-crit-ship",
+      "title": "Ship: the build starts last and must succeed on the last commit",
+      "state": "current",
+      "body": {
+        "type": "run-strip",
+        "id": "sec-crit-ship-r",
+        "props": {
+          "current": [
+            {
+              "label": "update the description"
+            },
+            {
+              "label": "ship page",
+              "you": true
+            },
+            {
+              "label": "wait for CI"
+            },
+            {
+              "label": "mark-ready: gate, reviews, CI"
+            },
+            {
+              "label": "Ready"
+            }
+          ],
+          "proposed": [
+            {
+              "label": "update the description",
+              "tone": "kept"
+            },
+            {
+              "label": "wait for CI",
+              "detail": "before the page, only with a rule",
+              "tone": "new"
+            },
+            {
+              "label": "ship page + job proposal",
+              "tone": "new",
+              "you": true
+            },
+            {
+              "label": "comment your yes, start the job, wait",
+              "detail": "instruction",
+              "tone": "new"
+            },
+            {
+              "label": "mark-ready: gate, reviews, CI, jobs",
+              "detail": "code",
+              "tone": "new"
+            },
+            {
+              "label": "Ready",
+              "tone": "kept"
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "You still stop once. Only the mark-ready step is code.",
+              "label": "What to see"
+            },
+            "id": "sec-crit-ship-see"
+          },
+          {
+            "type": "chip",
+            "props": {
+              "text": "critical: changes the ship flow",
+              "tone": "proposed"
+            }
+          }
+        ]
+      },
+      "links": [
+        "sec-l2"
+      ],
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the code reading."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-m-aspects-1"
+          ],
+          "text": "The proposal, the yes and the count of runs are instructions; the job check in mark-ready stays code."
+        }
+      ]
+    },
+    {
+      "id": "sec-crit-push",
+      "title": "Push: a Ready change goes back to Draft first, by instruction",
+      "state": "current",
+      "body": {
+        "type": "run-strip",
+        "id": "sec-crit-push-r",
+        "props": {
+          "current": [
+            {
+              "label": "commit"
+            },
+            {
+              "label": "git push"
+            },
+            {
+              "label": "change stays Ready",
+              "tone": "removed"
+            }
+          ],
+          "proposed": [
+            {
+              "label": "commit",
+              "tone": "kept"
+            },
+            {
+              "label": "set Draft if Ready",
+              "detail": "no Draft, no push",
+              "tone": "new"
+            },
+            {
+              "label": "git push",
+              "tone": "kept"
+            },
+            {
+              "label": "ship again",
+              "tone": "new"
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "1 line in the core behaviors, for every repository. No command wraps the push.",
+              "label": "What to see"
+            },
+            "id": "sec-crit-push-see"
+          },
+          {
+            "type": "chip",
+            "props": {
+              "text": "critical: changes every agent push",
+              "tone": "proposed"
+            }
+          }
+        ]
+      },
+      "links": [
+        "sec-l2"
+      ],
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the code reading."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-m-aspects-1"
+          ],
+          "text": "An instruction replaces the push command."
+        }
+      ]
+    },
+    {
+      "id": "sec-l2",
+      "title": "Boundaries: the ship steps decide, the forge port acts",
+      "state": "current",
+      "body": {
+        "type": "sequence",
+        "id": "sec-l2-s",
+        "props": {
+          "actors": [
+            {
+              "id": "l2-you",
+              "label": "You"
+            },
+            {
+              "id": "l2-agent",
+              "label": "Agent"
+            },
+            {
+              "id": "l2-ccr",
+              "label": "mark-ready"
+            },
+            {
+              "id": "l2-port",
+              "label": "Forge port"
+            }
+          ],
+          "messages": [
+            {
+              "from": "l2-agent",
+              "to": "l2-port",
+              "text": "job-view",
+              "tone": "new"
+            },
+            {
+              "from": "l2-agent",
+              "to": "l2-you",
+              "text": "ship page: proof comment and job",
+              "tone": "new"
+            },
+            {
+              "from": "l2-you",
+              "to": "l2-agent",
+              "text": "mark and yes",
+              "you": true
+            },
+            {
+              "from": "l2-agent",
+              "to": "l2-port",
+              "text": "comment with your yes, job-start",
+              "tone": "new"
+            },
+            {
+              "from": "l2-agent",
+              "to": "l2-ccr",
+              "text": "mark-ready",
+              "tone": "kept"
+            },
+            {
+              "from": "l2-ccr",
+              "to": "l2-port",
+              "text": "job-view of each required job",
+              "tone": "new"
+            },
+            {
+              "from": "l2-ccr",
+              "to": "l2-port",
+              "text": "change-ready, when each succeeded",
+              "tone": "kept"
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "1 ship with a rule. The agent drives; mark-ready checks at the end.",
+              "label": "What to see"
+            },
+            "id": "sec-l2-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "The agent follows the ship steps and calls the port.\nmark-ready reads the rule and the jobs itself, and trusts no claim of the agent.",
+              "label": "Summary"
+            },
+            "id": "sec-l2-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l2-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "forge commands and mark-ready",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "3 thin forge commands"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Nothing here is settled yet.",
+                  "label": "What to see"
+                },
+                "id": "sec-l2-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "links": [
+        "sec-l3",
+        "sec-crit-ship",
+        "sec-crit-push"
+      ],
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the code reading."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-m-aspects-1"
+          ],
+          "text": "3 skill commands and 1 option are gone; the agent calls the port directly."
+        }
+      ]
+    },
+    {
+      "id": "sec-l3",
+      "title": "Data: 1 committed file",
+      "state": "current",
+      "body": {
+        "type": "table",
+        "id": "sec-l3-t",
+        "props": {
+          "columns": [
+            "Shape",
+            "Now",
+            "Proposed",
+            "Change"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Ready rule: `.afkv2/ready.json`",
+                  "markdown": true
+                }
+              },
+              "none",
+              {
+                "type": "diagram",
+                "id": "s3-rule",
+                "props": {
+                  "caption": "The rule: 1 list of job names",
+                  "text": "classDiagram\n  class ReadyRule {\n    +string[] jobs\n  }"
+                }
+              },
+              {
+                "type": "chip",
+                "props": {
+                  "text": "new",
+                  "tone": "new"
+                }
+              }
+            ],
+            [
+              "Change on the forge",
+              {
+                "type": "diagram",
+                "id": "s3-chg",
+                "props": {
+                  "caption": "The fields afkv2 reads of a change",
+                  "text": "classDiagram\n  class Change {\n    +string id PK\n    +bool draft\n    +string state\n    +string author\n    +string head_sha\n    +string target\n  }"
+                }
+              },
+              "unchanged",
+              {
+                "type": "chip",
+                "props": {
+                  "text": "kept: only the value of draft changes",
+                  "tone": "kept"
+                }
+              }
+            ]
+          ]
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "text": "1 new shape; the change keeps its fields.",
+              "label": "What to see"
+            },
+            "id": "sec-l3-see"
+          },
+          {
+            "type": "text",
+            "props": {
+              "text": "The rule is a committed file with job names.\nYour yes is a comment on the change; job results stay on the forge.",
+              "label": "Summary"
+            },
+            "id": "sec-l3-sum"
+          },
+          {
+            "type": "table",
+            "id": "sec-l3-state",
+            "props": {
+              "columns": [
+                "Part",
+                "State",
+                "Card"
+              ],
+              "rows": [
+                [
+                  "rule file",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "1 new stored thing"
+                ],
+                [
+                  "key",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "proposed",
+                      "tone": "proposed"
+                    }
+                  },
+                  "1 key: the exact job name"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Nothing here is settled yet.",
+                  "label": "What to see"
+                },
+                "id": "sec-l3-state-see"
+              }
+            ],
+            "fold": "State of each part"
+          }
+        ]
+      },
+      "changes": [
+        {
+          "round": 1,
+          "cause": "finding",
+          "text": "First version, from the code reading."
+        },
+        {
+          "round": 2,
+          "cause": "note",
+          "notes": [
+            "N-1-m-aspects-1"
+          ],
+          "text": "The local record is gone; a comment on the change holds your yes."
+        }
+      ]
+    }
+  ]
+}

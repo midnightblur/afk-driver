@@ -37,3 +37,15 @@
 - Settled: q-devil · settled by mark accept R2 · card q-devil
 - Settled: exit gate passed 2026-12-22 · session s-20261222-154547
 - Last pass: R2 · session s-20261222-154547
+
+## Solution design
+
+- Premise: 4 skill texts tell an agent to push and none reads the Draft flag → verified (afkv2/skills/execute/SKILL.md:24, code-review/SKILL.md:30, autopilot/SKILL.md:42, create-change-request/SKILL.md step 1)
+- Premise: mark-ready is the only caller of the forge verb change-ready → verified (afkv2/skills/create-change-request/scripts/ci_watch.py:636)
+- Premise: a manual GitLab pipeline reads running, so a required job that blocks its pipeline never lets CI go green → verified (afkv2/ports/forge/CONTRACT.md, status words; gitlab.py _CI_WORDS)
+- Premise: a green GitLab pipeline can hold optional jobs in state manual → verified (8 successful pipelines of the first repository, read 2026-12-22)
+- Premise: GitLab repeats a job by jobs/:id/retry when it succeeded, failed or was canceled → verified (GitLab source app/models/ci/processable.rb, retryable?, read 2026-12-22)
+- Premise: both forge tools set a change to Draft: glab mr update --draft, gh pr ready --undo, the second only when the GitHub plan supports it → verified (help text of glab 1.89.0 and gh 2.103.3)
+- Premise: a job of a workflow started by hand on GitHub is in the check runs of its head commit → verified (cli/cli run 51133913365, job 157915161153, by commits/:sha/check-runs, read 2026-12-22)
+- Premise: GitLab starts a job in state manual by POST projects/:id/jobs/:job_id/play → verified (GitLab doc/api/jobs.md, section Run a job, read 2026-12-22)
+- Note: N-1-m-aspects-1 · R1 · on m-aspects: "this is getting way more complex than I anticipated. I imagined it is a few instructions for agents to follow\n\nare we over engineering? or I am missing something"
