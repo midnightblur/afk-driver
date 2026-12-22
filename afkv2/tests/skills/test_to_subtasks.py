@@ -1759,7 +1759,7 @@ def test_check_start_reads_the_rules_of_the_plan(tmp_path, monkeypatch):
     assert "live-not-applicable" in {item["code"] for item in gate.check_start(plan, code=tmp_path / "repo")["error"]["failures"]}
 
 
-# `> App: config` reads the proven live block of the repository config (SDD §14 row "PLAN-FORMAT.md:11").
+# `> App: config` stands on the proof line that propose-verification wrote into VERIFICATION.md.
 
 APP_CONFIG = "> Rules: 2\n> App: config"
 
@@ -1777,20 +1777,17 @@ def with_config(repo, live):
                                                              **({"live": live} if live else {})}), "utf-8")
 
 
-def test_an_app_line_of_config_with_a_proven_live_block_passes_the_check(tmp_path):
-    rules_2_check(tmp_path, header=APP_CONFIG)
-    with_config(tmp_path / "repo", {"start": "serve", "address": "http://127.0.0.1:9", "proven_at": "2026-01-05", "proven_head": "a" * 40})
-    answer = cp.check_plan(tmp_path / "repo" / "plan")
+def test_an_app_line_of_config_passes_on_the_proof_line_of_verification_with_no_config_on_the_branch(tmp_path):
+    answer = rules_2_check(tmp_path, header=APP_CONFIG)
     assert answer["ok"], failures_of(answer)
+    assert not (tmp_path / "repo" / ".afkv2").exists()
 
 
-@pytest.mark.parametrize("live", [None, {"start": "serve", "address": "http://127.0.0.1:9"}])
-def test_an_app_line_of_config_with_no_proven_live_block_cannot_run_a_live_tier(tmp_path, live):
-    rules_2_check(tmp_path, header=APP_CONFIG)
-    with_config(tmp_path / "repo", live)
-    failures = failures_of(cp.check_plan(tmp_path / "repo" / "plan"))
-    assert [(item["code"], item["where"]) for item in failures] == [("gate-cannot-run", "0002-b tier api")]
-    assert "live block" in failures[0]["reason"]
+@pytest.mark.parametrize("app", ["config", "config · not proven", "none · c-1", "http://localhost:8080"])
+def test_an_app_line_of_config_with_no_proof_line_in_verification_is_refused(tmp_path, app):
+    failures = failures_of(rules_2_check(tmp_path, header=APP_CONFIG, app=app))
+    assert [(item["code"], item["where"]) for item in failures] == [("gate-cannot-run", "PLAN.md")]
+    assert "proven at" in failures[0]["reason"] and "/afkv2:propose-verification" in failures[0]["next"]
 
 
 def test_the_start_gate_proves_the_live_block_of_an_app_line_of_config(tmp_path):

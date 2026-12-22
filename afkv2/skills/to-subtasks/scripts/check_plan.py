@@ -10,7 +10,8 @@ Rule codes:
   SYNTAX, MATERIALIZED-SEAM, TRACKER                          the shape of the plan
   bad-contract, no-tracker, no-contract, unknown-blocker,     the shape of the plan, in the start gate's codes
   blocked-by-cycle, v1-plan, bad-approval
-  gate-cannot-run, bad-not-applicable                         a gate the repository cannot run
+  gate-cannot-run, bad-not-applicable                         a gate the repository cannot run; on a `> Rules: 2` plan also a
+                                                              `> App: config` line with no proof line in VERIFICATION.md
   live-not-applicable                                         on a `> Rules: 2` plan, `not applicable:` on a live tier
   check-path-unowned                                          a check path with no owner in the chain
   bad-rules                                                   a `> Rules:` line that reads neither 1 nor 2
@@ -41,7 +42,6 @@ holds a copy of the contract headings.
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import subprocess
@@ -91,7 +91,7 @@ APP_MARK = "> App:"
 NO_APP = {"", "none"}
 APP_CONFIG = "config"
 NO_APP_MARK = "·"
-CONFIG_FILE = ".afkv2/config.json"
+PROVEN = "proven at "
 QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 FILE_NAME = re.compile(r"[A-Za-z_][\w-]*\.[a-z][a-z0-9]{0,4}")
 NOT_A_PATH = re.compile(r"^[-/~]|^[A-Za-z]:|^origin/|://|[\"'<>{}$%=|&]")
@@ -549,20 +549,6 @@ def no_app_card(plan_text):
     return (card.strip() or None) if mark and head.strip().lower() == "none" else None
 
 
-def _unproven_live(app, base):
-    """For `> App: config`, why the repository config on the base holds no proven live block; else None."""
-    if app != APP_CONFIG:
-        return None
-    try:
-        live = json.loads(base.read(CONFIG_FILE) or "{}").get("live")
-    except (ValueError, AttributeError):
-        live = None
-    if isinstance(live, dict) and live.get("proven_head"):
-        return None
-    return (f"the `{APP_MARK} {APP_CONFIG}` line needs a proven live block (`live` with `proven_head`) in {CONFIG_FILE} "
-            f"on {base.name or 'the repository'}")
-
-
 def _chain_of(subtask, by_id):
     """The subtask and every subtask it waits on, directly or through another one."""
     chain, todo = {}, [subtask.id]
@@ -589,9 +575,6 @@ def _row_failures(where, tier, cell, app, owners, base, rules=1, no_app=None):
     if tier in LIVE_TIERS and not app and not (rules == 2 and no_app):
         failures.append(failure("gate-cannot-run", where, f"this tier needs a running app, and the `{APP_MARK}` line of PLAN.md names none",
                                 next=f"{fix}, or name the app in the `{APP_MARK}` line"))
-    unproven = _unproven_live(app, base) if tier in LIVE_TIERS else None
-    if unproven:
-        failures.append(failure("gate-cannot-run", where, unproven, next="prove the live build with `/afkv2:propose-verification`"))
     failures += [failure("gate-cannot-run", where, f"the command `{program}` is not on the PATH", next=fix)
                  for program in dict.fromkeys(_programs(cell)) if not shutil.which(program)]
     failures += [failure("check-path-unowned", where, f"no Scope in the chain of this subtask owns `{path}`, and it is not in {base.name or 'the repository'}",
@@ -729,11 +712,15 @@ def _criteria_failures(spec, live, vf):
                        and not any(criterion in row["criteria"] and vf._covers_high(row) for row in live.values())]
 
 
-def _app_none_failures(plan_text, spec):
-    """A `> App: none · <card>` line stands only when VERIFICATION.md holds the same card (spec 185, SDD §6 I-13)."""
+def _app_failures(plan_text, spec):
+    """The `> App:` line of the plan stands on the same line of VERIFICATION.md, which holds `config` only with a proven
+    live build, and `none` only with the card that the developer accepted."""
+    head, held = (part.strip() for part in (spec.get("app") or "").partition(NO_APP_MARK)[::2])
     card = no_app_card(plan_text)
-    head, _, held = (spec.get("app") or "").partition(NO_APP_MARK)
-    if card is None or (head.strip().lower() == "none" and held.strip() == card):
+    if _app_of(plan_text) == APP_CONFIG and not (head == APP_CONFIG and held.startswith(PROVEN)):
+        return [failure("gate-cannot-run", "PLAN.md", f"the `{APP_MARK} {APP_CONFIG}` line needs the line `{APP_MARK} {APP_CONFIG} "
+                        f"{NO_APP_MARK} {PROVEN}<commit> on <date>` in {VERIFICATION}", next=f"prove the live build with `{VERIFY}`")]
+    if card is None or (head.lower() == "none" and held == card):
         return []
     return [failure("app-none-unmarked", "PLAN.md", f"the `{APP_MARK} none {NO_APP_MARK} {card}` line needs the same line in "
                     f"{VERIFICATION}; only the developer's accept mark writes it there",
@@ -745,7 +732,7 @@ def _plan_row_failures(subtasks, base, plan_text=""):
     spec, failures = _spec_inputs(subtasks, base)
     if spec is None:
         return failures
-    app_failures = _app_none_failures(plan_text, spec)
+    app_failures = _app_failures(plan_text, spec)
     vf = _verification_files()
     rows = {row["id"]: row for row in spec["rows"]}
     live = {rid: row for rid, row in rows.items() if row["status"] == "active" or vf.LOWER.fullmatch(row["status"] or "")}
