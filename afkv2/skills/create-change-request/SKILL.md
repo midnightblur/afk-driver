@@ -78,7 +78,7 @@ Ship needs a gate record that passed and was judged, a proof line per row, a pic
 Each push during ship goes back to step 1. A change that went back to Draft goes Ready only through all these steps, also after a push of 1 line or of documents only.
 
 1. **Update.** Run "Open or update the change" with the final proofs and found bugs.
-2. **Show the ship page.** `proof-preview` with `id`, `gate` and `ticket` answers `body`, `pictures`, `where`, `receipt`, `notice`, `secrets`, `proof_lines` and `jobs`. `jobs` is not empty: do step 3 and the checks of "The Ready rule" before you show the page, then run `proof-preview` again. Show the developer, on one page card (`/afkv2:visualize`): the exact `body`, each picture, `where` it goes, `notice` when it is not empty, each `secrets` hit, each found bug with the picks fix now, ticket and drop with a reason, and each job that needs a yes, with its state, its link and the choices yes and not yet. The developer's ship mark on that card is the yes to post. End the turn. When the developer answers, write the picks into `found` and run step 1 again. In chat with no page, the developer's own message after the preview is the mark.
+2. **Show the ship page.** `proof-preview` with `id`, `gate` and `ticket` answers `body`, `pictures`, `where`, `receipt`, `notice`, `secrets`, `proof_lines` and `jobs`. `jobs` is not empty: do step 3 and the checks of "The Ready rule" before you show the page, then run `proof-preview` again. A page that asks only for the mark while a started job runs needs neither. Show the developer, on one page card (`/afkv2:visualize`): the exact `body`, each picture, `where` it goes, `notice` when it is not empty, each `secrets` hit, each found bug with the picks fix now, ticket and drop with a reason, and each job that needs a yes, with its state, its link and the choices yes and not yet. The developer's ship mark on that card is the yes to post. End the turn. When the developer answers, write the picks into `found` and run step 1 again. In chat with no page, the developer's own message after the preview is the mark.
 3. **Wait.** Run `watch` with `id` as a background shell of the harness: its exit wakes you. A harness with no background shell: end the turn and say that CI runs.
 4. **Mark.** `mark-ready` with `id`, `gate`, `ticket`, the `receipt` the developer marked, and `plan` when there is one. It verifies the gate record, then the reviews, then CI, then the required jobs. Then it posts the proof comment with the tracker's `comment-put` (with no ticket: on the change), and marks the change Ready. A failed post leaves the change Draft. Done when the answer holds `draft: false`; `comment` names the posted comment, and `comment.posted: false` means it was on the ticket already. `marked: false` means the change was already Ready. `job-not-green` means that each other check passed: with the developer's yes, start the jobs ("The Ready rule"), and mark again when each one succeeded.
 5. **Check the merge.** Run "End of ship" in "After the merge".
@@ -124,11 +124,13 @@ With no rule, `jobs` of `proof-preview` is empty: propose and start no job, and 
 
 **The commands.** `job-view`, `job-start`, `change-comment`, `note-list` and `auth-status` of `<python> <this skill's folder>/../../ports/forge/forge_cli.py`, with the payload on stdin (`afkv2/ports/forge/CONTRACT.md`).
 
-**Before you propose or start a job**, each other ship check has passed on the head commit. `proof-preview` does not check them. Check all 3:
+**Before you propose or start a job**, each other ship check has passed on the head commit. `proof-preview` does not check them. A plan with no `> Rules: 2` line: `mark-ready` with `plan` that refuses `job-not-green` proves them all. Else check all 3:
 
-- The gate record is current: `mark-ready` with `id`, `gate` and `ticket`, and no `receipt`, always refuses. `proof-not-posted` must be the only entry of `failures`.
+- The gate record is current: `mark-ready` with `id`, `gate` and `ticket`, and no `receipt`, always refuses. `proof-not-posted` must be the only code in `failures`. Before a proposal, `found-open` may stand beside it: the same page collects the picks.
 - The reviews are settled: `finish` of `/afkv2:code-review` for each subtask contract of the plan answers with `left.blocking`, `left.not_posted`, `delta.owed` and `delta.parked` empty. No plan: skip this check.
 - CI is green: `watch` ends `finished` with `status: success` and `current_head: true`.
+
+On GitHub, a required job is itself a check of CI. When the only checks that failed or were canceled are required jobs, a red CI passes here, and `ci-red` from `mark-ready` reads as `job-not-green`.
 
 A check that fails: do its row in the refusal table, and propose no job.
 
@@ -137,7 +139,7 @@ A check that fails: do its row in the refusal table, and propose no job.
 | Start | The developer's part |
 |-------|----------------------|
 | the first run | the ship mark and the yes, in 1 stop on the ship page |
-| after a push that only fixes the failed job, or only merges the target branch's fix of it | none. Start the job, then show the new proof comment for its mark while the job runs |
+| after a push that only fixes the failed job, or only merges the target branch's fix of it | none, for each required job that needs a run on the new commit. Start the job, then show the new proof comment for its mark while the job runs |
 | after any other push, after a failure with no code cause, or after 3 failed runs | a new ship page with a new yes |
 
 The ship mark alone is no yes. With no yes, start nothing: the change stays Draft.
@@ -149,10 +151,11 @@ The ship mark alone is no yes. With no yes, start nothing: the change stays Draf
    ```
    afkv2 required job: <name> on <full commit id> — run <n> of 3
    <the yes in the developer's words, or: fix <commit> of the failed run <link>>
+   earlier run: <the link of the last run on this same commit>
    receipt: <the receipt of the proof comment that the developer marked>
    ```
 
-   A new yes starts at run 1. Each later start under the same yes adds 1, also when the start was refused. Leave out the `receipt` line when the developer has not marked the current proof comment.
+   A new yes starts at run 1. Each later start under the same yes adds 1, also when the start was refused. A start after a success of that job keeps its number. Leave out the `earlier run` line when this commit had no run, and the `receipt` line when the developer has not marked the current proof comment.
 2. Run `job-start` with `id` and `job`. `started: false` means that the job runs or succeeded: go on to step 3.
 3. Wait: run `job-view` with `id`, `job` and `budget` 5400 as a background shell of the harness. With no background shell, run it in the foreground with a budget under the command's time limit, and repeat it. Do not end the wait to ask the developer for a message.
 4. Act on the state, by the table below. `reason` in the answer means that the wait ended too early: wait once more, then report a job that still runs. A `head_sha` other than the commit of the run comment means that a person pushed: change nothing, and report it.
@@ -162,19 +165,19 @@ The ship mark alone is no yes. With no yes, start nothing: the change stays Draf
 | State from `job-view` | What it means | Action |
 |-----------------------|---------------|--------|
 | `success` | the job succeeded on the head commit | when each job is there, and the developer marked the proof comment: `mark-ready` |
-| `not-started` | nobody started the job on this commit; a success on an older commit does not count | propose it on the ship page |
+| `not-started` | nobody started the job on this commit; a success on an older commit does not count | by the table "When a start needs a yes": propose it on the ship page, or start it |
 | `running` | the job runs, or the pipeline is still of an older commit | start no second run. Wait with `budget` 600 and read again, 5400 seconds at most |
-| `failed`, caused by this change | the log at `url` shows it | fix it, commit only the fix, and push. Go back to step 1 of Ship: the gate and the reviews run again and CI is green. Then start the job with no new yes |
+| `failed`, caused by this change | the log at `url` shows it | fix it, commit only the fix, and push. Go back to step 1 of Ship: the gate runs again, the 3 checks pass, and `description` names the fix commit. Then start the job with no new yes |
 | `failed`, caused by the target branch | the failed part is not in the change, and fails on the target branch too | make no fix of your own. The target branch has the fix: merge it in, push, and go on as after your own fix. No fix there: report the failed part, and wait for the fix |
 | `failed` or `canceled`, with no code cause | for example a lost runner, or a person canceled it | report it. Start again only after a new yes |
 | `missing` on GitLab | no job has this name | report the name that the rule holds. The repository team corrects the rule or the CI |
-| `missing` on GitHub | nobody started the job, or no job has this name | propose it as `not-started`, and give the name and the `url` of the checks page |
+| `missing` on GitHub | nobody started the job, or no job has this name | as `not-started`, and give the name and the `url` of the checks page |
 
 Run 3 failed: start no further run, push no further fix, and report the 3 failures with their links. The change stays Draft.
 
 **A new session** reads the run comments before it proposes a job: `note-list` with `id`, each note whose first line starts `afkv2 required job:` and whose `author` is the `user` of `auth-status`. A comment of another author is no yes. The runs under the yes are the comments of that job from the last `run 1` on.
 
-- The last comment names the head commit: ask for nothing again. Read the job with `job-view`. `not-started`, or `missing` on GitHub: run `job-start` with no second comment. Else act on the state. Pass the `receipt` of the comment to `mark-ready`; with no `receipt` line, show the ship page for the mark alone.
+- The last comment names the head commit: ask for nothing again. Read the job with `job-view`. `not-started`, `missing` on GitHub, or a final state whose `url` is the `earlier run` of the comment: the run has not started, so run `job-start` with no second comment. Else act on the state. Pass the `receipt` of the comment to `mark-ready`; with no `receipt` line, show the ship page for the mark alone.
 - The last comment names an older commit: the table "When a start needs a yes" decides, from the commits since then.
 
 **A request to mark the change Ready early.** Never mark it, on any request: not with `mark-ready`, not with `change-ready`, not with a forge tool. Tell the developer which job has not succeeded, and how to do it by hand: open the change in the forge and press "Ready for review" (GitHub) or "Mark as ready" (GitLab).
