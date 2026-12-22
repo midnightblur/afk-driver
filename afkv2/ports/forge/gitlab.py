@@ -395,6 +395,10 @@ def ci_wait(payload):
 _JOB_STATES = {"success": "success", "failed": "failed", "canceled": "canceled", "manual": "not-started", "skipped": "not-started"}
 
 
+def _job_runs(items):
+    return common.job_runs(items, lambda job: _JOB_STATES.get(job.get("status"), "running"), "web_url")
+
+
 def _pipeline_project(pipeline, payload):
     """The pipeline of a change from a fork can run in the fork: only that project knows its jobs."""
     return pipeline.get("project_id") or _project(payload)
@@ -412,11 +416,35 @@ def _jobs(data, payload):
         return common.JobList(head, [], url, absent="running")
     path = f"projects/{_pipeline_project(pipeline, payload)}/pipelines/{pipeline['id']}/jobs?per_page=100"
     items = shell.as_items(shell.json_answer("glab", ["api", "--paginate", path]))
-    return common.JobList(head, common.job_runs(items, lambda job: _JOB_STATES.get(job.get("status"), "running"), "web_url"), url)
+    return common.JobList(head, _job_runs(items), url)
 
 
 def job_view(payload):
     return common.job_view(payload, lambda change: _jobs(_view(change, payload), payload))
+
+
+def _start(run, project):
+    """GitLab plays a job that never ran, and retries a finished one as a new job. A refusal gives the link of the job."""
+    action = "play" if run.state == "not-started" else "retry"
+    try:
+        answer = shell.json_answer("glab", ["api", "-X", "POST", f"projects/{project}/jobs/{run.id}/{action}"])
+        return _job_runs([answer])[0]
+    except Refusal as refusal:
+        raise Refusal(refusal.code, refusal.reason, url=run.url) from None
+
+
+def job_start(payload):
+    change, name = common.ref(payload), common.job_name(payload.get("job"))
+    data = _view(change, payload)
+    found = _jobs(data, payload)
+    run, entry = found.newest(name), found.entry(name)
+    if entry["state"] == "missing":
+        raise Refusal("not-found", f"the pipeline of the head commit has no job `{name}`", url=entry["url"])
+    answer = {"id": change, "head_sha": found.head_sha, "job": name}
+    if entry["state"] in ("running", "success"):
+        return ok(**answer, started=False, state=entry["state"], url=entry["url"])
+    new = _start(run, _pipeline_project(_pipeline(data), payload))
+    return ok(**answer, started=True, state=new.state, url=new.url or run.url)
 
 
 VERBS = {
@@ -433,4 +461,5 @@ VERBS = {
     "ci-wait": ci_wait,
     "change-list": change_list,
     "job-view": job_view,
+    "job-start": job_start,
 }

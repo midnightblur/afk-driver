@@ -346,6 +346,11 @@ def job_view(payload):
     return common.job_view(payload, lambda change: _jobs(change, payload))
 
 
+def job_start(payload):
+    change, name = common.ref(payload), common.job_name(payload.get("job"))
+    raise Refusal("not-supported", f"the port starts no job on GitHub: start `{name}` by hand", url=_jobs(change, payload).entry(name)["url"])
+
+
 VERBS = {
     "auth-status": auth_status,
     "change-view": change_view,
@@ -360,4 +365,5 @@ VERBS = {
     "ci-wait": ci_wait,
     "change-list": change_list,
     "job-view": job_view,
+    "job-start": job_start,
 }

@@ -63,7 +63,7 @@ def test_every_forge_answers_the_same_verb_set():
     assert set(github.VERBS) == set(gitlab.VERBS) == {
         "auth-status", "change-view", "change-diff", "change-create-draft", "change-update-body",
         "change-ready", "change-comment", "note-list", "thread-list", "ci-status", "ci-wait", "change-list",
-        "job-view"}
+        "job-view", "job-start"}
 
 
 @pytest.mark.parametrize("verb", ["change-fetch", "change-state", "change-reviewers", "change-close",
@@ -1618,3 +1618,94 @@ def test_job_view_with_no_budget_reads_once(capsys, tools, no_sleep, kind):
     jobs_over_time(tools, kind, "running")
     answer = good(capsys, kind, "job-view", id="7", job="a")
     assert "elapsed" not in answer and "reason" not in answer and no_sleep == []
+
+
+STARTS = "forge-starts-hand-made.json"
+START_CALL = {"play": ("api", "-X", "POST", "projects/9/jobs/501/play"), "retry": ("api", "-X", "POST", "projects/9/jobs/501/retry")}
+
+
+def gitlab_starts(tools, **answers):
+    """Answers the 2 start calls of the job 501 as saved; `answers` replaces 1 of them."""
+    for action, prefix in START_CALL.items():
+        tools.on("glab", *prefix, answer=answers.get(action, saved(STARTS)[action]))
+
+
+def refused_start(reason):
+    answer = saved(STARTS)["refused"][reason]
+    return answer["exit"], answer["stdout"], answer["stderr"]
+
+
+@pytest.mark.parametrize("raw,action", [("manual", "play"), ("skipped", "play"), ("failed", "retry"), ("canceled", "retry")])
+def test_gitlab_job_start_plays_or_retries_the_newest_run(capsys, tools, raw, action):
+    change_with_jobs(tools, "gitlab", [(400, "full-build", "success"), (501, "full-build", raw), (900, "lint", "running")])
+    gitlab_starts(tools)
+    answer = good(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert answer == {"ok": True, "id": "7", "head_sha": "a1", "job": "full-build", "started": True, "state": "running",
+                      "url": saved(STARTS)[action]["web_url"]}
+    assert [tuple(args) for args in writes(tools)] == [START_CALL[action]]
+
+
+@pytest.mark.parametrize("raw,state", [(raw, state) for raw, state in GITLAB_STATES.items() if state in ("running", "success")])
+def test_gitlab_job_start_writes_nothing_while_the_job_runs_or_after_it_succeeded(capsys, tools, raw, state):
+    change_with_jobs(tools, "gitlab", [(501, "full-build", raw)])
+    answer = good(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert (answer["started"], answer["state"], answer["url"]) == (False, state, job_url("gitlab", 501)) and not writes(tools)
+
+
+def test_gitlab_job_start_writes_nothing_while_the_pipeline_is_of_an_older_commit(capsys, tools):
+    change_with_jobs(tools, "gitlab", [(501, "full-build", "manual")], sha="a2")
+    answer = good(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert (answer["started"], answer["state"], answer["head_sha"]) == (False, "running", "a2") and not writes(tools)
+
+
+def test_gitlab_job_start_of_no_such_job_is_not_found(capsys, tools):
+    change_with_jobs(tools, "gitlab", [(1, "lint", "success")])
+    error = refused(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert error["code"] == "not-found" and "full-build" in error["reason"] and error["url"] == NO_JOB_URL["gitlab"] and not writes(tools)
+
+
+@pytest.mark.parametrize("raw,action", [("manual", "play"), ("failed", "retry")])
+@pytest.mark.parametrize("why,code", [("no-right", "forbidden"), ("not-playable", "bad-request"), ("too-many", "rate-limited")])
+def test_gitlab_job_start_a_refused_start_gives_the_link_of_the_job(capsys, tools, raw, action, why, code):
+    change_with_jobs(tools, "gitlab", [(501, "full-build", raw)])
+    gitlab_starts(tools, **{action: refused_start(why)})
+    error = refused(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert (error["code"], error["url"]) == (code, job_url("gitlab", 501))
+
+
+@pytest.mark.parametrize("said", [[], "", {}, {"id": 501}])
+def test_gitlab_job_start_an_answer_that_shows_no_started_job_gives_the_link(capsys, tools, said):
+    change_with_jobs(tools, "gitlab", [(501, "full-build", "manual")])
+    gitlab_starts(tools, play=said)
+    error = refused(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert (error["code"], error["url"]) == ("bad-answer", job_url("gitlab", 501))
+
+
+@pytest.mark.parametrize("raw", [*GITHUB_STATES, None])
+def test_github_job_start_starts_nothing(capsys, tools, raw):
+    change_with_jobs(tools, "github", [(5, "full-build", raw)] if raw else [])
+    error = refused(capsys, "github", "job-start", id="7", job="full-build")
+    assert error["code"] == "not-supported" and not writes(tools)
+    assert error["url"] == (job_url("github", 5) if raw else NO_JOB_URL["github"])
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("fields", [{}, {"job": " "}, {"job": ["full-build"]}, {"job": 7}, {"job": "a", "budget": 1}])
+def test_job_start_a_bad_request_is_bad_payload_and_calls_nothing(capsys, tools, kind, fields):
+    code, answer = call(capsys, kind, "job-start", id="7", **fields)
+    assert code == 2 and answer["error"]["code"] == "bad-payload" and tools.calls == []
+
+
+def test_job_start_the_requests_and_answers_on_both_forges(capsys, tools):
+    proof = []
+    for kind, raw, said in (("gitlab", "manual", None), ("gitlab", "failed", None), ("gitlab", "running", None),
+                            ("gitlab", "manual", "no-right"), ("github", "completed skipped", None)):
+        tools.calls.clear()
+        change_with_jobs(tools, kind, [(501, "full-build", raw)])
+        gitlab_starts(tools, **({"play": refused_start(said)} if said else {}))
+        _, answer = call(capsys, kind, "job-start", id="7", job="full-build")
+        proof.append({"forge": kind, "raw state before": raw, "writes on the forge": [" ".join(args) for args in writes(tools)], "answer": answer})
+    write_proof("job-start.json", proof)
+    assert [len(entry["writes on the forge"]) for entry in proof] == [1, 1, 0, 1, 0]
+    assert [entry["answer"].get("started") or entry["answer"].get("error", {}).get("code") for entry in proof] == [
+        True, True, None, "forbidden", "not-supported"]

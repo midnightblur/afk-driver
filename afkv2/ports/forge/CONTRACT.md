@@ -23,6 +23,7 @@ Every payload can hold `forge` (`github` or `gitlab`) and `repo`. Without `forge
 | `ci-wait` | `id`; optional `budget` (default 5400 s), `interval` (default 180 s) | `status, elapsed, id` |
 | `change-list` | `branch` | `changes[id, url, state, head_sha, target], count`: every change whose source is that branch in this repository, newest first. A change from a fork is left out. One page of 100 is read: a full page refuses `too-many` |
 | `job-view` | `id, job` (1 exact name, or a list of names); optional `budget` (default 0 s: read once), `interval` (default 180 s) | `id, head_sha, jobs[name, state, url], count`: 1 entry per name, in the order asked. With a budget also `elapsed`, and `reason` when it ended before each job was final |
+| `job-start` | `id, job` (1 exact name) | `id, head_sha, job, started, state, url`. `started: false`: the job runs or succeeded, and nothing was written |
 
 `state` is `opened`, `merged` or `closed`; a GitLab `locked` change reads `opened`. `status` is one of these words on both forges: `success`, `failed`, `canceled`, `running`, or an empty string when the change has no checks. A status that is not final, and a pipeline or check that waits for a human (GitLab `manual`, GitHub `ACTION_REQUIRED`), reads `running`. A skipped run reads `success`. A check with an error or a stale result reads `failed`.
 
@@ -51,9 +52,13 @@ It reads all jobs of the head commit. When a name has several runs, the newest d
 
 With a budget, it waits until each named job is `success`, `failed` or `canceled`. The budget and the failed reads count as in `ci-wait`.
 
+## `job-start`
+
+On GitLab it plays a job that was not started, and retries one that failed or was canceled: a retry is a new job, and `state` and `url` are of that new job. A name with no job refuses `not-found`. A start that the forge refuses keeps the code of the forge, `forbidden` when the login may not start the job. On GitHub it starts nothing and always refuses `not-supported`. Each of these errors holds `url`: the page of the job, or the page that lists the jobs when there is no such job.
+
 ## Error codes
 
-The tracker table, plus `no-forge`, `bad-position`, `position-rejected`, `unreadable`, `draft-lost` and `too-many`.
+The tracker table, plus `no-forge`, `bad-position`, `position-rejected`, `unreadable`, `draft-lost`, `too-many` and `not-supported`.
 
 A field that the verb does not name, or an argument after the payload, is `bad-payload` before any forge call.
 

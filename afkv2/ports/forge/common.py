@@ -226,7 +226,7 @@ def _seconds(payload, key, default, least):
     return int(value)
 
 
-def _job_name(value):
+def job_name(value):
     if not isinstance(value, str) or not value.strip():
         raise Refusal("bad-payload", "the payload needs `job`: the exact name of a CI job")
     return value
@@ -235,7 +235,7 @@ def _job_name(value):
 def _job_names(payload):
     value = payload.get("job")
     names = value if isinstance(value, list) and value else [value]
-    return list(dict.fromkeys(_job_name(name) for name in names))
+    return list(dict.fromkeys(job_name(name) for name in names))
 
 
 def job_view(payload, read_jobs):
