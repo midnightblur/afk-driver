@@ -64,7 +64,7 @@
 - Write in Simplified Technical English: short sentences, one point each, active voice, common words. Use one term for one meaning. Use numbers, not adjectives. Expand each abbreviation at first use.
 - Write agent documents for their reader. Keep only the facts that change the action or decision of the reader.
 - Use an instruction for a judgment-based quality bar. Use a gate for a deterministic contract.
-- Code comments: tell a maintainer who has just the code only what it does not show: why, a constraint, and what a class, method or entity is for, with the parameters, result, attributes and relations its names leave open. Be plain and briefer than the code unless the logic is complex. State the fact: cite no ticket, requirement, design or plan, give no change history, instruct no agent. This covers only comments you write.
+- Code comments: most code needs none. Say only what the code does not show: why, a constraint, and what a class, method or entity is for, with the parameters, result, attributes and relations its names leave open. Be plain and briefer than the code unless the logic is complex. State the fact: cite no ticket, requirement, design or plan, give no history, instruct no agent. This covers only comments you write, tests too.
 
 ## Ticket descriptions
 - Write for a first-time reader who is not a developer: a product owner, sales, a consultant, a director. Put the high level first, then the detail.

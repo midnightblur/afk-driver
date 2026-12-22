@@ -108,11 +108,13 @@ def test_hook_prints_the_code_comment_rule_once_before_the_end_marker(tmp_path, 
     rules = [number for number, line in enumerate(lines) if line.split(":")[0] == "- Code comments"]
     assert len(rules) == 1
     for phrase in (
-        "only what it does not show",
+        "most code needs none",
+        "only what the code does not show",
         "its names leave open",
         "cite no ticket, requirement, design or plan",
-        "give no change history",
+        "give no history",
         "instruct no agent",
+        "tests too",
     ):
         assert phrase in lines[rules[0]]
     assert lines[-2].split(" ")[:2] == [plugin_check.MARKER, "end"]
