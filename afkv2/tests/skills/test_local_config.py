@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -155,3 +156,24 @@ def test_two_features_share_the_settings_and_keep_their_own_live_proof_with_noth
         assert clone.git(folder, "status", "--porcelain") == ""
     committed = clone.git(clone.main, "log", "--all", "--name-only", "--format=").split()
     assert "specs/PROJ-1/VERIFICATION.md" in committed and not [name for name in committed if name.startswith(".afkv2")]
+
+
+ON_COMMIT_AND_CONFIG = {
+    "skills/design-system/CATALOG-FORMAT.md": "the `frontends` entry of the repository config names, and it is committed.",
+    "skills/propose-verification/SKILL.md": "outside every checkout: commit nothing.",
+    "skills/setup/scripts/setup.py": 'git commit -m "Stop tracking .afkv2/config.json"',
+}
+
+
+def test_no_text_of_the_plugin_tells_an_agent_to_commit_the_config():
+    """Each sentence that joins a commit and the config is one of the 3 known ones: the catalog, no commit, the untrack report."""
+    found = []
+    for path in PLUGIN.rglob("*"):
+        name = path.relative_to(PLUGIN).as_posix()
+        if path.suffix not in (".md", ".py") or name.startswith("tests/"):
+            continue
+        for sentence in re.split(r"(?<=[.!?|]) ", " ".join(path.read_text("utf-8").split())):
+            if re.search(r"\bcommit", sentence, re.I) and re.search(r"\.afkv2/config\.json|repository config|`live-prove`", sentence):
+                found.append((name, sentence))
+    assert sorted(name for name, _ in found) == sorted(ON_COMMIT_AND_CONFIG), found
+    assert all(ON_COMMIT_AND_CONFIG[name] in sentence for name, sentence in found), found

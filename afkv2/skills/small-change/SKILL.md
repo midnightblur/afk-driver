@@ -42,7 +42,7 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 
 5. **Take the go.** Run `go` with `doc`, `card` (the go card) and `test_plan` (the test plan of the round, as text). `no-go-mark`: answer the notes in 1 more round. `code-before-go`: move the code out of the branch, and run `go` again.
 
-6. **Fix, test first.** Write each test before its code; commit each time a test turns green. The high-level test comes first. A bug: run `before` with `command` (the high-level test) before any fix; it must fail, and its log is the before evidence. `before` and `gate` start the live build of the repository config when its address does not answer, and stop it after.
+6. **Fix, test first.** Write each test before its code; commit each time a test turns green. The high-level test comes first. A bug: run `before` with `command` (the high-level test) before any fix; it must fail, and its log is the before evidence. `before` and `gate` start the live build of the branch when its address does not answer, and stop it after.
 
 7. **Stop when it grows.** The work needs a format that other skills read, a new module or a design choice: write no more code. Run `grow` with `reason` (1 line). Show its `proposal` on the page with the reason. The developer decides.
 
@@ -64,6 +64,6 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 | `fix-before-before` | code changed after the go, before `before` ran | move the fix out, run `before`, then fix |
 | `no-before` | a bug reached the gate with no before evidence | `before` |
 | `before-differs` | a bug's gate runs another command than its `before` | run `gate` with the `before` command, or run `before` again before the fix |
-| `live-start-failed` | `before` could not start the live build of the repository config | fix the build, or its live block, and run `before` again |
+| `live-start-failed` | `before` could not start the live build of the branch | fix the build, or its live block, and run `before` again |
 | `no-shell` | no Git Bash on Windows | install Git for Windows |
 | `git-failed` | `reason` names the fault | report it |

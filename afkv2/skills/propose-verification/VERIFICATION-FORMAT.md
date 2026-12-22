@@ -19,7 +19,7 @@
 }
 ```
 
-- `app`: `"config"`, the proven live block of the repository config, or `{"none": "<card id>"}`, a card that the developer settled with an `accept` mark.
+- `app`: `"config"`, the live block proven on this branch, or `{"none": "<card id>"}`, a card that the developer settled with an `accept` mark.
 - `internal`: each acceptance criterion with no user-visible outcome, with why. Every other active criterion of the PRD is user-visible.
 - `boundaries`: each service boundary that the change crosses. `contract` true: the repository has contract tests there.
 - `examples`: each active worked example `WE-NN` of the PRD, once: the rows that run its data, at least 1 live; or the gap, why no row can run it, and the best alternative proof. A PRD with no worked example needs none.

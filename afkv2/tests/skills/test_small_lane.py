@@ -203,7 +203,7 @@ def test_before_refuses_a_test_that_passes_and_a_fix_already_made(repo, tmp_path
     assert code_of(call("before", repo=str(repo), command=f"{PY} tests/check.py")) == "fix-before-before"
 
 
-# --- the live build of the repository config ------------------------------------------------------------------------
+# --- the live build of the branch ------------------------------------------------------------------------------------
 
 SERVER = """
 import sys

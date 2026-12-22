@@ -93,7 +93,8 @@ Run each command from the repository root. `<python>` is the Python in the setup
    | `live` | Do |
    |--------|----|
    | `block` true | run `live-check`. Green and `proven_here` true: done. Green and `proven_here` false: run `live-prove` with no `--live`. Red: 1 card with the refusal, and the fix you propose. |
-   | `block` false | propose `start`, `address`, `ready_seconds`, `stop` and `needs` (variable names only) from the code reading, on 1 card. Write `start` and `stop` in POSIX shell syntax: they run in `/bin/sh`, and in Git Bash on Windows. After the developer settles it, run `live-prove` with that block. |
+   | `block` false, `draft` set | `draft` is the last block proven on another branch. Run `live-prove` with it. Red, or it names a path in another checkout: 1 card with the fix you propose. |
+   | `block` false, `draft` null | propose `start`, `address`, `ready_seconds`, `stop` and `needs` (variable names only) from the code reading, on 1 card. Write `start` and `stop` in POSIX shell syntax: they run in `/bin/sh`, and in Git Bash on Windows. After the developer settles it, run `live-prove` with that block. |
    | the build has no live app | 1 `confirm` card that says so and why. Only the developer's `accept` mark settles it; the plan then holds `app: {"none": "<card id>"}`. |
 
    ```sh step=live-check
@@ -104,7 +105,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/../../scripts/live_build.py" prove --live '<block JSON>'
    ```
 
-   A green `live-prove` writes the block into `.afkv2/config.json`: commit that file on the feature branch. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
+   A green `live-prove` keeps the block for this branch in the git folder of the repository, outside every checkout: commit nothing. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
 
 6. **Build and show the round.** Done when `present` answers ok.
 

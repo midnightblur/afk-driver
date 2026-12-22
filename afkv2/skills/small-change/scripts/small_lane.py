@@ -273,8 +273,8 @@ def before(payload):
 
 @contextmanager
 def _live(repo):
-    """Yields why the test cannot reach the app, or None. It starts the live block of the repository config when its
-    address does not answer, and stops it after; with no live block the test owns its app."""
+    """Yields why the test cannot reach the app, or None. It starts the live block of the branch when its address
+    does not answer, and stops it after; with no live block the test owns its app."""
     config = afkv2_config.read_config(repo, with_frontends=False)
     if not config.get("ok") or "live" not in config or live_build._answers(config["live"]["address"]):
         yield None
