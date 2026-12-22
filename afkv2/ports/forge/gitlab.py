@@ -223,9 +223,11 @@ def change_ready(payload):
 
 
 def change_draft(payload):
+    """GitLab does not take a `WIP:` title for a Draft, so its own flag comes before the title."""
     def read(change):
         data = _view(change, payload)
-        return _draft(data), _open_state(data)
+        flag = data.get("draft")
+        return flag if isinstance(flag, bool) else _draft(data), _open_state(data)
     return common.change_draft(payload, read, lambda change: shell.checked("glab", ["mr", "update", change, *_flag(payload), "--draft"]))
 
 
@@ -415,6 +417,12 @@ def _pipeline_project(pipeline, payload):
     return pipeline.get("project_id") or _project(payload)
 
 
+def _merge_commit_is_older(pipeline, items, head):
+    """GitLab can still name the pipeline of an older merge commit after a push: the head commit is then no parent of it."""
+    parents = [((item.get("commit") or {}).get("parent_ids") or []) for item in items if isinstance(item, dict)]
+    return bool(parents) and _runs_on_a_merge_commit(pipeline) and not any(head in found for found in parents)
+
+
 def _jobs(data, payload):
     pipeline = _pipeline(data)
     head = data.get("sha") or (data.get("diff_refs") or {}).get("head_sha")
@@ -427,6 +435,8 @@ def _jobs(data, payload):
         return common.JobList(head, [], url, absent="running")
     path = f"projects/{_pipeline_project(pipeline, payload)}/pipelines/{pipeline['id']}/jobs?per_page=100"
     items = shell.as_items(shell.json_answer("glab", ["api", "--paginate", path]))
+    if _merge_commit_is_older(pipeline, items, head):
+        return common.JobList(head, [], url, absent="running")
     return common.JobList(head, _job_runs(items), url)
 
 

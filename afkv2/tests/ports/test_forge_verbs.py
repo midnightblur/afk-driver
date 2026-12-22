@@ -1671,6 +1671,7 @@ def test_gitlab_job_start_a_refused_start_gives_the_link_of_the_job(capsys, tool
     gitlab_starts(tools, **{action: refused_start(why)})
     error = refused(capsys, "gitlab", "job-start", id="7", job="full-build")
     assert (error["code"], error["url"]) == (code, job_url("gitlab", 501))
+    assert refused_start(why)[2].strip() in error["reason"]
 
 
 @pytest.mark.parametrize("said", [[], "", {}, {"id": 501}])
@@ -1747,7 +1748,8 @@ def test_change_draft_writes_nothing_to_a_draft_change(capsys, tools, kind):
 @pytest.mark.parametrize("kind", KINDS)
 def test_change_draft_refuses_when_the_change_still_reads_ready(capsys, tools, kind):
     draft_change(tools, kind, (False, "opened"), (False, "opened"))
-    assert refused(capsys, kind, "change-draft", id="7")["code"] == "draft-not-set"
+    error = refused(capsys, kind, "change-draft", id="7")
+    assert (error["code"], error["id"]) == ("draft-not-set", "7") and writes(tools) == [DRAFT_WRITE[kind]]
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -1785,3 +1787,68 @@ def test_change_draft_the_requests_and_answers_on_both_forges(capsys, tools):
                           "writes on the forge": [" ".join(args) for args in writes(tools)], "answer": answer})
     write_proof("change-draft.json", proof)
     assert [entry["answer"].get("draft") or entry["answer"]["error"]["code"] for entry in proof] == [True, "draft-not-set", "change-not-open"] * 2
+
+
+def merged_results(tools, parents, raw, ref="refs/merge-requests/7/merge"):
+    """The pipeline of a merge commit: its jobs name the parents of that commit."""
+    pipeline = {"id": 50, "project_id": 9, "sha": "merge1", "ref": ref, "status": "success", "web_url": NO_JOB_URL["gitlab"]}
+    change_with_jobs(tools, "gitlab", head_pipeline=pipeline)
+    job = forge_job("gitlab", 501, "full-build", raw) | {"commit": {"id": "merge1", "parent_ids": parents}}
+    tools.on("glab", *JOBS_CALL["gitlab"], answer=[job])
+    gitlab_starts(tools)
+
+
+@pytest.mark.parametrize("ref", ["refs/merge-requests/7/merge", "refs/merge-requests/7/train"])
+@pytest.mark.parametrize("parents,state", [(["base", "a1"], "success"), (["base", "older"], "running"), ([], "running")])
+def test_gitlab_job_view_of_a_merge_commit_counts_only_with_the_head_as_parent(capsys, tools, ref, parents, state):
+    merged_results(tools, parents, "success", ref)
+    answer = good(capsys, "gitlab", "job-view", id="7", job="full-build")
+    assert answer["head_sha"] == "a1" and answer["jobs"][0]["state"] == state
+
+
+@pytest.mark.parametrize("parents,started", [(["base", "a1"], True), (["base", "older"], False)])
+def test_gitlab_job_start_on_a_merge_commit_starts_only_with_the_head_as_parent(capsys, tools, parents, started):
+    merged_results(tools, parents, "manual")
+    assert good(capsys, "gitlab", "job-start", id="7", job="full-build")["started"] is started
+    assert len(writes(tools)) == started
+
+
+@pytest.mark.parametrize("raw,state", [("success", "success"), ("failed", "failed"), ("canceling", "running")])
+def test_gitlab_job_start_gives_the_state_of_the_new_job_and_a_link(capsys, tools, raw, state):
+    change_with_jobs(tools, "gitlab", [(501, "full-build", "manual")])
+    gitlab_starts(tools, play={"id": 501, "name": "full-build", "status": raw})
+    answer = good(capsys, "gitlab", "job-start", id="7", job="full-build")
+    assert (answer["state"], answer["url"]) == (state, job_url("gitlab", 501))
+
+
+def test_github_job_start_with_unreadable_checks_still_gives_the_link(capsys, tools):
+    change_with_jobs(tools, "github", [])
+    tools.on("gh", *JOBS_CALL["github"], answer=(1, "", "gh: Forbidden (HTTP 403)"))
+    error = refused(capsys, "github", "job-start", id="7", job="full-build")
+    assert (error["code"], error["url"]) == ("not-supported", NO_JOB_URL["github"])
+
+
+@pytest.mark.parametrize("kind,head", [("gitlab", {"sha": None}), ("github", {"headRefOid": ""})])
+def test_job_view_with_no_head_commit_is_a_bad_answer(capsys, tools, kind, head):
+    change_with_jobs(tools, kind, [], **head)
+    assert refused(capsys, kind, "job-view", id="7", job="a")["code"] == "bad-answer"
+    assert not tools.calls_to(TOOL[kind], "api")
+
+
+def test_gitlab_job_view_reads_the_head_commit_of_the_diff_and_the_named_project(capsys, tools):
+    change_with_jobs(tools, "gitlab", sha=None, diff_refs={"head_sha": "a1"}, head_pipeline={"id": 50, "sha": "a1"})
+    tools.on("glab", "api", "--paginate", "projects/x%2Fy/pipelines/50/jobs?per_page=100", answer=[{"id": 1, "name": "a", "status": "success"}])
+    answer = good(capsys, "gitlab", "job-view", id="7", job="a", repo="x/y")
+    assert answer["head_sha"] == "a1" and answer["jobs"] == [{"name": "a", "state": "success", "url": ""}]
+
+
+@pytest.mark.parametrize("reads,was_draft", [
+    ([{"draft": False, "title": "WIP: x"}, {"draft": True, "title": "Draft: WIP: x"}], False),
+    ([{"draft": False, "title": "x", "state": "locked"}, {"draft": True, "title": "Draft: x"}], False),
+    ([{"title": "Draft: x"}], True)])
+def test_gitlab_change_draft_trusts_the_flag_before_the_title(capsys, tools, reads, was_draft):
+    left = iter(reads)
+    tools.on("glab", "mr", "view", answer=lambda *_: (0, json.dumps({"iid": 7, "state": "opened", **next(left)}), ""))
+    tools.on("glab", "mr", "update", answer="")
+    assert good(capsys, "gitlab", "change-draft", id="7")["was_draft"] is was_draft
+    assert len(writes(tools)) == len(reads) - 1

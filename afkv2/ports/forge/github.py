@@ -334,9 +334,13 @@ def _check_state(check):
     return _CONCLUSIONS.get(check.get("conclusion"), "running") if check.get("status") == "completed" else "running"
 
 
-def _jobs(change, payload):
+def _checks_page(data):
+    return f"{data['url']}/checks" if data.get("url") else ""
+
+
+def _jobs(change, payload, data=None):
     """`filter=all`: the default filter picks a run by its completion time, which a run in progress does not have."""
-    data = _view(change, payload, "url,headRefOid")
+    data = data or _view(change, payload, "url,headRefOid")
     head = data.get("headRefOid")
     if not head:
         raise Refusal("bad-answer", f"gh pr view named no head commit for {change}")
@@ -346,7 +350,7 @@ def _jobs(change, payload):
         if not isinstance(page, dict) or not isinstance(page.get("check_runs"), list):
             raise Refusal("bad-answer", "the check runs answer holds no list of runs")
         checks += page["check_runs"]
-    return common.JobList(head, common.job_runs(checks, _check_state, "html_url"), f"{data['url']}/checks" if data.get("url") else "")
+    return common.JobList(head, common.job_runs(checks, _check_state, "html_url"), _checks_page(data))
 
 
 def job_view(payload):
@@ -355,7 +359,12 @@ def job_view(payload):
 
 def job_start(payload):
     change, name = common.ref(payload), common.job_name(payload.get("job"))
-    raise Refusal("not-supported", f"the port starts no job on GitHub: start `{name}` by hand", url=_jobs(change, payload).entry(name)["url"])
+    data = _view(change, payload, "url,headRefOid")
+    try:
+        url = _jobs(change, payload, data).entry(name)["url"]
+    except Refusal:
+        url = _checks_page(data)
+    raise Refusal("not-supported", f"the port starts no job on GitHub: start `{name}` by hand", url=url)
 
 
 VERBS = {

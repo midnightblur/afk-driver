@@ -49,13 +49,15 @@ It reads all jobs of the head commit. When a name has several runs, the newest d
 | running | every other status; every job while the pipeline is of an older commit | every status that is not `completed`; `action_required` |
 | missing | no job of that name, or no pipeline | no run of that name. A job that nobody started leaves no run |
 
+A GitLab pipeline of a merge commit counts for the head commit only when that commit is a parent of the merge commit.
+
 `url` is the page of the job. For a job with no run it is the page that lists the jobs.
 
 With a budget, it waits until each named job is `success`, `failed` or `canceled`. The budget and the failed reads count as in `ci-wait`.
 
 ## `job-start`
 
-On GitLab it plays a job that was not started, and retries one that failed or was canceled: a retry is a new job, and `state` and `url` are of that new job. A name with no job refuses `not-found`. A start that the forge refuses keeps the code of the forge, `forbidden` when the login may not start the job. On GitHub it starts nothing and always refuses `not-supported`. Each of these errors holds `url`: the page of the job, or the page that lists the jobs when there is no such job.
+On GitLab it plays a job that was not started, and retries one that failed or was canceled: a retry is a new job, and `state` and `url` are of that new job. A name with no job refuses `not-found`. A start that the forge refuses keeps the code of the forge, `forbidden` when the login may not start the job. On GitHub it starts nothing and refuses `not-supported`, also when the check runs cannot be read. Each of these errors holds `url`: the page of the job, or the page that lists the jobs when there is no such job.
 
 ## Error codes
 
