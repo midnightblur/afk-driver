@@ -228,6 +228,8 @@ def test_the_text_names_one_search_command_with_its_reason():
         "two-way door",
         "Verify instead of asking.",
         "Simplified Technical English",
+        "Code comments:",
+        "cite no ticket, requirement, design or plan",
     ],
 )
 def test_the_text_carries_the_interim_rule(rule):
