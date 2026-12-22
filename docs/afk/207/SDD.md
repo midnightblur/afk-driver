@@ -88,7 +88,7 @@ Existing callers: every change to an existing surface adds a flag or a field; no
 
 | State | Datastore | Partitioning | Replication | Retention | Schema-evolution policy | PII? | Audited? |
 |-------|-----------|--------------|-------------|-----------|-------------------------|------|----------|
-| `frontends` list | `.afkv2/config.json`, committed | per repository | git | until the developer removes it | new fields optional; unknown fields refused | no | git history |
+| `frontends` list | `.afkv2/config.json` of the main checkout, ignored by git | per clone | none | until the developer removes it | new fields optional; unknown fields refused | no | no |
 | mockup | `<spec>/prototype/<name>.html`, 1 file, each screen at `#/<screen>` | per ticket | git | forever, with the spec folder | edited in place | no: made-up data only | git history |
 | `PROTOTYPE.md` | `<spec>/PROTOTYPE.md` | per ticket | git | forever | rewritten at each settle; coverage rows keep story numbers | no | git history |
 | catalog | the catalog folder of the entry | per frontend | git | forever; a card for a gone shape removed only after the developer's yes | refreshed in place | no | git history |

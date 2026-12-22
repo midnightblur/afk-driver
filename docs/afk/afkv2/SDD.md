@@ -414,7 +414,7 @@ flowchart TB
 | afkv2 data folder | `%LOCALAPPDATA%\afkv2` on both harnesses | S1 | S3 setup, Stop hook |
 | marker hash | first 12 hex characters of SHA-256 over the text between the marker lines | S1 build check | S3 setup proof |
 | config reader | `.afkv2` reader in subtask 01 | S1 | every port and skill |
-| config file | `.afkv2/config.json` with a required `spec_folder`; setup writes JSON, the reader reads only this file (orchestrator ruling 2026-10-30: the reader decides) | S3 setup | S1 config reader |
+| config file | `.afkv2/config.json` with a required `spec_folder`; setup writes JSON, the reader reads only this file (orchestrator ruling 2026-10-30: the reader decides); git ignores it, and a linked worktree reads the file of the main checkout (design ADR-0009) | S3 setup | S1 config reader |
 | fired record | `%LOCALAPPDATA%\afkv2\fired-<provider>.txt`, written by the hook (orchestrator ruling 2026-10-30: the writer decides) | S1 hook | S3 setup proof |
 | diagram renderer | setup installs `@mermaid-js/mermaid-cli` with the browser download off and writes `%LOCALAPPDATA%\afkv2\puppeteer-config.json` whose `executablePath` names the installed Edge; to-prd runs `mmdc -p` with that file and never downloads at publish (owner, 2026-11-02) | S3 setup | S2 to-prd |
 | publish preview | a preview JSON file (`ticket_key`, `receipt`, `description_hash`, `picture_hashes`) that to-prd writes; attachment-put and description-put name it in `preview`, and the port refuses `bad-receipt` when the receipt, ticket, hash or a picture hash differs, or when the receipt computed again from the written block text differs | S2 to-prd | S3 Jira port |

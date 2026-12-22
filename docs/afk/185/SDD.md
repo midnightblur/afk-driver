@@ -70,7 +70,7 @@ flowchart LR
 | L1-1 | Chrome DevTools MCP, global npm install at an exact pin, started by each harness from its MCP entry | requirement ADR-0004; same install path as the diagram renderer; no executable in a temp folder (AC-044) | npx at start: unpacks into the npm cache on each cold start |
 | L1-2 | The judge and the grill's devil pass: 1 headless call of the other provider's CLI, read-only, verdict on stdout (design ADR-0001) | AC-015, AC-019; works hands-off and outside herdr | a herdr pane, as the proposers use |
 | L1-3 | High-level tests run on the developer's machine at the end gate, against the live build of the config | requirement ADR-0001; the forge gives 1 overall CI status (fork f-ci, design ADR-0004) | a CI job with an app in CI for every served repository |
-| L1-4 | The live build is a `live` block of the repository config, proven before plan approval (design ADR-0007) | the developer's round 3 note; today the app line is free text no step proves | a start line per plan |
+| L1-4 | The live build is a `live` block, 1 per branch in the git folder, proven before plan approval (design ADR-0007, amended 2026-12-22) | the developer's round 3 note; today the app line is free text no step proves | a start line per plan |
 | L1-5 | The proof comment goes to the ticket through the tracker port (design ADR-0005) | the developer's round 3 note: the ticket is the source of truth | a link to the run branch, which is local and deleted by gc |
 
 ## §3 L2 — Service Boundaries & Integration
@@ -79,7 +79,7 @@ flowchart LR
 flowchart LR
   ps[propose-solution] -->|SDD.md, file| pv[propose-verification]
   pv -->|VERIFICATION.md, file| ts[to-subtasks]
-  pv -->|live block, config file| cfg[(repository config)]
+  pv -->|live block, file| cfg[(git folder, per branch)]
   ts -->|contracts, file| ap[autopilot]
   ap -->|brief| ex[execute]
   ap -->|all subtasks done| eg[end gate]
@@ -122,7 +122,7 @@ sequenceDiagram
 | test-first record | execute | done check |
 | gate record and evidence | end gate or small lane, through the gate record module | mark-ready, the ship page, the proof comment |
 | change request description | create-change-request | the developer, reviewers |
-| live block of the repository config | the live build module, run by propose-verification (later by setup) | start gate, end gate, small gate |
+| live block of the branch | the live build module, run by propose-verification (later by setup) | start gate, end gate, small gate |
 | proof comment on the ticket | create-change-request at ship, through the tracker verb comment-put | the team; gc checks it exists |
 | MCP entries, judge model lines | setup | the harnesses, the other-provider adapter |
 
@@ -143,7 +143,7 @@ sequenceDiagram
 | S-11 | `other_provider.py judge`, `attack` (new) | input folder or log | verdict JSON | `no-provider`, `judge-timeout`, `judge-unreadable` | none |
 | S-12 | `setup.py browser-driver`, `judge` (new verbs) | none | the driver proof, the judge model per provider | `no-browser`, `driver-install-failed`, `register-failed`, `proof-failed`, `no-provider` | the install record keeps its other lines |
 | S-13 | page schema `session.skill` | + `propose-verification`, `small-change` | — | none | every stored page stays valid |
-| S-14 | `live_build.py prove`, `check` (new) | repository | prove: start, wait for an HTTP answer, stop, then write the block; check: the same with no write | `live-undefined`, `live-start-failed`, `live-no-answer`, `live-stop-failed` | none |
+| S-14 | `live_build.py prove`, `check` (new) | repository | prove: start, wait for an HTTP answer, stop, then write the block; check: the same with no write | `live-undefined`, `live-start-failed`, `live-no-answer`, `live-stop-failed`, `no-branch`, `proof-write-failed` | none |
 | S-15 | tracker port `comment-put` (new) | `{key, body, pictures[], receipt}` | `{comment_id, url, attached[]}` | `bad-receipt`, `too-large`, `gh-too-old`, `no-push-access`, `not-supported` (GitHub Enterprise Server) | the port's other verbs do not change |
 | S-16 | `gc list` | as today | as today | `proof-not-posted` for a run branch whose proof comment is not on the ticket | a run with no gate record (an old plan) is not checked |
 | S-17 | `ci_watch.py proof-preview` (new) | `id`, `gate`, `ticket` (optional) | `body`, `pictures`, `where`, `receipt`, `notice`, `secrets`, `proof_lines`: the exact proof comment the ship page shows | `evidence-changed` when a picture cannot be read | writes nothing; the same gate record and target give the same receipt |
@@ -161,7 +161,7 @@ Files only, no database. VERIFICATION.md is the plan; the gate record on the run
 | test-first record | run branch, per subtask | 1 per subtask | none | until gc | new optional keys; old records read as before | no | git history |
 | gate record and evidence | run branch gate folder, local, never pushed | 1 per gate run | none | until gc, after the proof comment is on the ticket | `version` field; an unknown major version refuses | screenshots may show app data | sha256 per file |
 | proof comment | the ticket (Jira, or GitHub issue) | 1 per ship | the tracker's | the tracker's | first line `afkv2 proof v1 <receipt>` | screenshots may show app data | the tracker's history |
-| live block | repository config, committed | 1 per repository | git | until the developer changes the build | `proven_at`, `proven_head` move at each proof | variable names only, no values | git history |
+| live block | the git folder that all worktrees share, not committed | 1 per branch | none | until the next proof on the branch | `proven_at`, `proven_head` move at each proof | variable names only, no values | no |
 | change request description | forge | 1 per change | the forge's | the forge's | new sections; old ones untouched until the next open | no | the forge's history |
 
 **Plan row** (VERIFICATION.md).
@@ -194,7 +194,7 @@ Files only, no database. VERIFICATION.md is the plan; the gate record on the run
 | go | `{card, head, at}` | small lane only | null | — | — | — | |
 | failed_runs | integer | no | 0 | gate runs | at most 3 (design ADR-0006) | — | |
 
-**Live block** (repository config).
+**Live block** (1 file per branch in the git folder).
 
 | Field | Type | Null? | Default | Unit / precision | Constraint | Indexed / unique | Note |
 |-------|------|-------|---------|------------------|------------|------------------|------|
@@ -348,11 +348,11 @@ Domain events: none.
 
 ```mermaid
 flowchart TD
-  A{live block in config?} -- no --> B[agent reads the repository, proposes start, address, stop]
+  A{live block of the branch?} -- no --> B[draft from another branch, else the agent proposes start, address, stop]
   B --> C[1 page round with the developer]
   C --> D[prove: start, wait for an answer, stop]
   A -- yes --> D
-  D -- green --> E[write proven_at, proven_head; commit]
+  D -- green --> E[write proven_at, proven_head]
   D -- red --> C
   E --> F[plan approval can go on]
 ```
@@ -409,7 +409,7 @@ sequenceDiagram
 
 | Effect | Trigger | Order against local state | Idempotency key | Partial failure leaves | Recovery |
 |--------|---------|---------------------------|-----------------|------------------------|----------|
-| live block committed to the config | a green proof | after the proof | proven_head | nothing | revert the commit |
+| live block written to the git folder | a green proof | after the proof | proven_head | nothing | prove again |
 | call to the other provider | judge, devil pass | after every row passed | the gate key | no verdict: the row waits | run the judge step again |
 | change request description | open | before Ready | the description | the old description | open again |
 | proof comment on the ticket | the developer's ship mark | after the gate verify, before Ready | the receipt on the first line | pictures attached, no comment | post again; the receipt finds them |
@@ -499,6 +499,7 @@ The PRD's list, plus:
 
 | Prior ADR | Superseded by | Reason |
 |-----------|---------------|--------|
+| ADR-0007, the block is a part of the committed config | design ADR-0009 of `docs/afk/afkv2` | the config is a local tool setting, and git ignores it |
 | none | — | the round 1 aspect card a-api read "the approval date picks the rules"; fork f-rules = b replaced it with the `> Rules: 2` header (design ADR-0003); no ADR held the first reading |
 
 ## §13 Open Questions

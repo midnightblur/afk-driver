@@ -10,7 +10,7 @@ afkv2 is the AFK 2.0 beta: a lighter rewrite of the AFK plugin that lets one dev
 | Requirement ADRs | adr/requirements/ | 7 records |
 | Prototype | PROTOTYPE.md | — |
 | SDD | SDD.md | draft |
-| Design ADRs | adr/design/ | 8 records |
+| Design ADRs | adr/design/ | 9 records |
 | Design brief | DESIGN-BRIEF.md | — |
 | Verification plan | VERIFICATION-PLAN.md | — |
 | Plan | plan-s1/PLAN.md … plan-s4/PLAN.md | 17 subtasks, cited, 4 plan folders (S1-S3 parallel, S4 dogfood run); live status in each PLAN.md |
