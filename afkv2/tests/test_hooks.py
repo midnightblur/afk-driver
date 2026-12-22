@@ -100,6 +100,28 @@ def test_hook_prints_only_the_prebuilt_file(tmp_path, hook, provider, expected, 
 
 
 @pytest.mark.parametrize("hook, provider, expected, event", CASES)
+def test_hook_prints_the_code_comment_rule_once_before_the_end_marker(tmp_path, hook, provider, expected, event):
+    printed = run_hook(hook, provider, tmp_path).stdout.decode("utf-8").replace("\r\n", "\n")
+    if expected == CLAUDE_SUBAGENT:
+        printed = json.loads(printed)["hookSpecificOutput"]["additionalContext"]
+    lines = printed.split("\n")
+    rules = [number for number, line in enumerate(lines) if line.split(":")[0] == "- Code comments"]
+    assert len(rules) == 1
+    for phrase in (
+        "most code needs none",
+        "only what the code does not show",
+        "its names leave open",
+        "cite no ticket, requirement, design or plan",
+        "give no history",
+        "instruct no agent",
+        "tests too",
+    ):
+        assert phrase in lines[rules[0]]
+    assert lines[-2].split(" ")[:2] == [plugin_check.MARKER, "end"]
+    assert rules[0] < len(lines) - 2
+
+
+@pytest.mark.parametrize("hook, provider, expected, event", CASES)
 def test_hook_writes_the_fired_record_for_its_provider(tmp_path, hook, provider, expected, event):
     run_hook(hook, provider, tmp_path)
     run_hook(hook, provider, tmp_path)

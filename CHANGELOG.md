@@ -12,6 +12,17 @@ release page.
 
 The 1.x history of the retired `afk` plugin is in `CHANGELOG.md` on the branch `v1`.
 
+## [2.1.0] - 2026-12-22
+
+### Added
+
+- Core behaviors: a rule for code comments. A comment says only what the code does not show,
+  stays briefer than the code, and cites no ticket, requirement, design or plan. It tells no
+  history and gives no instruction to an agent. The rule covers the comments an agent writes,
+  in tests too; it leaves older comments as they are.
+- `/afkv2:execute`: before the test report, the executor reads the comment lines that its
+  diff adds and corrects each one that breaks the rule.
+
 ## [2.0.1] - 2026-12-21
 
 ### Fixed
