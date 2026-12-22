@@ -14,7 +14,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import live_build  # noqa: E402
-from afkv2_config import Refusal  # noqa: E402
+from afkv2_config import Refusal, live_record  # noqa: E402
 
 TOOL = SCRIPTS / "live_build.py"
 PY = f'"{sys.executable}"'
@@ -98,8 +98,14 @@ def write_config(root, live, **extra):
     (root / ".afkv2" / "config.json").write_text(json.dumps(config), encoding="utf-8")
 
 
-def read_raw(root):
-    return json.loads((root / ".afkv2" / "config.json").read_text(encoding="utf-8"))
+def config_bytes(root):
+    return (root / ".afkv2" / "config.json").read_bytes()
+
+
+def proven(root):
+    """The block kept for the branch at `root`, or None."""
+    record = live_record(root)
+    return json.loads(record.read_text(encoding="utf-8")) if record.is_file() else None
 
 
 def server_block(root, port=None, status=200, **fields):
@@ -113,24 +119,47 @@ def server_pid(root):
     return int((root.parent / "server.pid").read_text())
 
 
-def test_prove_starts_waits_stops_and_writes_the_block(repo):
+def test_prove_starts_waits_stops_and_keeps_the_block_outside_the_checkout(repo):
     block = server_block(repo, needs=["API_TOKEN"])
     write_config(repo, block, tracker={"kind": "jira", "project": "ABC"})
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-a", "-m", "a config that git tracks")
+    before = config_bytes(repo)
     answer = live_build.prove(repo)
     assert answer["ok"] is True, answer
-    raw = read_raw(repo)
-    assert raw["tracker"] == {"kind": "jira", "project": "ABC"}
-    assert raw["live"] == {**block, "stop": None, "proven_at": date.today().isoformat(), "proven_head": git(repo, "rev-parse", "HEAD")}
-    assert answer["live"] == raw["live"]
+    assert proven(repo) == {**block, "stop": None, "proven_at": date.today().isoformat(), "proven_head": git(repo, "rev-parse", "HEAD")}
+    assert answer["live"] == proven(repo)
+    assert config_bytes(repo) == before and git(repo, "status", "--porcelain") == ""
     assert not alive(server_pid(repo))
     assert not answers(block["address"])
 
 
-def test_prove_takes_a_proposed_block_and_writes_it(repo):
-    block = server_block(repo)
-    answer = live_build.prove(repo, live=block)
-    assert answer["ok"] is True, answer
-    assert read_raw(repo)["live"]["start"] == block["start"]
+def test_each_branch_keeps_its_own_proof_and_the_build_starts_in_its_worktree(repo, monkeypatch):
+    started, trees = [], [repo.parent / "a", repo.parent / "b"]
+    monkeypatch.setattr(live_build, "_prove", lambda root, block: started.append(root))
+    for tree in trees:
+        git(repo, "worktree", "add", "-q", "-b", f"feat/{tree.name}", str(tree))
+        (tree / ".afkv2" / "config.json").unlink()
+        answer = live_build.prove(tree, live={"start": tree.name, "address": "http://127.0.0.1:9"})
+        assert answer["ok"] is True, answer
+    assert started == trees
+    assert [proven(tree)["start"] for tree in trees] == ["a", "b"]
+    assert proven(repo) is None
+
+
+def test_a_checkout_on_no_branch_refuses_before_the_build_starts(repo):
+    git(repo, "checkout", "-q", "--detach")
+    answer = live_build.prove(repo, live=server_block(repo))
+    assert answer["error"]["code"] == "no-branch"
+    assert not (repo.parent / "server.pid").exists()
+
+
+def test_a_block_proven_on_another_branch_does_not_start(repo, monkeypatch):
+    monkeypatch.setattr(live_build, "_prove", lambda root, block: None)
+    assert live_build.prove(repo, live=server_block(repo))["ok"] is True
+    git(repo, "checkout", "-q", "-b", "fix/other")
+    with pytest.raises(Refusal) as refused:
+        live_build.start_live(repo)
+    assert refused.value.code == "live-undefined"
 
 
 def test_any_http_answer_is_ready(repo):
@@ -140,17 +169,17 @@ def test_any_http_answer_is_ready(repo):
 
 def test_check_runs_the_proof_and_writes_nothing(repo):
     write_config(repo, server_block(repo))
-    before = (repo / ".afkv2" / "config.json").read_bytes()
+    before = config_bytes(repo)
     answer = live_build.check(repo)
     assert answer["ok"] is True, answer
-    assert (repo / ".afkv2" / "config.json").read_bytes() == before
+    assert config_bytes(repo) == before and proven(repo) is None
     assert not alive(server_pid(repo))
 
 
 def test_check_of_a_proposed_block_writes_nothing(repo):
-    before = (repo / ".afkv2" / "config.json").read_bytes()
+    before = config_bytes(repo)
     assert live_build.check(repo, live=server_block(repo))["ok"] is True
-    assert (repo / ".afkv2" / "config.json").read_bytes() == before
+    assert config_bytes(repo) == before and proven(repo) is None
 
 
 @pytest.mark.parametrize("verb", ["prove", "check"])
@@ -161,24 +190,22 @@ def test_a_missing_block_refuses_live_undefined(repo, verb):
 
 def test_a_start_that_exits_refuses_live_start_failed(repo):
     write_config(repo, {"start": f"{PY} -c \"print('boom'); raise SystemExit(3)\"", "address": f"http://127.0.0.1:{free_port()}/"})
-    before = read_raw(repo)
     answer = live_build.prove(repo)
     assert answer["error"]["code"] == "live-start-failed"
     assert "boom" in answer["error"]["reason"]
-    assert read_raw(repo) == before
+    assert proven(repo) is None
 
 
 def test_no_answer_in_time_refuses_live_no_answer_and_leaves_no_process(repo):
     pid_file = repo.parent / "sleeper.pid"
     sleeper = f"import os, time; open(r'{pid_file}', 'w').write(str(os.getpid())); time.sleep(120)"
     write_config(repo, {"start": f"{PY} -c \"{sleeper}\"", "address": f"http://127.0.0.1:{free_port()}/", "ready_seconds": 2})
-    before = read_raw(repo)
     started = time.monotonic()
     answer = live_build.prove(repo)
     assert answer["error"]["code"] == "live-no-answer"
     assert time.monotonic() - started < 30
     assert not alive(int(pid_file.read_text()))
-    assert read_raw(repo) == before
+    assert proven(repo) is None
 
 
 def test_a_stop_command_stops_the_build(repo):
@@ -187,17 +214,16 @@ def test_a_stop_command_stops_the_build(repo):
     write_config(repo, block)
     answer = live_build.prove(repo)
     assert answer["ok"] is True, answer
-    assert read_raw(repo)["live"]["stop"] == block["stop"]
+    assert proven(repo)["stop"] == block["stop"]
     assert (repo.parent / "server.pid.quit").exists()
     assert not alive(server_pid(repo))
 
 
 def test_a_failed_stop_refuses_live_stop_failed_and_leaves_no_process(repo):
     write_config(repo, server_block(repo, stop=f"{PY} -c \"raise SystemExit(4)\""))
-    before = read_raw(repo)
     answer = live_build.prove(repo)
     assert answer["error"]["code"] == "live-stop-failed"
-    assert read_raw(repo) == before
+    assert proven(repo) is None
     assert not alive(server_pid(repo))
 
 
@@ -205,9 +231,8 @@ def test_needs_values_are_never_written(repo, monkeypatch):
     monkeypatch.setenv("API_TOKEN", "s3cret-value")
     write_config(repo, server_block(repo, needs=["API_TOKEN"]))
     assert live_build.prove(repo)["ok"] is True
-    text = (repo / ".afkv2" / "config.json").read_text(encoding="utf-8")
-    assert "s3cret-value" not in text
-    assert read_raw(repo)["live"]["needs"] == ["API_TOKEN"]
+    assert "s3cret-value" not in live_record(repo).read_text(encoding="utf-8")
+    assert proven(repo)["needs"] == ["API_TOKEN"]
 
 
 def test_a_bad_proposed_block_is_refused(repo):
@@ -242,10 +267,10 @@ def test_command_prove_and_check(repo):
     write_config(repo, server_block(repo))
     code, answer = run_tool("check", cwd=repo)
     assert (code, answer["ok"]) == (0, True)
-    assert "proven_head" not in read_raw(repo)["live"]
+    assert proven(repo) is None
     code, answer = run_tool("prove", "--start", str(repo), cwd=repo.parent)
     assert (code, answer["ok"]) == (0, True)
-    assert read_raw(repo)["live"]["proven_head"] == git(repo, "rev-parse", "HEAD")
+    assert proven(repo)["proven_head"] == git(repo, "rev-parse", "HEAD")
 
 
 def test_command_takes_a_proposed_block(repo):
@@ -306,10 +331,12 @@ def test_a_hanging_stop_command_refuses_in_time_and_leaves_no_process(repo, monk
 
 def test_a_proposed_block_replaces_a_bad_stored_block(repo):
     write_config(repo, {"start": "serve", "address": "http://x", "ready_seconds": 0})
+    live_record(repo).parent.mkdir(parents=True)
+    live_record(repo).write_text("{not json", encoding="utf-8")
     block = server_block(repo)
     answer = live_build.prove(repo, live=block)
     assert answer["ok"] is True, answer
-    assert read_raw(repo)["live"]["start"] == block["start"]
+    assert proven(repo)["start"] == block["start"]
 
 
 def test_an_address_that_answers_before_the_start_refuses(repo):
@@ -329,24 +356,16 @@ def test_an_address_that_answers_before_the_start_refuses(repo):
         other.wait()
 
 
-def test_a_failed_config_write_refuses_and_leaves_no_temporary_file(repo, monkeypatch):
+def test_a_failed_write_of_the_proof_refuses_and_leaves_no_temporary_file(repo, monkeypatch):
     write_config(repo, server_block(repo))
-    before = read_raw(repo)
 
     def refuse(*args):
         raise PermissionError("locked")
 
     monkeypatch.setattr(live_build.os, "replace", refuse)
     answer = live_build.prove(repo)
-    assert answer["error"]["code"] == "config-write-failed"
-    assert read_raw(repo) == before
-    assert not (repo / ".afkv2" / "config.tmp").exists()
-
-
-def test_the_write_keeps_non_ascii_text(repo):
-    write_config(repo, server_block(repo), note="caf\u00e9")
-    assert live_build.prove(repo)["ok"] is True
-    assert "caf\u00e9" in (repo / ".afkv2" / "config.json").read_text(encoding="utf-8")
+    assert answer["error"]["code"] == "proof-write-failed"
+    assert list(live_record(repo).parent.iterdir()) == []
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the job object holds a detached process on Windows")
@@ -398,16 +417,15 @@ def test_a_redirect_is_an_answer(repo):
     assert answer["ok"] is True, answer
 
 
-def test_prove_outside_git_refuses_and_writes_nothing(tmp_path):
+def test_prove_outside_git_refuses_before_the_build_starts(tmp_path):
     root = tmp_path / "plain"
     root.mkdir()
     (root / "server.py").write_text(FAKE_SERVER, encoding="utf-8")
     write_config(root, server_block(root))
     (root / ".git").write_text("gitdir: nowhere", encoding="utf-8")
-    before = (root / ".afkv2" / "config.json").read_bytes()
     answer = live_build.prove(root)
-    assert answer["error"]["code"] == "git-failed"
-    assert (root / ".afkv2" / "config.json").read_bytes() == before
+    assert answer["error"]["code"] == "no-branch"
+    assert not (tmp_path / "server.pid").exists()
 
 
 def test_a_stop_command_that_stops_nothing_refuses(repo, monkeypatch):
