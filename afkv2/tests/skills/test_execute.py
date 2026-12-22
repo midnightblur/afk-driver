@@ -694,6 +694,14 @@ def test_after_three_rulings_on_a_subtask_the_next_call_parks(run):
     assert answer["ruled"] is False and "rulings" in run.status_of("0001-a")
 
 
+def test_the_execute_skill_checks_its_added_comments_by_the_core_rule_before_the_report():
+    execute = (AFKV2 / "skills" / "execute" / "SKILL.md").read_text(encoding="utf-8")
+    core = (AFKV2 / "core" / "CORE-BEHAVIORS.md").read_text(encoding="utf-8")
+    pointer = '"Code comments" in the core behaviors'
+    assert "- Code comments:" in core
+    assert 0 < execute.index(pointer) < execute.index("Run `run` of `subtask_report.py`")
+
+
 def test_the_execute_skill_stops_on_a_plan_call_and_only_autopilot_rules():
     execute = (AFKV2 / "skills" / "execute" / "SKILL.md").read_text(encoding="utf-8")
     autopilot = (AFKV2 / "skills" / "autopilot" / "SKILL.md").read_text(encoding="utf-8")
