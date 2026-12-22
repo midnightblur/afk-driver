@@ -1,7 +1,7 @@
 """The disk side of propose-verification, from the repository root (SDD §8 row "propose-verification files").
 
-`verification_files.py start --ticket KEY [--target REF]`: the session paths, and the live state of the repository
-  config: {block, proven_here}. Refuses `missing-input` naming the writer of a missing PRD, SDD or grill log.
+`verification_files.py start --ticket KEY [--target REF]`: the session paths, and the live state of the branch:
+  {block, proven_here, draft}. Refuses `missing-input` naming the writer of a missing PRD, SDD or grill log.
   `prototype` and `prototype_exists`: PROTOTYPE.md, an optional input kept out of `WRITERS`; a missing one is no refusal.
   `prototype_exists` is true only when the INDEX.md `Prototype` row says `chosen`; an unsettled file counts as absent.
   The newest session with a page document and no `written` row resumes.
@@ -15,8 +15,7 @@
 
 `--target` names the branch the feature merges into; by default the first of origin/HEAD, origin/main,
 origin/master, main and master that exists. A commit of this feature is HEAD, or a commit of HEAD that the target
-does not hold. A proof at the branch point counts only when the first commit of the feature wrote it, or the feature
-has no commit yet (decision D-15).
+does not hold.
 `read_verification(path)` reads every section of VERIFICATION.md; `read_rows(path)` reads only the plan rows.
 """
 
@@ -119,16 +118,6 @@ def _feature_commits(repo_root, ref):
     return {head, *listed.split()}
 
 
-def _proven_head_at(repo_root, commit):
-    """The proven_head of the live block in the config that `commit` holds, or None."""
-    text = _git(repo_root, "show", f"{commit}:{afkv2_config.CONFIG_DIR}/{afkv2_config.CONFIG_FILE}")
-    try:
-        live = json.loads(text).get("live") if text else None
-    except (ValueError, AttributeError):
-        return None
-    return live.get("proven_head") if isinstance(live, dict) else None
-
-
 def _config(repo_root):
     config = afkv2_config.read_config(repo_root, with_frontends=False)
     if not config["ok"]:
@@ -137,22 +126,15 @@ def _config(repo_root):
 
 
 def live_state(repo_root, target=None):
-    """{block, proven_here}: the config holds a live block, and its proof ran at a commit of this feature. A proof at
-    the branch point counts when the first commit of the feature's first-parent line wrote it (decision D-15)."""
+    """{block, proven_here, draft}: the branch has a live block, and its proof ran at a commit of this feature. With no
+    block, `draft` is the one proven last on another branch, or None."""
     live = _config(repo_root).get("live")
     if live is None:
-        return {"block": False, "proven_here": False}
-    head = live.get("proven_head")
+        return {"block": False, "proven_here": False, "draft": afkv2_config.live_draft(Path(repo_root))}
+    head = live["proven_head"]
     full = _git(repo_root, "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}") if head else None
-    if full is None:
-        return {"block": True, "proven_here": False}
-    ref = _target_ref(repo_root, target)
-    if full in _feature_commits(repo_root, ref):
-        return {"block": True, "proven_here": True}
-    own = (_git(repo_root, "rev-list", "--reverse", "--first-parent", f"{ref}..HEAD") or "").split()
-    first = own[0] if own else None
-    return {"block": True, "proven_here": first is not None and _git(repo_root, "rev-parse", f"{first}^") == full
-            and _proven_head_at(repo_root, first) == head}
+    return {"block": True, "draft": None,
+            "proven_here": full is not None and full in _feature_commits(repo_root, _target_ref(repo_root, target))}
 
 
 # --- start and sync -----------------------------------------------------------------------------------------------
@@ -505,8 +487,8 @@ def _check_integrations(sdd, boundaries, rows):
 def _app_line(app, doc, repo_root, target):
     if app == "config":
         if not live_state(repo_root, target)["proven_here"]:
-            raise Refusal("live-unproven", "the live block of the repository config was not proven at a commit of "
-                                           "this feature: run live_build.py prove, and commit the config")
+            raise Refusal("live-unproven", "the live block of the branch was not proven at a commit of this feature: "
+                                           "run live_build.py prove")
         live = _config(repo_root)["live"]
         return f"config · proven at {live['proven_head']} on {live['proven_at']}"
     if isinstance(app, dict) and set(app) == {"none"} and _text(app["none"]):

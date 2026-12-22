@@ -76,11 +76,16 @@ def repo(tmp_path):
     return root
 
 
+def live_block(proven_head):
+    return {"start": "python -m http.server 4999", "address": "http://127.0.0.1:4999", "ready_seconds": 30,
+            "stop": None, "needs": [], "proven_at": "2026-11-11", "proven_head": proven_head}
+
+
 def set_live(repo, proven_head):
-    config = json.loads((repo / ".afkv2" / "config.json").read_text(encoding="utf-8"))
-    config["live"] = {"start": "python -m http.server 4999", "address": "http://127.0.0.1:4999", "ready_seconds": 30,
-                      "stop": None, "needs": [], "proven_at": "2026-11-11", "proven_head": proven_head}
-    (repo / ".afkv2" / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    """The proof of the branch, as `live_build.py prove` keeps it."""
+    record = vf.afkv2_config.live_record(Path(repo))
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(live_block(proven_head)), encoding="utf-8")
 
 
 def row(rid, criteria, level, **extra):
@@ -295,6 +300,22 @@ def test_a_block_proven_at_a_commit_outside_the_branch_refuses(repo):
     refused("live-unproven", repo, plan())
 
 
+def test_a_block_that_the_config_still_holds_counts_when_its_proof_ran_on_the_feature(repo):
+    config = repo / ".afkv2" / "config.json"
+    for proven_head, proven_here in ((git(repo, "rev-parse", "HEAD"), True), (repo.old_head, False)):
+        config.write_text(json.dumps({"spec_folder": "docs", "live": live_block(proven_head)}), encoding="utf-8")
+        assert vf.live_state(repo, "main") == {"block": True, "proven_here": proven_here, "draft": None}
+
+
+def test_the_block_of_another_branch_is_a_draft_and_no_proof(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    git(repo, "checkout", "-q", "-b", "feat/next")
+    state = vf.live_state(repo, "main")
+    assert (state["block"], state["proven_here"]) == (False, False)
+    assert state["draft"] == {name: value for name, value in live_block(None).items() if not name.startswith("proven")}
+    refused("live-unproven", repo, plan())
+
+
 def test_app_none_needs_the_developers_mark(repo):
     payload = plan(app={"none": "c-none"})
     refused("live-unproven", repo, payload, doc_with("c-none", state="open"))
@@ -324,12 +345,12 @@ def test_start_answers_the_session_paths_and_the_live_state(repo, monkeypatch):
     assert Path(answer["verification"]) == spec / "VERIFICATION.md" and answer["verification_exists"] is False
     assert Path(answer["doc"]).parent == spec / "pages"
     assert Path(answer["doc"]).name == f"propose-verification-{answer['session']}.json"
-    assert answer["resume"] is False and answer["live"] == {"block": False, "proven_here": False}
+    assert answer["resume"] is False and answer["live"] == {"block": False, "proven_here": False, "draft": None}
     assert "## Verification plan" in (spec / "GRILL-LOG.md").read_text(encoding="utf-8")
     set_live(repo, git(repo, "rev-parse", "HEAD"))
-    assert vf.start(["--ticket", TICKET, "--target", "main"])["live"] == {"block": True, "proven_here": True}
+    assert vf.start(["--ticket", TICKET, "--target", "main"])["live"] == {"block": True, "proven_here": True, "draft": None}
     set_live(repo, repo.old_head)
-    assert vf.start(["--ticket", TICKET, "--target", "main"])["live"] == {"block": True, "proven_here": False}
+    assert vf.start(["--ticket", TICKET, "--target", "main"])["live"] == {"block": True, "proven_here": False, "draft": None}
 
 
 def test_start_resumes_an_open_session_and_not_a_written_one(repo, monkeypatch):
@@ -510,19 +531,13 @@ def test_a_story_number_is_text(repo):
     assert vf.read_rows(repo / "docs" / TICKET / "VERIFICATION.md")[0]["story"] == "1"
 
 
-def test_a_block_proven_at_the_branch_point_passes_once_the_feature_wrote_it(repo):
-    config = (repo / ".afkv2" / "config.json").read_text(encoding="utf-8")
+def test_a_proof_from_before_the_first_commit_of_the_feature_runs_again_after_it(repo):
     git(repo, "checkout", "-q", "-b", "feat/fresh", "main")
-    (repo / ".afkv2").mkdir(exist_ok=True)
-    (repo / ".afkv2" / "config.json").write_text(config, encoding="utf-8")
+    (repo / ".afkv2").mkdir()
+    (repo / ".afkv2" / "config.json").write_text(json.dumps({"spec_folder": "docs"}), encoding="utf-8")
     set_live(repo, git(repo, "rev-parse", "HEAD"))
-    assert vf.live_state(repo, "main") == {"block": True, "proven_here": True}
-    git(repo, "add", ".afkv2/config.json")
-    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "live block")
-    assert vf.live_state(repo, "main") == {"block": True, "proven_here": True}
-    git(repo, "checkout", "-q", "main")
-    git(repo, "merge", "-q", "--ff-only", "feat/fresh")
-    git(repo, "checkout", "-q", "-b", "feat/next")
+    assert vf.live_state(repo, "main")["proven_here"] is True
+    commit(repo, "first.txt")
     assert vf.live_state(repo, "main")["proven_here"] is False
 
 
@@ -547,19 +562,13 @@ def test_read_verification_reads_every_section(repo):
 
 # --- review round 2 ------------------------------------------------------------------------------------------------
 
-def test_a_branch_point_proof_still_counts_after_the_target_is_merged_in(repo):
-    config = (repo / ".afkv2" / "config.json").read_text(encoding="utf-8")
-    git(repo, "checkout", "-q", "-b", "feat/fresh", "main")
-    (repo / ".afkv2").mkdir(exist_ok=True)
-    (repo / ".afkv2" / "config.json").write_text(config, encoding="utf-8")
+def test_a_proof_on_the_feature_still_counts_after_the_target_is_merged_in(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
-    git(repo, "add", ".afkv2/config.json")
-    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "live block")
     git(repo, "checkout", "-q", "main")
     commit(repo, "later-on-main.txt")
-    git(repo, "checkout", "-q", "feat/fresh")
+    git(repo, "checkout", "-q", "feat/x")
     git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "main")
-    assert vf.live_state(repo, "main") == {"block": True, "proven_here": True}
+    assert vf.live_state(repo, "main")["proven_here"] is True
 
 
 def test_an_index_with_no_table_refuses_before_any_write(repo):
