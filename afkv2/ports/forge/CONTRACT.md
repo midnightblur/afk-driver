@@ -22,6 +22,7 @@ Every payload can hold `forge` (`github` or `gitlab`) and `repo`. Without `forge
 | `ci-status` | `id` | `status, url` |
 | `ci-wait` | `id`; optional `budget` (default 5400 s), `interval` (default 180 s) | `status, elapsed, id` |
 | `change-list` | `branch` | `changes[id, url, state, head_sha, target], count`: every change whose source is that branch in this repository, newest first. A change from a fork is left out. One page of 100 is read: a full page refuses `too-many` |
+| `job-view` | `id, job` (1 exact name, or a list of names); optional `budget` (default 0 s: read once), `interval` (default 180 s) | `id, head_sha, jobs[name, state, url], count`: 1 entry per name, in the order asked. With a budget also `elapsed`, and `reason` when it ended before each job was final |
 
 `state` is `opened`, `merged` or `closed`; a GitLab `locked` change reads `opened`. `status` is one of these words on both forges: `success`, `failed`, `canceled`, `running`, or an empty string when the change has no checks. A status that is not final, and a pipeline or check that waits for a human (GitLab `manual`, GitHub `ACTION_REQUIRED`), reads `running`. A skipped run reads `success`. A check with an error or a stale result reads `failed`.
 
@@ -32,6 +33,23 @@ A position the forge rejects: with `require_inline`, the verb refuses `position-
 ## `ci-wait`
 
 `ci-wait` exits 0 for every status it can read, `failed` and `canceled` too. The caller routes on `status`. It reads at least once, and once more when the budget ends. After a last read that gives a status that is not final, `status` is `running` and `reason` says so: the checks keep running. 3 reads in a row with no status, or a budget that ends with no read that gave a status, refuse with `unreadable`, which is no verdict on the change.
+
+## `job-view`
+
+It reads all jobs of the head commit. When a name has several runs, the newest decides. `state` is 1 of 6 words:
+
+| State | GitLab job | GitHub check run |
+|-------|------------|------------------|
+| success | `success` | completed with `success` |
+| failed | `failed` | completed with `failure`, `timed_out`, `stale` or `startup_failure` |
+| canceled | `canceled` | completed with `cancelled` |
+| not-started | `manual`, `skipped` | completed with `skipped` or `neutral` |
+| running | every other status; every job while the pipeline is of an older commit | every status that is not `completed`; `action_required` |
+| missing | no job of that name, or no pipeline | no run of that name. A job that nobody started leaves no run |
+
+`url` is the page of the job. For a job with no run it is the page that lists the jobs.
+
+With a budget, it waits until each named job is `success`, `failed` or `canceled`. The budget and the failed reads count as in `ci-wait`.
 
 ## Error codes
 

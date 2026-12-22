@@ -392,6 +392,33 @@ def ci_wait(payload):
     return common.ci_wait(payload, lambda change: _ci_word(_view(change, payload)))
 
 
+_JOB_STATES = {"success": "success", "failed": "failed", "canceled": "canceled", "manual": "not-started", "skipped": "not-started"}
+
+
+def _pipeline_project(pipeline, payload):
+    """The pipeline of a change from a fork can run in the fork: only that project knows its jobs."""
+    return pipeline.get("project_id") or _project(payload)
+
+
+def _jobs(data, payload):
+    pipeline = _pipeline(data)
+    head = data.get("sha") or (data.get("diff_refs") or {}).get("head_sha")
+    if not head:
+        raise Refusal("bad-answer", "glab mr view named no head commit")
+    if not pipeline.get("id"):
+        return common.JobList(head, [], f"{data['web_url']}/pipelines" if data.get("web_url") else "")
+    url = pipeline.get("web_url") or ""
+    if _of_another_commit(pipeline, data):
+        return common.JobList(head, [], url, absent="running")
+    path = f"projects/{_pipeline_project(pipeline, payload)}/pipelines/{pipeline['id']}/jobs?per_page=100"
+    items = shell.as_items(shell.json_answer("glab", ["api", "--paginate", path]))
+    return common.JobList(head, common.job_runs(items, lambda job: _JOB_STATES.get(job.get("status"), "running"), "web_url"), url)
+
+
+def job_view(payload):
+    return common.job_view(payload, lambda change: _jobs(_view(change, payload), payload))
+
+
 VERBS = {
     "auth-status": auth_status,
     "change-view": change_view,
@@ -405,4 +432,5 @@ VERBS = {
     "ci-status": ci_status,
     "ci-wait": ci_wait,
     "change-list": change_list,
+    "job-view": job_view,
 }

@@ -319,6 +319,33 @@ def ci_wait(payload):
     return common.ci_wait(payload, lambda change: _rollup(_view(change, payload, "statusCheckRollup")))
 
 
+_CONCLUSIONS = {"success": "success", "failure": "failed", "timed_out": "failed", "stale": "failed", "startup_failure": "failed",
+                "cancelled": "canceled", "skipped": "not-started", "neutral": "not-started"}
+
+
+def _check_state(check):
+    return _CONCLUSIONS.get(check.get("conclusion"), "running") if check.get("status") == "completed" else "running"
+
+
+def _jobs(change, payload):
+    """`filter=all`: the default filter picks a run by its completion time, which a run in progress does not have."""
+    data = _view(change, payload, "url,headRefOid")
+    head = data.get("headRefOid")
+    if not head:
+        raise Refusal("bad-answer", f"gh pr view named no head commit for {change}")
+    path = f"repos/{_repo(payload)}/commits/{head}/check-runs?per_page=100&filter=all"
+    checks = []
+    for page in shell.as_items(shell.json_answer("gh", ["api", "--paginate", path])):
+        if not isinstance(page, dict) or not isinstance(page.get("check_runs"), list):
+            raise Refusal("bad-answer", "the check runs answer holds no list of runs")
+        checks += page["check_runs"]
+    return common.JobList(head, common.job_runs(checks, _check_state, "html_url"), f"{data['url']}/checks" if data.get("url") else "")
+
+
+def job_view(payload):
+    return common.job_view(payload, lambda change: _jobs(change, payload))
+
+
 VERBS = {
     "auth-status": auth_status,
     "change-view": change_view,
@@ -332,4 +359,5 @@ VERBS = {
     "ci-status": ci_status,
     "ci-wait": ci_wait,
     "change-list": change_list,
+    "job-view": job_view,
 }

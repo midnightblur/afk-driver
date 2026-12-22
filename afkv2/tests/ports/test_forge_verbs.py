@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -61,7 +62,8 @@ def test_every_forge_answers_the_same_verb_set():
     from forge import github, gitlab
     assert set(github.VERBS) == set(gitlab.VERBS) == {
         "auth-status", "change-view", "change-diff", "change-create-draft", "change-update-body",
-        "change-ready", "change-comment", "note-list", "thread-list", "ci-status", "ci-wait", "change-list"}
+        "change-ready", "change-comment", "note-list", "thread-list", "ci-status", "ci-wait", "change-list",
+        "job-view"}
 
 
 @pytest.mark.parametrize("verb", ["change-fetch", "change-state", "change-reviewers", "change-close",
@@ -1393,3 +1395,226 @@ def test_change_list_forge_failure_is_the_port_code(capsys, tools, kind):
     tools.on(TOOL[kind], *CHANGE_LIST[kind], answer=(1, "", "HTTP 401: Bad credentials"))
     assert refused(capsys, kind, "change-list", branch="feat/x")["code"] == "auth"
 
+
+HAND_BUILT = Path(__file__).parent / "hand_built"
+CHANGE_7 = {"gitlab": "https://gitlab.example/x/y/-/merge_requests/7", "github": "https://github.example/x/y/pull/7"}
+NO_JOB_URL = {"gitlab": "https://gitlab.example/x/y/-/pipelines/50", "github": "https://github.example/x/y/pull/7/checks"}
+GITLAB_STATES = {
+    "success": "success", "failed": "failed", "canceled": "canceled", "manual": "not-started", "skipped": "not-started",
+    "created": "running", "pending": "running", "preparing": "running", "running": "running", "scheduled": "running",
+    "waiting_for_resource": "running", "waiting_for_callback": "running", "canceling": "running", "a_new_word": "running",
+}
+GITHUB_STATES = {
+    "completed success": "success", "completed failure": "failed", "completed timed_out": "failed", "completed stale": "failed",
+    "completed startup_failure": "failed", "completed cancelled": "canceled", "completed skipped": "not-started",
+    "completed neutral": "not-started", "completed action_required": "running", "completed a_new_word": "running",
+    "queued": "running", "in_progress": "running", "waiting": "running", "requested": "running", "pending": "running",
+}
+RAW_STATES = {"gitlab": GITLAB_STATES, "github": GITHUB_STATES}
+RAW_WORD = {"gitlab": {"success": "success", "failed": "failed", "canceled": "canceled", "not-started": "manual", "running": "running"},
+            "github": {"success": "completed success", "failed": "completed failure", "canceled": "completed cancelled",
+                       "not-started": "completed skipped", "running": "in_progress"}}
+
+
+def saved(name):
+    return json.loads((HAND_BUILT / name).read_text(encoding="utf-8"))
+
+
+def write_proof(name, value):
+    folder = os.environ.get("AFKV2_EVIDENCE")
+    if folder:
+        Path(folder, name).write_text(json.dumps(value, indent=1), encoding="utf-8")
+
+
+def job_url(kind, ident):
+    return f"https://{kind}.example/x/y/jobs/{ident}"
+
+
+def forge_job(kind, ident, name, raw):
+    if kind == "gitlab":
+        return {"id": ident, "name": name, "status": raw, "web_url": job_url(kind, ident)}
+    status, _, conclusion = raw.partition(" ")
+    return {"id": ident, "name": name, "status": status, "conclusion": conclusion or None, "html_url": job_url(kind, ident)}
+
+
+def as_pages(kind, pages):
+    """The stdout of a paginated call: 1 JSON document per page."""
+    total = sum(len(page) for page in pages)
+    return "\n".join(json.dumps(page if kind == "gitlab" else {"total_count": total, "check_runs": page}) for page in pages)
+
+
+JOBS_CALL = {"gitlab": ("api", "--paginate", "projects/9/pipelines/50/jobs?per_page=100"),
+             "github": ("api", "--paginate", "repos/x/y/commits/a1/check-runs?per_page=100&filter=all")}
+
+
+def change_with_jobs(tools, kind, *pages, **view):
+    """An open Draft change at commit a1 whose job list holds `pages`, each a list of (id, name, raw state)."""
+    if kind == "gitlab":
+        tools.on("glab", "mr", "view", answer={
+            "iid": 7, "web_url": CHANGE_7[kind], "sha": "a1", "state": "opened", "draft": True,
+            "head_pipeline": {"id": 50, "project_id": 9, "sha": "a1", "status": "success", "web_url": NO_JOB_URL[kind]}, **view})
+    else:
+        tools.on("gh", "repo", "view", answer={"nameWithOwner": "x/y"})
+        tools.on("gh", "pr", "view", answer={"number": 7, "url": CHANGE_7[kind], "headRefOid": "a1", "state": "OPEN", "isDraft": True, **view})
+    tools.on(TOOL[kind], *JOBS_CALL[kind], answer=as_pages(kind, [[forge_job(kind, *job) for job in page] for page in pages]))
+
+
+def writes(tools):
+    return [args for _, args, _ in tools.calls if "-X" in args or args[:2] in (["mr", "update"], ["pr", "ready"], ["workflow", "run"], ["run", "rerun"])]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_reads_each_raw_state_as_one_word(capsys, tools, kind):
+    raw = RAW_STATES[kind]
+    change_with_jobs(tools, kind, [(number, word, word) for number, word in enumerate(raw, start=1)])
+    answer = good(capsys, kind, "job-view", id="7", job=list(raw))
+    assert {job["name"]: job["state"] for job in answer["jobs"]} == raw
+
+
+def test_job_view_gives_the_same_keys_on_both_forges(capsys, tools):
+    asked = {"id": "7", "job": ["on page 2", "full-build", "nobody"]}
+    answers, proof = {}, []
+    for kind in KINDS:
+        word = RAW_WORD[kind]
+        pages = [[(12, "full-build", word["failed"]), (11, "lint", word["success"])],
+                 [(3, "full-build", word["success"]), (2, "on page 2", word["not-started"])]]
+        change_with_jobs(tools, kind, *pages)
+        answers[kind] = good(capsys, kind, "job-view", **asked)
+        proof.append({"forge": kind, "request": asked, "jobs on the forge, per page [id, name, raw state]": pages, "answer": answers[kind]})
+        assert answers[kind] == {"ok": True, "id": "7", "head_sha": "a1", "count": 3, "jobs": [
+            {"name": "on page 2", "state": "not-started", "url": job_url(kind, 2)},
+            {"name": "full-build", "state": "failed", "url": job_url(kind, 12)},
+            {"name": "nobody", "state": "missing", "url": NO_JOB_URL[kind]}]}
+        assert len(tools.calls_to(TOOL[kind], "api")) == 1 and not writes(tools)
+    write_proof("job-view.json", proof)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_the_newest_run_decides_in_any_order(capsys, tools, kind):
+    word = RAW_WORD[kind]
+    change_with_jobs(tools, kind, [(3, "full-build", word["success"])], [(12, "full-build", word["running"]), (4, "full-build", word["failed"])])
+    assert good(capsys, kind, "job-view", id="7", job="full-build")["jobs"] == [
+        {"name": "full-build", "state": "running", "url": job_url(kind, 12)}]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_takes_a_name_exactly_and_once(capsys, tools, kind):
+    change_with_jobs(tools, kind, [(1, "Full-Build", RAW_WORD[kind]["success"])])
+    answer = good(capsys, kind, "job-view", id="7", job=["full-build", "Full-Build", "full-build"])
+    assert [(job["name"], job["state"]) for job in answer["jobs"]] == [("full-build", "missing"), ("Full-Build", "success")]
+
+
+def test_job_view_reads_the_recorded_gitlab_answer_of_a_fork(capsys, tools):
+    recorded = saved("forge-jobs-recorded.json")["gitlab"]
+    pipeline = recorded["merge_request"]["head_pipeline"]
+    tools.on("glab", "mr", "view", answer=recorded["merge_request"])
+    tools.on("glab", "api", "--paginate", f"projects/{pipeline['project_id']}/pipelines/{pipeline['id']}/jobs?per_page=100",
+             answer="\n".join(json.dumps(page) for page in recorded["job_pages"]))
+    answer = good(capsys, "gitlab", "job-view", id="4829", job=["govulncheck", "lint", "tests:unit"], repo="gitlab-org/cli")
+    assert [job["state"] for job in answer["jobs"]] == ["not-started", "failed", "success"]
+    assert answer["head_sha"] == recorded["merge_request"]["sha"] and answer["jobs"][0]["url"].endswith("/-/jobs/19230591511")
+
+
+def test_job_view_reads_the_recorded_github_answer(capsys, tools):
+    recorded = saved("forge-jobs-recorded.json")["github"]
+    tools.on("gh", "pr", "view", answer={"number": 233, "url": "u", "headRefOid": recorded["head_sha"]})
+    tools.on("gh", "api", "--paginate", f"repos/x/y/commits/{recorded['head_sha']}/check-runs?per_page=100&filter=all",
+             answer="".join(json.dumps(page) for page in recorded["check_run_pages"]))
+    answer = good(capsys, "github", "job-view", id="233", job=["afkv2 (engine)", "afkv2 (skills-run)"], repo="x/y")
+    assert [job["state"] for job in answer["jobs"]] == ["success", "success"] and answer["jobs"][0]["url"].endswith("/job/157822618135")
+
+
+def test_gitlab_job_view_reads_running_while_the_pipeline_is_of_an_older_commit(capsys, tools):
+    change_with_jobs(tools, "gitlab", [(1, "full-build", "success")], sha="a2")
+    answer = good(capsys, "gitlab", "job-view", id="7", job="full-build")
+    assert answer["head_sha"] == "a2" and answer["jobs"] == [{"name": "full-build", "state": "running", "url": NO_JOB_URL["gitlab"]}]
+
+
+def test_gitlab_job_view_with_no_pipeline_reads_missing(capsys, tools):
+    change_with_jobs(tools, "gitlab", [], head_pipeline=None)
+    assert good(capsys, "gitlab", "job-view", id="7", job="full-build")["jobs"] == [
+        {"name": "full-build", "state": "missing", "url": CHANGE_7["gitlab"] + "/pipelines"}]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("fields", [
+    {}, {"job": ""}, {"job": "  "}, {"job": []}, {"job": ["a", " "]}, {"job": ["a", 1]}, {"job": {"a": 1}}, {"job": 7},
+    {"job": "a", "budget": "soon"}, {"job": "a", "budget": -1}, {"job": "a", "budget": True}, {"job": "a", "budget": 1.5},
+    {"job": "a", "interval": 0}, {"job": "a", "interval": [1]}, {"job": "a", "wait": 1}])
+def test_job_view_a_bad_request_is_bad_payload_and_reads_nothing(capsys, tools, kind, fields):
+    code, answer = call(capsys, kind, "job-view", id="7", **fields)
+    assert code == 2 and answer["error"]["code"] == "bad-payload" and tools.calls == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_a_failed_read_with_no_budget_gives_the_code_of_the_port(capsys, tools, no_sleep, kind):
+    change_with_jobs(tools, kind, [])
+    tools.on(TOOL[kind], *JOBS_CALL[kind], answer=(1, "", f"{TOOL[kind]}: HTTP 403"))
+    assert refused(capsys, kind, "job-view", id="7", job="a")["code"] == "forbidden"
+    assert no_sleep == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("text", ["7", '{"message": "x"}', '[{"name": "a"}]', '{"check_runs": [1]}'])
+def test_job_view_a_job_list_of_another_shape_is_a_bad_answer(capsys, tools, kind, text):
+    change_with_jobs(tools, kind, [])
+    tools.on(TOOL[kind], *JOBS_CALL[kind], answer=text)
+    assert refused(capsys, kind, "job-view", id="7", job="a")["code"] == "bad-answer"
+
+
+def jobs_over_time(tools, kind, *reads):
+    """The job list per read: a raw word for the job `a`, None for no job, or a (exit, stdout, stderr) failure."""
+    change_with_jobs(tools, kind, [])
+    left = iter(reads)
+
+    def answer(*_):
+        read = next(left)
+        if isinstance(read, tuple):
+            return read
+        return as_pages(kind, [[forge_job(kind, 1, "a", RAW_WORD[kind][read])] if read else []])
+    tools.on(TOOL[kind], *JOBS_CALL[kind], answer=answer)
+
+
+BOOM = (1, "", "boom")
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("last", ["success", "failed", "canceled"])
+def test_job_view_with_a_budget_waits_for_the_final_state(capsys, tools, no_sleep, kind, last):
+    jobs_over_time(tools, kind, None, "not-started", "running", last)
+    answer = good(capsys, kind, "job-view", id="7", job="a", budget=1000)
+    assert answer["jobs"][0]["state"] == last and answer["elapsed"] == 540 and no_sleep == [180] * 3 and "reason" not in answer
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_waits_until_each_named_job_is_final(capsys, tools, no_sleep, kind):
+    word = RAW_WORD[kind]
+    change_with_jobs(tools, kind, [(1, "a", word["success"]), (2, "b", word["running"])])
+    answer = good(capsys, kind, "job-view", id="7", job=["a", "b"], budget=3, interval=2)
+    assert [job["state"] for job in answer["jobs"]] == ["success", "running"]
+    assert answer["elapsed"] == 3 and "budget" in answer["reason"] and no_sleep == [2, 1]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_ends_the_wait_after_3_failed_reads_in_a_row(capsys, tools, no_sleep, kind):
+    jobs_over_time(tools, kind, BOOM, BOOM, "running", BOOM, BOOM, BOOM)
+    error = refused(capsys, kind, "job-view", id="7", job="a", budget=1000, interval=1)
+    assert error["code"] == "unreadable" and error["elapsed"] == 5 and "boom" in error["reason"]
+
+
+def test_job_view_a_failed_last_read_keeps_the_last_readable_answer(capsys, tools, no_sleep):
+    jobs_over_time(tools, "gitlab", "running", BOOM)
+    answer = good(capsys, "gitlab", "job-view", id="7", job="a", budget=1, interval=1)
+    assert answer["jobs"][0]["state"] == "running" and "budget" in answer["reason"]
+
+
+def test_job_view_a_budget_with_no_readable_answer_is_unreadable(capsys, tools, no_sleep):
+    jobs_over_time(tools, "gitlab", BOOM, BOOM)
+    assert refused(capsys, "gitlab", "job-view", id="7", job="a", budget=1, interval=1)["code"] == "unreadable"
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_job_view_with_no_budget_reads_once(capsys, tools, no_sleep, kind):
+    jobs_over_time(tools, kind, "running")
+    answer = good(capsys, kind, "job-view", id="7", job="a")
+    assert "elapsed" not in answer and "reason" not in answer and no_sleep == []

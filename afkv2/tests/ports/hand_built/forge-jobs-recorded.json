@@ -1,0 +1,177 @@
+{
+ "_source": "recorded 2026-12-22 by read-only calls, with the fields the port does not read removed: glab 1.89.0 on the public merge request gitlab-org/cli!4829, whose source is a fork; gh 2.103.3 on a public commit of midnightblur/afk-driver, 2 check runs per page",
+ "gitlab": {
+  "merge_request": {
+   "iid": 4829,
+   "state": "opened",
+   "draft": false,
+   "title": "fix(auth): serialize cross-process OAuth token refreshes",
+   "sha": "ce3ba5fe54d16abb8edbdd60e593416ab13ff7bb",
+   "web_url": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4829",
+   "source_project_id": 45049979,
+   "target_project_id": 34675721,
+   "head_pipeline": {
+    "id": 3235216458,
+    "project_id": 45049979,
+    "status": "failed",
+    "ref": "fix/8897-oauth-adopt-timeout",
+    "sha": "ce3ba5fe54d16abb8edbdd60e593416ab13ff7bb",
+    "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/pipelines/3235216458"
+   }
+  },
+  "job_pages": [
+   [
+    {
+     "id": 19230591523,
+     "name": "tests:coverage",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591523"
+    },
+    {
+     "id": 19230591522,
+     "name": "tests:integration",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591522"
+    },
+    {
+     "id": 19230591521,
+     "name": "tests:unit",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591521"
+    },
+    {
+     "id": 19230591520,
+     "name": "lint",
+     "status": "failed",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591520"
+    },
+    {
+     "id": 19230591519,
+     "name": "lint:comments",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591519"
+    }
+   ],
+   [
+    {
+     "id": 19230591518,
+     "name": "docs hugo_build",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591518"
+    },
+    {
+     "id": 19230591517,
+     "name": "check_docs_markdown",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591517"
+    },
+    {
+     "id": 19230591516,
+     "name": "check_docs_update",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591516"
+    },
+    {
+     "id": 19230591515,
+     "name": "check_args",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591515"
+    },
+    {
+     "id": 19230591514,
+     "name": "check_embed",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591514"
+    }
+   ],
+   [
+    {
+     "id": 19230591513,
+     "name": "lint_commit",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591513"
+    },
+    {
+     "id": 19230591512,
+     "name": "check_go_generated_code",
+     "status": "success",
+     "allow_failure": false,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591512"
+    },
+    {
+     "id": 19230591511,
+     "name": "govulncheck",
+     "status": "manual",
+     "allow_failure": true,
+     "web_url": "https://gitlab.com/gitlab-community/gitlab-org/cli/-/jobs/19230591511"
+    }
+   ]
+  ]
+ },
+ "github": {
+  "head_sha": "48ea62d9ac43a4d90dec5da7dcd4dfd01bbfe1c2",
+  "check_run_pages": [
+   {
+    "total_count": 4,
+    "check_runs": [
+     {
+      "id": 157822619226,
+      "name": "afkv2 (skills-run)",
+      "head_sha": "48ea62d9ac43a4d90dec5da7dcd4dfd01bbfe1c2",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-22T16:23:30Z",
+      "completed_at": "2026-12-22T16:33:49Z",
+      "html_url": "https://github.com/midnightblur/afk-driver/actions/runs/51108610530/job/157822619226"
+     },
+     {
+      "id": 157822619165,
+      "name": "afkv2 (skills-design)",
+      "head_sha": "48ea62d9ac43a4d90dec5da7dcd4dfd01bbfe1c2",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-22T16:23:30Z",
+      "completed_at": "2026-12-22T16:36:57Z",
+      "html_url": "https://github.com/midnightblur/afk-driver/actions/runs/51108610530/job/157822619165"
+     }
+    ]
+   },
+   {
+    "total_count": 4,
+    "check_runs": [
+     {
+      "id": 157822619046,
+      "name": "afkv2 (rest)",
+      "head_sha": "48ea62d9ac43a4d90dec5da7dcd4dfd01bbfe1c2",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-22T16:23:29Z",
+      "completed_at": "2026-12-22T16:36:12Z",
+      "html_url": "https://github.com/midnightblur/afk-driver/actions/runs/51108610530/job/157822619046"
+     },
+     {
+      "id": 157822618135,
+      "name": "afkv2 (engine)",
+      "head_sha": "48ea62d9ac43a4d90dec5da7dcd4dfd01bbfe1c2",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-22T16:23:29Z",
+      "completed_at": "2026-12-22T16:25:03Z",
+      "html_url": "https://github.com/midnightblur/afk-driver/actions/runs/51108610530/job/157822618135"
+     }
+    ]
+   }
+  ]
+ }
+}
