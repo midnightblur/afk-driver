@@ -281,7 +281,8 @@ def test_a_call_that_the_forge_cannot_answer_fails_and_is_recorded(world, tmp_pa
     assert world.tool("gh", "api", notes, "-F", f"body=@{tmp_path / 'body.md'}").returncode == 0
     assert world.forge.writes("comment") == [{"write": "comment", "change": "7", "body": "from a file"}]
     for args in (["gh", "api", notes, "-f", "text=no body"], ["gh", "api", "-X", "DELETE", notes],
-                 ["glab", "mr", "view", "feat/7"], ["glab", "mr", "view", "99"], ["glab", "mr", "view", "7", "--web"]):
+                 ["glab", "mr", "view", "feat/7"], ["gh", "pr", "ready", "7", "--draft"],
+                 ["glab", "api", "graphql", "-f", "iid=7", "-f", "query=mutation($iid:String!) { notes }"], ["glab", "mr", "view", "99"], ["glab", "mr", "view", "7", "--web"]):
         assert world.tool(*args).returncode == 1
         assert world.forge.calls()[-1]["args"] == args[1:] and world.forge.calls()[-1]["error"]
 

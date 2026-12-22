@@ -3,7 +3,8 @@
 `install_scripted_forge` puts both tools on PATH and answers the handle that a test reads and steers.
 Each tool call runs this file: `scripted_forge.py <folder> <gh or glab> <arguments>`. A command that it does not know
 fails, and never reaches a real forge. Both tools show the same state, each in the answer shape of its own forge.
-On Windows, cmd.exe reads the arguments first: send a text that holds a double quote and `|`, `<` or `>` on stdin.
+On Windows, cmd.exe reads the arguments first: send a text that holds a double quote on stdin. In one cmd.exe command
+line, no command after a tool call runs. Git Bash has neither limit.
 """
 
 from __future__ import annotations
@@ -27,7 +28,8 @@ GITLAB, GITHUB = "https://gitlab.test", "https://github.test"
 VALUE_FLAGS = {"-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "--output", "-R", "--repo", "--json",
                "--input", "--per-page", "--limit", "--source-branch", "--head", "--state", "--body-file", "--color",
                "--branch"}
-SWITCHES = {"--ready", "--draft", "--undo", "--paginate", "--all", "--comments", "--yes", "-y"}
+SWITCHES = {("glab", "api"): {"--paginate"}, ("gh", "api"): {"--paginate"}, ("mr", "view"): {"--comments"}, ("mr", "list"): {"--all"},
+            ("mr", "update"): {"--ready", "--draft", "--yes", "-y"}, ("pr", "ready"): {"--undo"}}
 LONG = {"-X": "--method", "-H": "--header", "-f": "--raw-field", "-F": "--field", "-R": "--repo"}
 
 
@@ -147,7 +149,8 @@ class Failed(Exception):
 class Call:
     """One command line of gh or glab: its words, its flags, and the writes that it made."""
 
-    def __init__(self, args):
+    def __init__(self, tool, args):
+        switches = []
         self.state, self.words, self.flags, self.writes, self.stdin = {}, [], {}, [], None
         rest = list(args)
         while rest:
@@ -155,15 +158,18 @@ class Call:
             name, equals, value = word.partition("=") if word.startswith("--") else (word, "", "")
             if name in VALUE_FLAGS:
                 self.flags.setdefault(LONG.get(name, name), []).append(value if equals else rest.pop(0) if rest else "")
-            elif word in SWITCHES:
-                self.flags[word] = [""]
             elif word.startswith("-"):
-                raise Failed(f"the scripted forge does not know the flag {word}")
+                switches.append(word)
             else:
                 self.words.append(word)
+        command = (tool, "api") if self.words[:1] == ["api"] else tuple(self.words[:2])
+        unknown = set(switches) - SWITCHES.get(command, set())
+        if unknown:
+            raise Failed(f"the scripted forge does not know the flags {sorted(unknown)} of {tool} {' '.join(self.words)}")
+        self.flags.update({word: [""] for word in switches})
         fields = self.flags.get("--field", [])
         if "-" in (self.flag("--input"), self.flag("--body-file")) or any(field.endswith("=@-") for field in fields):
-            self.stdin = sys.stdin.buffer.read().decode("utf-8")
+            self.stdin = sys.stdin.buffer.read().decode("utf-8", "replace")
 
     def flag(self, name, default=""):
         return self.flags.get(name, [default])[-1]
@@ -310,7 +316,7 @@ def _glab_api(call):
     state, method = call.state, call.method()
     path = urllib.parse.urlsplit(call.words[1]).path.strip("/")
     query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(call.words[1]).query))
-    if path == "graphql":
+    if path == "graphql" and re.search(r"^\s*query\b.*\b(notes|comments|reviewThreads)\b", call.fields().get("query", ""), re.DOTALL):
         change = call.change(call.fields()["iid"])
         nodes = [{"id": f"gid://gitlab/Note/{note['id']}", "author": {"id": note["author"]}, "lastEditedBy": None} for note in change["notes"]]
         return {"data": {"project": {"mergeRequest": {"notes": {"nodes": nodes, "pageInfo": {"hasNextPage": False}}}}}}
@@ -413,7 +419,7 @@ def _gh_api(call):
     state, method, path = call.state, call.method(), urllib.parse.urlsplit(call.words[1]).path.strip("/")
     if path == "user":
         return {"login": state["login"]}
-    if path == "graphql":
+    if path == "graphql" and re.search(r"^\s*query\b.*\b(notes|comments|reviewThreads)\b", call.fields().get("query", ""), re.DOTALL):
         nodes = [{"databaseId": note["id"], "lastEditedAt": None} for note in call.change(call.fields()["number"])["notes"]]
         return {"data": {"repository": {"pullRequest": {
             "comments": {"nodes": nodes, "pageInfo": {"hasNextPage": False}},
@@ -502,7 +508,7 @@ def main(folder, tool, *args):
     store, failure, out, call = Store(folder), None, "", None
     # The input is read before the state is locked: it can come from another call of this forge.
     try:
-        call = Call(args)
+        call = Call(tool, args)
     except Failed as error:
         failure = str(error)
     with store.edit() as state:
@@ -576,7 +582,7 @@ class ScriptedForge:
             if status is None:
                 pipeline["jobs"] = [job for job in pipeline["jobs"] if job["name"] != name]
             elif old:
-                old[-1]["status"] = status
+                old[-1].update(status=status, log=f"the job ended as {status}\n" if status in FINAL else "")
                 old[-1].pop("reads_left", None)
             else:
                 pipeline["jobs"].append({"id": _new_id(state), "name": name, "status": status, "log": ""})
