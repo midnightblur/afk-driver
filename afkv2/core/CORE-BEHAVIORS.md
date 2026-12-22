@@ -7,13 +7,14 @@
 ## Git
 - Commit often. Each commit is one self-contained change.
 - Push to a Draft change (a merge request or a pull request). A human merges it.
+- Before a push to a Ready change: run `change-draft` (`ports/forge/forge_cli.py`, plugin root) and push only when it succeeded; else report why. Its `author` is not your login: ask first; no yes, no change. Another person pushed last: change nothing, report it. After your push, run all ship steps of `/afkv2:create-change-request` again.
 - To take target-branch changes on a pushed branch, merge the target in and resolve conflicts. Never rebase a pushed branch. Never force-push.
 - Commit to a feature branch. Never commit directly to a protected branch.
 - Remove a Git index lock only after you prove that no Git process holds it.
 
 ## Tests and continuous integration (CI)
 - Locally, compile, lint and test only what changed: the related tests and the changed modules.
-- CI runs the full suite. You may start manual CI jobs.
+- CI runs the full suite. You may start manual CI jobs, but one that `.afkv2/ready.json` names only by the ship steps.
 - Keep working while CI runs. Check CI when it finishes.
 - A red CI on a feature branch is acceptable during work. At ship, CI must be green.
 - Never push a change that can break the CI of a protected branch or of a collaboration branch (an unprotected branch that several teams merge into).
