@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -270,6 +271,126 @@ def test_bad_live_values_are_refused_and_named(tmp_path, block, field):
     assert answer["ok"] is False
     assert answer["error"]["code"] == "bad-value"
     assert field in answer["error"]["reason"]
+
+
+def link_worktree(git_folder, tree, branch="feat/a", relative=False):
+    """A linked worktree as git lays it out: `tree` holds a `.git` file that names its folder inside the shared git folder."""
+    own = git_folder / "worktrees" / tree.name
+    own.mkdir(parents=True)
+    tree.mkdir(parents=True)
+    (tree / ".git").write_text(f"gitdir: {Path(os.path.relpath(own, tree) if relative else own).as_posix()}\n", encoding="utf-8")
+    (own / "commondir").write_text("../..\n", encoding="utf-8")
+    (own / "HEAD").write_text(f"ref: refs/heads/{branch}\n", encoding="utf-8")
+    return tree
+
+
+def keep_live(repo, branch_file, block):
+    folder = repo / ".git" / "afkv2" / "live"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{branch_file}.json").write_text(json.dumps(block), encoding="utf-8")
+    return folder / f"{branch_file}.json"
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_a_linked_worktree_reads_the_file_of_the_main_checkout_and_keeps_its_own_paths(tmp_path, relative):
+    repo = make_repo(tmp_path, FULL)
+    tree = link_worktree(repo / ".git", tmp_path / "trees" / "a", relative=relative)
+    (tree / "src").mkdir()
+    answer = afkv2_config.read_config(tree / "src")
+    assert answer["config_file"] == str(repo / ".afkv2" / "config.json")
+    assert (answer["repo_root"], answer["spec_folder"]) == (str(tree), str(tree / "docs" / "specs"))
+
+
+def test_a_linked_worktree_with_its_own_file_reads_that_file(tmp_path):
+    repo = make_repo(tmp_path, FULL)
+    tree = link_worktree(repo / ".git", tmp_path / "trees" / "a")
+    (tree / ".afkv2").mkdir()
+    (tree / ".afkv2" / "config.json").write_text(json.dumps({"spec_folder": "own"}), encoding="utf-8")
+    answer = afkv2_config.read_config(tree)
+    assert (answer["config_file"], answer["spec_folder"]) == (str(tree / ".afkv2" / "config.json"), str(tree / "own"))
+
+
+def test_with_no_config_the_refusal_names_the_worktree_the_main_checkout_and_setup(tmp_path):
+    repo = make_repo(tmp_path, None)
+    error = afkv2_config.read_config(link_worktree(repo / ".git", tmp_path / "trees" / "a"))["error"]
+    assert error["code"] == "no-config"
+    assert all(word in error["reason"] for word in (str(tmp_path / "trees" / "a"), str(repo), "/afkv2:setup"))
+
+
+def test_a_submodule_and_a_worktree_of_a_bare_repository_have_no_main_checkout(tmp_path):
+    outer = make_repo(tmp_path, FULL)
+    (outer / ".git" / "modules" / "sub").mkdir(parents=True)
+    (outer / "sub").mkdir()
+    (outer / "sub" / ".git").write_text("gitdir: ../.git/modules/sub\n", encoding="utf-8")
+    tree = link_worktree(tmp_path / "bare.git", tmp_path / "trees" / "a")
+    for folder in (outer / "sub", tree):
+        assert afkv2_config.main_checkout(folder) is None
+        assert afkv2_config.read_config(folder)["error"]["code"] == "no-config"
+
+
+def test_the_block_proven_on_this_branch_comes_before_the_one_in_the_config(tmp_path):
+    old = {**LIVE, "address": "http://127.0.0.1:1"}
+    repo = make_repo(tmp_path, {**FULL, "live": old})
+    a = link_worktree(repo / ".git", tmp_path / "trees" / "a", "feat/a")
+    b = link_worktree(repo / ".git", tmp_path / "trees" / "b", "feat/b")
+    kept = keep_live(repo, "feat%2Fa", LIVE)
+    assert afkv2_config.live_record(a) == kept
+    assert afkv2_config.read_config(a)["live"] == LIVE
+    assert afkv2_config.read_config(b)["live"] == old
+    assert "live" not in afkv2_config.read_config(a, with_live=False)
+
+
+def test_a_block_proven_on_another_branch_is_a_draft_and_never_the_live_block(tmp_path):
+    repo = make_repo(tmp_path, FULL)
+    tree = link_worktree(repo / ".git", tmp_path / "trees" / "a", "feat/a")
+    assert afkv2_config.live_draft(tree) is None
+    times = {"feat%2Fold": 1_000, "feat%2Fnew": 3_000, "feat%2Fbroken": 4_000}
+    for name, when in times.items():
+        os.utime(keep_live(repo, name, {**LIVE, "start": name}), (when, when))
+    (repo / ".git" / "afkv2" / "live" / "feat%2Fbroken.json").write_text("{not json", encoding="utf-8")
+    assert "live" not in afkv2_config.read_config(tree)
+    draft = afkv2_config.live_draft(tree)
+    assert draft == {name: LIVE[name] for name in ("address", "ready_seconds", "stop", "needs")} | {"start": "feat%2Fnew"}
+
+
+def test_a_checkout_on_no_branch_has_no_record(tmp_path):
+    repo = make_repo(tmp_path, {**FULL, "live": LIVE})
+    (repo / ".git" / "HEAD").write_text("a" * 40 + "\n", encoding="utf-8")
+    assert afkv2_config.live_record(repo) is None
+    assert afkv2_config.read_config(repo)["live"] == LIVE
+
+
+def test_a_broken_record_is_unreadable_and_named(tmp_path):
+    repo = make_repo(tmp_path, FULL)
+    (repo / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    record = keep_live(repo, "main", LIVE)
+    record.write_text("{not json", encoding="utf-8")
+    error = afkv2_config.read_config(repo)["error"]
+    assert error["code"] == "unreadable" and str(record) in error["reason"]
+
+
+def test_a_read_in_a_worktree_starts_no_process(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, FULL)
+    tree = link_worktree(repo / ".git", tmp_path / "trees" / "a")
+    keep_live(repo, "feat%2Fa", LIVE)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError(f"started {args}")
+
+    monkeypatch.setattr(subprocess, "Popen", refuse)
+    assert afkv2_config.read_config(tree)["live"] == LIVE
+
+
+def test_a_repository_in_the_reftable_format_keeps_1_record_per_branch(tmp_path):
+    """There the HEAD file of every checkout names the same placeholder branch."""
+    repo = tmp_path / "repo"
+    made = subprocess.run(["git", "init", "-q", "--ref-format=reftable", "-b", "feat/a", str(repo)], capture_output=True, stdin=subprocess.DEVNULL)
+    if made.returncode:
+        pytest.skip("this git has no reftable format")
+    assert afkv2_config.live_record(repo).name == "feat%2Fa.json"
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"], cwd=repo, check=True)
+    subprocess.run(["git", "checkout", "-q", "--detach"], cwd=repo, check=True)
+    assert afkv2_config.live_record(repo) is None
 
 
 WEB = {"name": "web", "source": "frontend/src", "catalog": "docs/catalog/web"}
