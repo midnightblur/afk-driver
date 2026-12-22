@@ -53,6 +53,9 @@ PROOF_FOLDER = "afkv2-proof"
 PARTS_FOLDER = "afkv2-change"
 SHIP_ORDER = ("code-before-go", *gate_record.SHIP_CODES, "proof-not-posted")
 SMALL_LANE = PLUGIN / "skills" / "small-change" / "scripts"
+READY_RULE = ".afkv2/ready.json"
+RULE_REFS = "refs/afkv2/ready-rule"
+RULE_LIMIT = 60
 
 
 def _call(script, verb, payload, limit):
@@ -416,6 +419,67 @@ def _refuse_unless_green(payload, change):
     word = ci.get("status") or ""
     if word != "success":
         raise Refusal(CI_REFUSALS.get(word, "ci-none"), f"CI on change {change} is not green: {word or 'no checks'}", status=word, url=ci.get("url") or "")
+
+
+# ---------------------------------------------------------------- the Ready rule
+
+
+def _rule_git(*args):
+    """The output of one git step of the rule read; a step that fails is never "no rule"."""
+    try:
+        done = shell.run_tool("git", list(args), timeout=RULE_LIMIT)
+    except Refusal as refusal:
+        raise Refusal("rule-unreadable", f"the Ready rule cannot be read: {refusal.reason}") from None
+    if done.returncode != 0:
+        raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git {args[0]}: {done.stderr.strip()[:500]}")
+    return done.stdout
+
+
+def _rule_text():
+    """The text of the rule file at the newest default branch commit of `origin`; None when that commit has no such file.
+
+    The fetch writes a ref of its own, because a parallel fetch can move FETCH_HEAD and the tracking refs.
+    """
+    ref = f"{RULE_REFS}/{uuid.uuid4().hex}"
+    try:
+        _rule_git("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", f"+HEAD:{ref}")
+        entry = _rule_git("ls-tree", "--full-tree", ref, "--", READY_RULE).split()
+        if not entry:
+            return None
+        if entry[1] != "blob":
+            raise _broken_rule("it is not a file")
+        return _rule_git("cat-file", "blob", entry[2])
+    finally:
+        try:
+            shell.run_tool("git", ["update-ref", "-d", ref], timeout=RULE_LIMIT)
+        except Refusal:
+            pass
+
+
+def _broken_rule(why):
+    return Refusal("rule-broken", f"{READY_RULE} of the default branch must be exactly {{\"jobs\": [\"<CI job name>\", ...]}}: {why}")
+
+
+def read_ready_rule(view):
+    """The CI job names that must succeed before the change of `view` goes Ready; empty when the repository has no rule."""
+    if view.get("cross_fork"):
+        raise Refusal("rule-unreadable", "the change comes from a fork, which does not show the Ready rule of the target "
+                                         "repository: the developer marks it Ready by hand")
+    text = _rule_text()
+    if text is None:
+        return []
+    try:
+        rule = json.loads(text)
+    except ValueError as error:
+        raise _broken_rule(f"it is not JSON: {error}") from None
+    if not isinstance(rule, dict) or set(rule) != {"jobs"}:
+        raise _broken_rule("it is not an object with the one field `jobs`")
+    jobs = rule["jobs"]
+    if not isinstance(jobs, list) or not jobs:
+        raise _broken_rule("`jobs` is not a list of 1 or more names")
+    if not all(isinstance(name, str) and name.strip() for name in jobs):
+        raise _broken_rule("`jobs` holds an entry that is not a name")
+    return jobs
 
 
 # ---------------------------------------------------------------- the gate record at ship
