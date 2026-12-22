@@ -78,7 +78,7 @@ def jobs_and_draft_flag(change, repo, head):
     newest = before[-1]
     viewed = call("job-view", job=[newest["name"], NO_SUCH_JOB])
     assert viewed["ok"] and viewed["head_sha"] == head, viewed
-    assert viewed["jobs"][0] == {"name": newest["name"], "state": STATES[newest["conclusion"]], "url": newest["html_url"]}, viewed
+    assert viewed["jobs"][0] == {"name": newest["name"], "state": STATES.get(newest["conclusion"], "running"), "url": newest["html_url"]}, viewed
     assert viewed["jobs"][1]["state"] == "missing", viewed
 
     started = call("job-start", job=newest["name"])
@@ -95,9 +95,8 @@ def jobs_and_draft_flag(change, repo, head):
         assert call("change-ready")["ok"] and call("change-view")["draft"] is False
         assert call("change-draft")["was_draft"] is False and call("change-view")["draft"] is True
     except BaseException:
-        restored = forge("change-draft", id=change)
-        if not restored["ok"]:
-            print(f"pull request {change} may still be Ready, set it to Draft by hand: {restored['error']}", file=sys.stderr)
+        print(f"pull request {change} may still be Ready: set it to Draft by hand unless the next line says that it is", file=sys.stderr)
+        print(f"change-draft: {forge('change-draft', id=change)}", file=sys.stderr)
         raise
     for entry in seen:
         print(f"{entry['status']} {entry['method']}")

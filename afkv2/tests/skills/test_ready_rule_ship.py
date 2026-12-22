@@ -145,7 +145,7 @@ def test_vr_007_ship_with_a_rule(world):
     assert first["started"] is True and first["head_sha"] == a1
     assert second["started"] is False and second["state"] == "running"
     error = world.mark_ready(preview["receipt"])["error"]
-    assert error["code"] == "job-not-green" and error["jobs"][0]["state"] == "running" and forge.change("7")["draft"] is True
+    assert error["code"] == "ci-running" and forge.change("7")["draft"] is True
     waited = world.run_port("job-view", id="7", job="full-build", budget=60, interval=1)
     assert waited["jobs"][0]["state"] == "success" and waited["head_sha"] == a1 and waited["elapsed"] >= 1
 
@@ -280,15 +280,42 @@ def test_a_call_that_the_forge_cannot_answer_fails_and_is_recorded(world, tmp_pa
     notes = "repos/acme/widgets/issues/7/comments"
     assert world.tool("gh", "api", notes, "-F", f"body=@{tmp_path / 'body.md'}").returncode == 0
     assert world.forge.writes("comment") == [{"write": "comment", "change": "7", "body": "from a file"}]
-    for args in (["gh", "api", notes, "-f", "text=no body"], ["glab", "mr", "view", "99"], ["glab", "mr", "view", "7", "--web"]):
+    for args in (["gh", "api", notes, "-f", "text=no body"], ["gh", "api", "-X", "DELETE", notes],
+                 ["glab", "mr", "view", "feat/7"], ["glab", "mr", "view", "99"], ["glab", "mr", "view", "7", "--web"]):
         assert world.tool(*args).returncode == 1
         assert world.forge.calls()[-1]["args"] == args[1:] and world.forge.calls()[-1]["error"]
 
 
 def test_the_handle_refuses_a_value_that_the_forge_has_not(world):
-    for wrong in (lambda: world.forge.set_job("7", "full-build", "cancelled"), lambda: world.forge.edit_change("7", drafts=True),
+    for wrong in (lambda: world.forge.set_job("7", "full-build", "cancelled"), lambda: world.forge.set_job("7", "full_build", "failed"),
+                  lambda: world.forge.edit_change("7", drafts=True),
                   lambda: world.forge.add_change("8", source="feat/none", target="main")):
         with pytest.raises(AssertionError):
             wrong()
     world.forge.add_change(9, source="feat/x", target="main")
     assert world.forge.change(9)["id"] == "9"
+
+
+def test_a_job_that_was_run_again_cannot_run_a_third_time_from_its_old_run(world):
+    world.forge.set_job("7", "full-build", "failed")
+    old = world.run_port("job-view", id="7", job="full-build")["jobs"][0]["url"].rsplit("/", 1)[1]
+    codes = [world.tool("glab", "api", "-X", "POST", f"projects/:id/jobs/{old}/retry").returncode for _ in range(2)]
+    assert codes == [0, 1] and len(world.forge.writes("start")) == 1
+
+
+def test_a_call_that_waits_for_its_input_blocks_no_other_call(world):
+    gh = shutil.which("gh", path=world.environ["PATH"])
+    with subprocess.Popen([gh, "pr", "edit", "7", "--body-file", "-"], cwd=world.work, env=world.environ, stdin=subprocess.PIPE) as writer:
+        title = world.tool("gh", "pr", "view", "--json", "title").stdout
+        writer.communicate(title.encode("utf-8"), timeout=60)
+    assert json.loads(title) == {"title": "Change 7"} and world.forge.change("7")["body"] == title
+
+
+def test_an_agent_reads_the_lists_and_the_pipeline_of_the_target(world):
+    world.forge.add_change("8", source="feat/x", target="main")
+    world.forge.edit_change("8", state="closed")
+    assert [change["iid"] for change in json.loads(world.tool("glab", "mr", "list").stdout)] == [7]
+    assert [change["number"] for change in json.loads(world.tool("gh", "pr", "list", "--state", "closed", "--json", "number").stdout)] == [8]
+    [pipeline] = json.loads(world.tool("glab", "api", "projects/:id/pipelines?ref=main&per_page=1").stdout)
+    jobs = json.loads(world.tool("glab", "api", f"projects/:id/pipelines/{pipeline['id']}/jobs").stdout)
+    assert pipeline["sha"] == git(world.origin, "rev-parse", "main") and [job["name"] for job in jobs] == ["lint", "full-build"]
