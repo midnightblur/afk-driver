@@ -1601,7 +1601,7 @@ def test_an_answer_without_a_required_job_refuses_job_not_green(ruled, capsys):
 
 
 def test_jobs_of_another_commit_refuse_head_differs(ruled, capsys):
-    ruled["forge"].answers["job-view"] = jobs_at("another-commit", full_build="success", lint="success")
+    ruled["forge"].answers["job-view"] = jobs_at("another-commit", full_build="failed", lint="success")
     assert refused_job_mark(ruled, capsys)["code"] == "head-differs"
 
 

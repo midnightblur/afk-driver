@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -426,13 +427,20 @@ def _refuse_unless_green(payload, change):
 
 def _rule_git(*args):
     """The output of one git step of the rule read; a step that fails is never "no rule"."""
-    try:
-        done = shell.run_tool("git", list(args), timeout=RULE_LIMIT)
-    except Refusal as refusal:
-        raise Refusal("rule-unreadable", f"the Ready rule cannot be read: {refusal.reason}") from None
-    if done.returncode != 0:
-        raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git {args[0]}: {done.stderr.strip()[:500]}")
-    return done.stdout
+    # Files, not pipes: a network helper of git outlives a killed git and holds its pipes open past the limit.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            code = subprocess.run(["git", *args], stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=RULE_LIMIT).returncode
+        except subprocess.TimeoutExpired:
+            raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git {args[0]} ran past {RULE_LIMIT} s") from None
+        except OSError as error:
+            raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git did not start: {error}") from None
+        out.seek(0)
+        err.seek(0)
+        if code != 0:
+            reason = err.read().decode("utf-8", "replace").strip()[:500]
+            raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git {args[0]}: {reason or f'exit {code}'}")
+        return out.read().decode("utf-8", "replace")
 
 
 def _rule_text():
@@ -442,7 +450,7 @@ def _rule_text():
     """
     ref = f"{RULE_REFS}/{uuid.uuid4().hex}"
     try:
-        _rule_git("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", f"+HEAD:{ref}")
+        _rule_git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", f"+HEAD:{ref}")
         entry = _rule_git("ls-tree", "--full-tree", ref, "--", READY_RULE).split()
         if not entry:
             return None
@@ -451,13 +459,20 @@ def _rule_text():
         return _rule_git("cat-file", "blob", entry[2])
     finally:
         try:
-            shell.run_tool("git", ["update-ref", "-d", ref], timeout=RULE_LIMIT)
+            _rule_git("update-ref", "-d", ref)
         except Refusal:
             pass
 
 
 def _broken_rule(why):
     return Refusal("rule-broken", f"{READY_RULE} of the default branch must be exactly {{\"jobs\": [\"<CI job name>\", ...]}}: {why}")
+
+
+def _object(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("a field stands twice")
+    return fields
 
 
 def read_ready_rule(view):
@@ -469,9 +484,9 @@ def read_ready_rule(view):
     if text is None:
         return []
     try:
-        rule = json.loads(text)
+        rule = json.loads(text, object_pairs_hook=_object)
     except ValueError as error:
-        raise _broken_rule(f"it is not JSON: {error}") from None
+        raise _broken_rule(f"it is not valid JSON: {error}") from None
     if not isinstance(rule, dict) or set(rule) != {"jobs"}:
         raise _broken_rule("it is not an object with the one field `jobs`")
     jobs = rule["jobs"]

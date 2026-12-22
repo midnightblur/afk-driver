@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -50,6 +53,11 @@ class World:
         git(folder, "clone", "-q", str(self.remote), str(self.work))
         git(self.work, "switch", "-qc", "feat/x")
 
+    def rule_on_default(self):
+        """The rule text that the remote holds on its default branch; None when it has none."""
+        done = subprocess.run(["git", "show", f"{self.default}:{RULE}"], cwd=self.remote, capture_output=True, timeout=60)
+        return done.stdout.decode("utf-8") if done.returncode == 0 else None
+
     def push_rule(self, text):
         commit(self.other, RULE, text)
         git(self.other, "push", "-q", "origin", self.default)
@@ -66,20 +74,20 @@ def proof():
 
 
 @pytest.fixture
-def read(proof, request):
+def read(proof, request, world):
     def call(view=SAME_REPOSITORY):
         try:
             answer = {"jobs": ci_watch.read_ready_rule(view)}
         except ci_watch.Refusal as refusal:
             answer = {"refused": refusal.code, "reason": refusal.reason}
-        proof.append({"case": request.node.name, **answer})
+        proof.append({"case": request.node.name, "rule_on_default_branch": world.rule_on_default(), "answer": answer})
         return answer
     return call
 
 
 @pytest.fixture
-def world(tmp_path, monkeypatch):
-    made = World(tmp_path)
+def world(tmp_path, monkeypatch, request):
+    made = World(tmp_path, default=getattr(request, "param", "main"))
     monkeypatch.chdir(made.work)
     return made
 
@@ -107,10 +115,9 @@ def test_the_default_branch_wins_over_the_copy_on_the_branch(world, read):
     assert read() == {"jobs": ["full-build"]}
 
 
-def test_a_default_branch_of_another_name_is_read(tmp_path, monkeypatch, read):
-    trunk = World(tmp_path, default="trunk")
-    monkeypatch.chdir(trunk.work)
-    trunk.push_rule(names("full-build"))
+@pytest.mark.parametrize("world", ["trunk"], indirect=True)
+def test_a_default_branch_of_another_name_is_read(world, read):
+    world.push_rule(names("full-build"))
     assert read() == {"jobs": ["full-build"]}
 
 
@@ -124,7 +131,8 @@ def test_a_subfolder_reads_the_same_rule(world, monkeypatch, read):
 @pytest.mark.parametrize("text", [
     "jobs: [full-build]", '["full-build"]', '{"jobs": ["full-build"], "commands": ["make"]}', "{}", '{"jobs": []}',
     '{"jobs": "full-build"}', '{"jobs": ["full-build", " "]}', '{"jobs": ["full-build", 7]}',
-], ids=["not-json", "not-an-object", "another-field", "no-jobs", "empty", "not-a-list", "blank-name", "not-a-string"])
+    '{"jobs": ["full-build"], "jobs": ["lint"]}',
+], ids=["not-json", "not-an-object", "another-field", "no-jobs", "empty", "not-a-list", "blank-name", "not-a-string", "a-field-twice"])
 def test_a_rule_of_another_shape_is_broken(world, read, text):
     world.push_rule(text)
     answer = read()
@@ -152,15 +160,41 @@ def test_a_remote_with_no_default_branch_is_unreadable(world, read):
 @pytest.mark.parametrize("step", ["fetch", "ls-tree", "cat-file"])
 def test_a_git_step_that_fails_is_unreadable(world, read, monkeypatch, step):
     world.push_rule(names("full-build"))
-    real_run = ci_watch.shell.run_tool
-
-    def slow(tool, args, **options):
-        if args[0] == step:
-            raise ci_watch.Refusal("timeout", f"`git {step}` ran past 60 s")
-        return real_run(tool, args, **options)
-    monkeypatch.setattr(ci_watch.shell, "run_tool", slow)
+    real_git = ci_watch._rule_git
+    monkeypatch.setattr(ci_watch, "_rule_git", lambda verb, *rest: real_git(verb, *(["--no-such-option"] if verb == step else []), *rest))
     answer = read()
-    assert answer["refused"] == "rule-unreadable" and "60 s" in answer["reason"]
+    assert answer["refused"] == "rule-unreadable" and f"git {step}" in answer["reason"]
+
+
+def test_a_remote_that_never_answers_ends_at_the_limit(world, read, monkeypatch):
+    monkeypatch.setattr(ci_watch, "RULE_LIMIT", 3)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        git(world.work, "remote", "set-url", "origin", f"http://127.0.0.1:{silent.getsockname()[1]}/x.git")
+        closes = threading.Timer(30, silent.close)
+        closes.start()
+        started = time.monotonic()
+        answer = read()
+        seconds = time.monotonic() - started
+        closes.cancel()
+    assert answer["refused"] == "rule-unreadable" and "3 s" in answer["reason"] and seconds < 20
+
+
+def test_a_submodule_with_a_dead_remote_does_not_stop_the_read(world, read, tmp_path):
+    part = tmp_path / "part"
+    git(tmp_path, "init", "-q", "-b", "main", str(part))
+    commit(part, "p.txt", "one\n")
+    allow = ("-c", "protocol.file.allow=always")
+    git(world.other, *allow, "submodule", "--quiet", "add", str(part), "part")
+    commit(world.other, "b.txt", "two\n")
+    git(world.other, "push", "-q", "origin", "main")
+    git(world.work, "pull", "-q", "origin", "main")
+    git(world.work, *allow, "submodule", "--quiet", "update", "--init")
+    git(world.work / "part", "remote", "set-url", "origin", str(tmp_path / "gone"))
+    commit(world.other / "part", "p.txt", "two\n")
+    git(world.other, "add", "part")
+    world.push_rule(names("full-build"))
+    assert read() == {"jobs": ["full-build"]}
 
 
 def test_a_change_from_a_fork_is_unreadable(world, read):
@@ -171,15 +205,15 @@ def test_a_fetch_between_the_fetch_and_the_read_changes_nothing(world, read, mon
     world.push_rule(names("full-build"))
     commit(world.work, RULE, names("lint"))
     git(world.work, "push", "-q", "origin", "feat/x")
-    real_run, parallel = ci_watch.shell.run_tool, []
+    real_git, parallel = ci_watch._rule_git, []
 
-    def run_then_fetch(tool, args, **options):
-        done = real_run(tool, args, **options)
+    def run_then_fetch(*args):
+        out = real_git(*args)
         if args[0] == "fetch":
             git(world.work, "fetch", "-q", "origin", "feat/x")
             parallel.append(git(world.work, "show", f"FETCH_HEAD:{RULE}"))
-        return done
-    monkeypatch.setattr(ci_watch.shell, "run_tool", run_then_fetch)
+        return out
+    monkeypatch.setattr(ci_watch, "_rule_git", run_then_fetch)
     assert read() == {"jobs": ["full-build"]}
     assert parallel == [names("lint")]
 
