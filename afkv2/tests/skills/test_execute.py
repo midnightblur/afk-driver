@@ -1059,6 +1059,12 @@ def test_done_asks_a_row_for_a_line_that_only_an_acceptance_bullet_cites(screen_
     assert mockup_gaps(screen_run) == []
 
 
+def test_a_row_can_quote_more_of_the_line_than_the_contract(screen_run):
+    text = screen_run.record.read_text(encoding="utf-8")
+    screen_run.record.write_text(text.replace('PROTOTYPE "the newest order first"', 'PROTOTYPE "Under "Orders" the list shows the newest order first."'), encoding="utf-8")
+    assert mockup_gaps(screen_run) == []
+
+
 def test_a_code_mark_in_a_quoted_line_is_no_difference(screen_run):
     contract = screen_run.plan / "0001-a.md"
     contract.write_text(contract.read_text(encoding="utf-8").replace(

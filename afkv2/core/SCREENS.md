@@ -21,7 +21,7 @@ The target: the build works as the mockup does, and the 2 look 99% alike. A pers
 
 ## Make the same moves on both
 
-Use the mockup first. List each move that a user can make there, then make it on the build. A move is a `click`, a `drag` or a key press of the browser driver. The code of a side, or an event that a script in the page sends, is not a move: it hides the faults that only use shows. Stay in 1 session with no reload, and look at the whole screen after each move: some faults show only after an earlier move.
+Use the mockup first. List each move that a user can make there, then make it on the build. Make this pass by hand on both sides: a move is a `click`, a `drag` or a key press of the browser driver. The code of a side, an event that a script in the page sends, and a test script are no moves here: they hide the faults that only use shows, such as a handle that no user can see. Stay in 1 session with no reload, and look at the whole screen after each move: some faults show only after an earlier move.
 
 | On | Moves |
 |----|-------|
@@ -45,7 +45,7 @@ Take a pair of each state that the moves reach: 1 picture of each side. States a
 2. Open both pictures and look at them: a picture that you only saved shows you nothing. Go from the top to the bottom, part by part, and name what each side shows: layout, order, spacing, size, colour, icon, badge, text, state. Take a small part alone, by its `uid`.
 3. Fix each difference, and take the pair again.
 
-Repeat until a whole pass shows only the differences that the record names. Between 2 whole passes, take only the pairs that show what you fixed. Make the first pass with the browser driver: a script shows only what you thought of. With many states, make each later pass 1 command: a script in scratch makes the moves with a real pointer and real keys, takes both pictures of each state, and prints each measure that differs. It runs on the end-to-end tool of the repository, or on a browser tool that this machine already has: install nothing. Open and look at each pair all the same.
+Repeat until a whole pass shows only the differences that the record names. Between 2 whole passes, take only the pairs that show what you fixed. The first pass is the one by hand, on the mockup and on the build. With many states, make each later pass 1 command: a script in scratch makes the moves with a real pointer and real keys, takes both pictures of each state, and prints each measure that differs. It runs on the end-to-end tool of the repository, or on a browser tool that this machine already has: install nothing. Open and look at each pair all the same.
 
 ## Close each difference
 

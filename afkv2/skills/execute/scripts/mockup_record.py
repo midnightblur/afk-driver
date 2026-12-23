@@ -58,14 +58,15 @@ def _version_gaps(contract, files, text):
 
 
 def _contract_gaps(contract, routes, rows):
-    """Each screen of the contract with no move, and each line of PROTOTYPE.md that the contract cites with no row."""
+    """Each screen of the contract with no move, and each line of PROTOTYPE.md that the contract cites with no row. A row
+    can quote more of the line than the contract does."""
     moved = [row["Screen"] for row in rows if not QUOTED_LINE.search(row["Line or move"]) and not LOOK.match(row["Line or move"])]
-    compared = {words for row in rows for words in QUOTED_LINE.findall(row["Line or move"])}
+    quoting = [row["Line or move"] for row in rows if QUOTED_LINE.search(row["Line or move"])]
     cited = " ".join(contract.sections[name].replace("\n>", " ") for name in ("Context excerpts", "Acceptance"))
     return ([f"no row with a move on the screen {route}" for route in routes
              if not any(re.search(re.escape(route) + r"(?![\w/-])", screen) for screen in moved)]
             + [f'no row for the line PROTOTYPE "{words}"' for words in dict.fromkeys(QUOTED_LINE.findall(_plain(cited)))
-               if words not in compared])
+               if not any(words in line for line in quoting)])
 
 
 def _plain(text):
