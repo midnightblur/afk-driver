@@ -58,13 +58,14 @@ CONFIG_IGNORE_PATH = ".afkv2/config.json"
 IGNORE_ADDED = "ignore-line-added"
 TRACKED_CONFIG = """\
 git tracks .afkv2/config.json in {checkout}, on branch {branch}. The file is a local tool setting.
-To stop that and keep your file, run in {checkout}:
+To stop that, run on a feature branch that has the file, in its worktree:
   git rm --cached .afkv2/config.json
   git commit -m "Stop tracking .afkv2/config.json"
-Merge that commit by a normal change. When another checkout pulls it, git deletes the file there.
-To get it back there, untracked, run in that checkout:
-  git restore --source="$(git rev-list -1 HEAD -- .afkv2/config.json)^" -- .afkv2/config.json
-In another clone, run /afkv2:setup too: it adds the ignore line."""
+Merge that commit by a normal change. A pull of it deletes the file in each other checkout.
+To get its last text back there, untracked, run in that checkout after the pull:
+  git restore --source="$(git rev-list --first-parent -1 HEAD -- .afkv2/config.json)^" -- .afkv2/config.json
+Run it in a new clone too, then /afkv2:setup, which adds the ignore line.
+A switch to a branch that still tracks the file replaces your settings with no question: copy the file first."""
 END_LINE = re.compile(r"afkv2-core-behaviors end ([0-9a-f]{12})")
 BEGIN_LINE = re.compile(r"afkv2-core-behaviors begin ([0-9a-f]{12})")
 CODEX_RULES_HEADER = "# Written by /afkv2:setup. /afkv2:setup switch-back deletes this file."

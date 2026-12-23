@@ -30,7 +30,7 @@ def v1_config(repo: Path) -> Path:
 
 
 def afkv2_config(repo: Path) -> Path:
-    """The file that the config reader reads for this checkout: in a linked worktree, that of the main checkout."""
+    """The file that the config reader reads for this checkout: its own, else that of the main checkout."""
     return reader.config_path(repo)
 
 

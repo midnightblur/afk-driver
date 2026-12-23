@@ -540,7 +540,8 @@ def test_copy_config_in_a_linked_worktree_leaves_both_checkouts_clean(env, repo,
 
 def test_the_report_on_a_tracked_config_gives_commands_that_untrack_it_and_bring_it_back(
         env, repo, worktree, git, system, plugin_root, capsys, tmp_path):
-    """`repo` tracks the file and `worktree` has it by a merge, as 2 checkouts of a team."""
+    """`repo` is on the shared branch, and `worktree` is on a feature branch. The shared branch changes the file once more
+    before the change that untracks it merges."""
     config, text = repo / ".afkv2" / "config.json", '{"spec_folder": "specs"}'
     config.parent.mkdir()
     config.write_text(text, encoding="utf-8")
@@ -562,15 +563,19 @@ def test_the_report_on_a_tracked_config_gives_commands_that_untrack_it_and_bring
         done = subprocess.run(live_build.shell_argv(command), cwd=folder, env=shell, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         assert done.returncode == 0, done.stderr
 
-    run(repo, commands[0])
-    run(repo, commands[1])
-    assert config.read_text(encoding="utf-8") == text and git(repo, "status", "--porcelain") == ""
-    assert _cli(["copy-config"], env, system, plugin_root, repo, capsys)[1]["tracked"] is None
-    git(worktree, "merge", "-q", "--ff-only", branch)
-    assert not (worktree / ".afkv2" / "config.json").exists()
-    run(worktree, commands[2])
+    run(worktree, commands[0])
+    run(worktree, commands[1])
     assert (worktree / ".afkv2" / "config.json").read_text(encoding="utf-8") == text
     assert git(worktree, "status", "--porcelain") == ""
+
+    newer = '{"spec_folder": "docs"}'
+    config.write_text(newer, encoding="utf-8")
+    git(repo, "commit", "-q", "-a", "-m", "a newer config")
+    git(repo, "merge", "-q", "--ff-only", git(repo, "commit-tree", "feat/a^{tree}", "-p", "HEAD", "-p", "feat/a", "-m", "merge feat/a"))
+    assert not config.exists()
+    run(repo, commands[2])
+    assert config.read_text(encoding="utf-8") == newer and git(repo, "status", "--porcelain") == ""
+    assert _cli(["copy-config"], env, system, plugin_root, repo, capsys)[1]["tracked"] is None
 
 
 def test_prepare_exits_1_on_a_red_shell(env, repo, runner, system, plugin_root, capsys):

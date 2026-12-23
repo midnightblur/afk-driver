@@ -72,7 +72,7 @@ you ask in this session; the Jira token never passes through you.
    a value.
 6. **Repository config.** Run `setup.py copy-config` in every run, after the questions
    of this step: it adds the line `/.afkv2/config.json` to `.git/info/exclude` when no
-   rule ignores the file yet. `tracked` set in its answer: git tracks the file. Show the
+   rule ignores the file yet (`exclude_added` true). `tracked` set in its answer: git tracks the file. Show the
    developer that text word for word, and run none of its commands without their yes.
    `config_file` true: ask nothing, and pass no flag. `config_file` false: the command
    also writes the file once, in the main checkout, and it needs a spec folder.
