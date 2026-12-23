@@ -41,7 +41,7 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 
 2. **Inventory.** List the tokens, the repeating shapes of the frontend (the shell, the components and the page types) and its standards by [CATALOG-FORMAT.md](CATALOG-FORMAT.md) "Standards". Read them in `frontend.source`; delegate the read to a subagent, and take back a digest with a file citation for each item. `catalog_exists` true: read the README and each card of `cards` first, and refresh them in place. A card whose shape is gone from the source: remove it only after the developer's yes.
 
-3. **Start the app.** With a `live` block in the answer:
+3. **Start the app.** With a `live` block in the answer, do these steps. A block with no `proven_at` was proven on another branch: a path in it that names another checkout starts the app of that checkout, so correct the path first.
    1. Probe the `address` of the block. It already answers before the start: start no app, because another server holds the address. Go on with no app, and record the cause for the report.
    2. Check that each variable that `needs` names is set. A variable is missing: start no app, go on with no app, and name the missing variables for the report.
    3. Run the `start` command of the block as a background command the harness tracks, in `/bin/sh`, or in Git Bash on Windows: the block holds POSIX shell syntax.
