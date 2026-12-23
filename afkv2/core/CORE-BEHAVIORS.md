@@ -7,7 +7,7 @@
 ## Git
 - Commit often. Each commit is one self-contained change.
 - Push to a Draft change (a merge request or a pull request). A human merges it.
-- Before a push to a Ready change: another author's change: ask first. Another person pushed last: change nothing, report it. Else run `change-draft` (`ports/forge/forge_cli.py`, plugin root); it fails: do not push, report why. After your push, run all ship steps of `/afkv2:create-change-request` again.
+- Before a push to a Ready change: another author's change: ask first. Another person pushed last: change nothing, report it. Else run `change-draft` (`ports/forge/forge_cli.py`, plugin root) in its own call and read the answer; it fails: do not push, report why. After your push, run all ship steps of `/afkv2:create-change-request` again.
 - To take target-branch changes on a pushed branch, merge the target in and resolve conflicts. Never rebase a pushed branch. Never force-push.
 - Commit to a feature branch, never to a protected branch.
 - Remove a Git index lock only after you prove no Git process holds it.
@@ -25,7 +25,7 @@
 - Always give a PATH. Without a path, rg reads stdin and can hang.
 
 ## Ownership
-- Before you change a file, read its ownership grade (how freely you may change it) in the repository config.
+- Before you change a file, read its ownership grade in the repository config.
 - Own: change freely.
 - Shared: keep the diff minimal and tell the co-owners.
 - Not owned: keep the diff minimal, follow the standards of that code, and state the facts in the change.
