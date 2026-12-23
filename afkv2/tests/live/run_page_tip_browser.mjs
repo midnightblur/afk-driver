@@ -39,7 +39,7 @@ function chromeCandidates() {
   return [...new Set(values.filter(Boolean))];
 }
 
-async function findChrome() {
+export async function findChrome() {
   for (const candidate of chromeCandidates()) {
     try {
       await access(candidate);
@@ -96,7 +96,7 @@ export function parseCdpMessage(data) {
   return JSON.parse(text);
 }
 
-function getJson(port, route) {
+export function getJson(port, route) {
   return new Promise((resolve, reject) => {
     const request = http.get({ host: "127.0.0.1", port, path: route }, response => {
       let body = "";
@@ -119,7 +119,7 @@ function getJson(port, route) {
   });
 }
 
-async function until(label, action, accept, timeout = WAIT_MS) {
+export async function until(label, action, accept, timeout = WAIT_MS) {
   const stop = Date.now() + timeout;
   let last;
   while (Date.now() < stop) {
@@ -135,7 +135,7 @@ async function until(label, action, accept, timeout = WAIT_MS) {
   throw new Error(`Timed out waiting for ${label}: ${last instanceof Error ? last.message : JSON.stringify(last)}`);
 }
 
-class Cdp {
+export class Cdp {
   constructor(url, diagnostics) {
     this.url = url;
     this.diagnostics = diagnostics;
