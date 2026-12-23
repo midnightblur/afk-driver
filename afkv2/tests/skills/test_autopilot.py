@@ -344,7 +344,63 @@ def test_a_dirty_worktree_and_a_wrong_branch_refuse(tmp_path, monkeypatch):
     built = plan_of(tmp_path, monkeypatch)
     (built.work / "loose.txt").write_text("x", encoding="utf-8")
     git(built.work, "checkout", "-qb", "feat/other")
-    assert codes_of(start_gate.check_start(built.plan)) == ["wrong-branch", "dirty-worktree"]
+    failures = failures_of(start_gate.check_start(built.plan))
+    assert [item["code"] for item in failures] == ["wrong-branch", "dirty-worktree"]
+    assert "a stash hides them from the run" in failures[1]["next"]
+
+
+# --- the settled mockup behind the contracts --------------------------------------------------------------------------
+
+PROTOTYPE = """## Screens
+
+| Screen | Mockup | Entry point | Stories |
+|--------|--------|-------------|---------|
+| List | prototype/mockup.html#/list | menu | 1 |
+
+## Decisions
+
+- The list shows the newest order first.
+"""
+
+
+def screen_plan(tmp_path, monkeypatch, done=()):
+    """2 subtasks that build the screen `#/list` of a committed mockup and quote its line."""
+    texts = {name: contract_text(name).replace("- SDD: SDD.md#§8\n", "- SDD: SDD.md#§8\n- Mockup: prototype/mockup.html#/list — the list\n")
+             .replace("> (PRD §AC-001) it works\n", "> (PRD §AC-001) it works\n> (PROTOTYPE \"the newest order\") The list shows the newest order first.\n")
+             for name in ("0001-a", "0002-b")}
+    built = plan_of(tmp_path, monkeypatch, texts)
+    for name, text in {"PRD.md": "AC-001 it works\n", "SDD.md": "## §8 The screens\n", "PROTOTYPE.md": PROTOTYPE,
+                       "prototype/mockup.html": "<html></html>"}.items():
+        built.commit_code(f"docs/{name}", text, f"the {name}")
+    for name in done:
+        plan_contract.write_status(built.plan, name, "done")
+    return built
+
+
+def test_a_plan_that_quotes_the_committed_mockup_starts(tmp_path, monkeypatch):
+    answer = start_gate.check_start(screen_plan(tmp_path, monkeypatch).plan)
+    assert answer["ok"], answer
+
+
+def test_a_mockup_that_no_commit_holds_stops_the_start(tmp_path, monkeypatch):
+    built = screen_plan(tmp_path, monkeypatch)
+    (built.work / "docs" / "prototype" / "mockup.html").write_text("<html>round 2</html>", encoding="utf-8")
+    failures = failures_of(start_gate.check_start(built.plan))
+    assert [item["code"] for item in failures] == ["C-UNCOMMITTED", "dirty-worktree"]
+
+
+def test_a_quote_that_the_mockup_record_lost_stops_only_an_unfinished_subtask(tmp_path, monkeypatch):
+    built = screen_plan(tmp_path, monkeypatch, done=["0001-a"])
+    built.commit_code("docs/PROTOTYPE.md", PROTOTYPE.replace("newest order first", "newest order last"), "a later round")
+    failures = failures_of(start_gate.check_start(built.plan))
+    assert [(item["code"], item["where"]) for item in failures] == [("C-UNRESOLVED", "0002-b.md ## Context excerpts")]
+    assert "/afkv2:to-subtasks" in failures[0]["next"]
+
+
+def test_a_plan_with_no_mockup_has_no_citation_check_at_the_start(tmp_path, monkeypatch):
+    built = plan_of(tmp_path, monkeypatch)
+    monkeypatch.setattr(start_gate, "PLAN_FILES", tmp_path / "absent.py", raising=False)
+    assert start_gate.check_start(built.plan)["ok"]
 
 
 def test_a_forge_that_is_not_ready_refuses(tmp_path, monkeypatch):
