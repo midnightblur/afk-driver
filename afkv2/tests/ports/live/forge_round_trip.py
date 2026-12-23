@@ -101,7 +101,7 @@ def shown(runs):
 
 
 def jobs_and_draft_flag(change, repo, head):
-    """Run `job-view`, `job-start`, `change-draft` and `change-ready`, and answer each request with its answer."""
+    """Run `job-view`, `job-start`, `change-draft` and `change-ready`, and give each request with its answer, and the check runs before `job-start`."""
     seen = []
 
     def call(run, verb, **payload):
@@ -139,13 +139,7 @@ def jobs_and_draft_flag(change, repo, head):
         print(f"pull request {change} may still be Ready: set it to Draft by hand unless the next line says that it is", file=sys.stderr)
         print(f"change-draft: {forge('change-draft', id=change)}", file=sys.stderr)
         raise
-
-    # GitHub shows a new run some seconds after its start, so this read comes last.
-    after = check_runs(repo, head)
-    check(f"GitHub, commit {head}: check runs after job-start, against those before it", shown(after), shown(before))
-    seen.append({"method": "GET", "address": f"repos/{repo}/commits/{head}/check-runs", "body": None, "status": 200,
-                 "response": {"before job-start": before, "after job-start": after}})
-    return seen
+    return seen, before
 
 
 def round_trip(change):
@@ -155,6 +149,8 @@ def round_trip(change):
     repo = re.search(r"github\.com/([^/]+/[^/]+)/pull", view["url"]).group(1)
     head = gh("GET", f"repos/{repo}/pulls/{change}")["head"]["sha"]
     check(f"change-view {change}: head commit, against GitHub", view["head_sha"], head)
+
+    seen, before = jobs_and_draft_flag(change, repo, head)
 
     path, line = first_added_line(good("change-diff", id=change)["diff"])
 
@@ -198,7 +194,11 @@ def round_trip(change):
     status = good("ci-status", id=change)
     check("ci-status: status and link", (status["status"], status["url"]), ("success", view["url"]))
     check("ci-wait with no budget: status", good("ci-wait", id=change, budget=0)["status"], "success")
-    seen = jobs_and_draft_flag(change, repo, head)
+    # GitHub shows a new run some seconds after its start, so this read comes last.
+    after = check_runs(repo, head)
+    check(f"GitHub, commit {head}: check runs after job-start, against those before it", shown(after), shown(before))
+    seen.append({"method": "GET", "address": f"repos/{repo}/commits/{head}/check-runs", "body": None, "status": 200,
+                 "response": {"before job-start": before, "after job-start": after}})
     if os.environ.get("AFKV2_EVIDENCE"):
         Path(os.environ["AFKV2_EVIDENCE"], "1-jobs-and-draft-flag.json").write_text(json.dumps(seen, indent=1), encoding="utf-8")
 
