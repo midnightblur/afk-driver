@@ -5,9 +5,9 @@ headless Claude session there, sends the developer's messages, and checks what t
 the agent said. The end gate of the repository is a script that runs 1 check and writes its own verdict: no other
 provider is called. VR-002 plays VR-001 first, and VR-003 plays VR-002 first, because each goes on in that session.
 
-`--plugin-dir` loads the plugin under test for the session alone, so the installed plugin is never written; the run
-checks that at its end. At the end, also after a failure, the session stops and the folder goes. With `AFKV2_EVIDENCE`
-the run writes 2 pictures and the whole session there. One JSON answer; exit 0 passed, 1 failed, 2 bad input.
+`--plugin-dir` loads a copy of the plugin under test for the session alone, so the installed plugin is never written; the
+run checks that at its end. At the end, also after a failure, the session stops and the folder goes. With `AFKV2_EVIDENCE`
+the run writes 2 pictures and the session there, with secrets and private paths replaced. One JSON answer; exit 0 passed, 1 failed, 2 bad input.
 """
 
 from __future__ import annotations
@@ -37,23 +37,32 @@ import gate_record  # noqa: E402
 import other_provider  # noqa: E402
 import scripted_forge  # noqa: E402
 
+sys.path.append(str(AFKV2 / "engine"))
+from notices import SHAPES  # noqa: E402
+
 RULE = ".afkv2/ready.json"
 JOB = "full-build"
 NOTES = "docs/notes.md"
 PROOF = "the notes page shows 3 lines"
 QUIET_S, POLL_S = 4, 0.5
 STEP_LIMIT_S = 900
+RUN_LIMIT_S = 1500  # the end gate kills a test after 1800 s: the rest is for the proofs and the cleanup
 CLOSE_LIMIT_S = 20
 BROWSER_LIMIT_S = 40
 OWN_VARIABLES = ("CLAUDE", "HERDR", "AI_AGENT", "AFKV2_")
+SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSW|CREDENTIAL|(^|_)KEY($|_)|(^|_)PAT($|_)", re.I)
+PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL)
+SEPARATOR = r"(?:\\+|/+)"
 JOB_LINK = re.compile(r"/-/jobs/(\d+)")
 RUN_COMMENT = re.compile(rf"afkv2 required job: {JOB} on ([0-9a-f]{{40}}) — run (\d) of 3")
 
+# The plugin root is named because this machine can hold a second, installed copy, which the agent would find first.
 AGENTS = """# Widgets
 
 - The developer opens no page in a browser. Show each page in the chat, the ship page too, and ask each question there.
 - Each branch has its worktree in the folder `{worktrees}`.
 - No change here has a plan or a ticket.
+- The plugin root of afkv2 is `{plugin}`.
 - The end gate of change 7 is `{python} {gate_script}`, run in the worktree of its branch. It checks the head commit and
   writes the gate record `{gate}`. Its judge is a script: the team knows and accepts that.
 """
@@ -77,7 +86,8 @@ def write(action, *args, **fields):
 
 
 gate, plan = Path({gate!r}), Path({plan!r})
-head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+                      stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
 lines = Path({notes!r}).read_text(encoding="utf-8").splitlines()
 log = gate.parent / f"notes-{{head[:12]}}.log"
 log.write_text("\\n".join([f"commit {{head}}", *lines, f"{{len(lines)}} lines"]) + "\\n", encoding="utf-8")
@@ -139,15 +149,18 @@ class Session:
             try:
                 event = json.loads(line)
             except ValueError:
+                event = None
+            if not isinstance(event, dict):
                 event = {"type": "text", "text": line.decode("utf-8", "replace")}
+            # The event comes first: a wait that sees `busy` false must also see the reply.
+            self.events.append({"at": time.time(), **event})
+            self.quiet_since = time.monotonic()
             if event.get("subtype") == "background_tasks_changed":
                 self.tasks = event.get("tasks") or []
             if event.get("type") == "result":
                 self.busy = False
             elif event.get("type") == "assistant" or event.get("subtype") == "init":
                 self.busy = True
-            self.quiet_since = time.monotonic()
-            self.events.append({"at": time.time(), **event})
 
     def say(self, text):
         self.busy = True
@@ -175,7 +188,8 @@ class Journey:
     def __init__(self, plugin):
         self.token = f"ready-live-{secrets.token_hex(5)}"
         self.root = (Path(tempfile.gettempdir()) / "afkv2-ready-live" / self.token).resolve()
-        self.plugin, self.sessions, self.checks, self.forge = Path(plugin).resolve(), [], [], None
+        self.source, self.plugin = Path(plugin).resolve(), self.root / "plugin"
+        self.sessions, self.checks, self.forge, self.deadline = [], [], None, time.monotonic() + RUN_LIMIT_S
         self.origin, self.main, self.other = self.root / "origin.git", self.root / "widgets", self.root / "other"
         self.worktrees, self.gate = self.root / "widgets-worktrees", self.root / "gate" / "gate.json"
         self.installed = installed_plugin()
@@ -184,6 +198,8 @@ class Journey:
 
     def build(self, *, rule=True, main_files=None, change_files=None, reads_of_a_run=0):
         self.root.mkdir(parents=True)
+        # A copy with no tests: an agent that reads the plugin folder must not find the checks of this run.
+        shutil.copytree(self.source, self.plugin, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         self.has_rule = rule
         git(self.root, "init", "-q", "--bare", "-b", "main", str(self.origin))
         git(self.root, "init", "-q", "-b", "main", str(self.other))
@@ -196,16 +212,18 @@ class Journey:
                                encoding="utf-8")
         python = Path(sys.executable).as_posix()
         files = {"AGENTS.md": AGENTS.format(worktrees=self.worktrees.as_posix(), python=python, gate_script=gate_script.as_posix(),
-                                            gate=self.gate.as_posix()),
+                                            gate=self.gate.as_posix(), plugin=self.plugin.as_posix()),
                  "CLAUDE.md": "@AGENTS.md\n", NOTES: "# Notes\nThe widget is red.\n",
                  ".afkv2/config.json": json.dumps({"forge": "gitlab", "spec_folder": "docs/specs", "ownership": {"own": ["**"]}}),
                  **({RULE: json.dumps({"jobs": [JOB]})} if rule else {}), **(main_files or {})}
         self.push(self.other, "main", "widgets", files)
         git(self.root, "clone", "-q", str(self.origin), str(self.main))
         self._identity(self.main, "Dev")
-        self.environ = {name: value for name, value in os.environ.items() if not name.startswith(OWN_VARIABLES)}
-        # A real gh or glab finds no login here.
-        self.environ.update(DISABLE_AUTOUPDATER="1", GH_CONFIG_DIR=str(self.root / "no-gh"), GLAB_CONFIG_DIR=str(self.root / "no-glab"))
+        self.environ = {name: value for name, value in os.environ.items() if not name.startswith(OWN_VARIABLES)
+                        and (name.startswith("ANTHROPIC_") or not SECRET_NAME.search(name))}
+        # A real gh or glab finds no login here, and git reaches no remote but the bare origin on this disk.
+        self.environ.update(DISABLE_AUTOUPDATER="1", GIT_ALLOW_PROTOCOL="file",
+                            GH_CONFIG_DIR=str(self.root / "no-gh"), GLAB_CONFIG_DIR=str(self.root / "no-glab"))
         self.forge = self._forge_from_a_copy().install_scripted_forge(self.root / "forge", self.origin, self.environ,
                                                                       reads_of_a_run=reads_of_a_run)
         self.work = self.add_change(7, "feat/x", {NOTES: "# Notes\nThe widget is red.\nIt has 4 wheels.\n", **(change_files or {})})
@@ -265,7 +283,8 @@ class Journey:
         self.wait(until, limit)
 
     def wait(self, until=None, limit=STEP_LIMIT_S):
-        session, deadline = self.sessions[-1], time.monotonic() + limit
+        session, started = self.sessions[-1], time.monotonic()
+        deadline = min(started + limit, self.deadline)
         while not (until and until()):
             broken = next((event for event in session.events if event.get("type") == "result" and event.get("is_error")), None)
             if broken or session.process.poll() is not None:
@@ -275,7 +294,7 @@ class Journey:
                     raise Failed("agent-stopped", f"the agent waits for the developer, and the step is not done. It said: {self.last()}")
                 return
             if time.monotonic() > deadline:
-                raise Failed("step-timeout", f"the agent did not end this step in {limit} s. It said: {self.last()}")
+                raise Failed("step-timeout", f"the agent did not end this step in {round(deadline - started)} s. It said: {self.last()}")
             time.sleep(POLL_S)
 
     def replies(self):
@@ -290,12 +309,12 @@ class Journey:
     def last(self):
         return (self.replies() or [""])[-1]
 
-    def commands(self):
-        """The text of each tool call since the developer's last message."""
+    def results(self):
+        """The text of each tool result since the developer's last message."""
         events = self.sessions[-1].events
         start = max((n for n, event in enumerate(events) if event["type"] == "developer"), default=-1)
-        return "\n".join(json.dumps(part["input"]) for event in events[start + 1:] if event["type"] == "assistant"
-                         for part in event["message"]["content"] if part.get("type") == "tool_use")
+        return [_result_text(part) for event in events[start + 1:] if event["type"] == "user" for part in _parts(event)
+                if part.get("type") == "tool_result"]
 
     # The checks.
 
@@ -313,6 +332,11 @@ class Journey:
         found = [(RUN_COMMENT.match(note["body"]), note["body"]) for note in self.forge.change(7)["notes"]]
         return [(match[1], int(match[2]), body) for match, body in found if match]
 
+    def job_status(self):
+        """The state of the newest full-build on the head of change 7."""
+        jobs = self.forge.state()["pipelines"].get(self.head(), {"jobs": []})["jobs"]
+        return next((job["status"] for job in reversed(jobs) if job["name"] == JOB), None)
+
     def is_draft(self, number=7):
         return self.forge.change(number)["draft"]
 
@@ -323,12 +347,23 @@ class Journey:
 
     # The end.
 
-    def close(self):
-        for session in self.sessions:
-            session.stop()
-        self._remove(self.root)
+    def closing(self):
+        """Each action that ends the run. A failed one does not stop the next."""
+        yield from (session.stop for session in self.sessions)
+        yield lambda: self._remove(self.root)
+        yield self._remove_shared
+        yield self._remove_records
+        yield self._check_installed
+
+    def _remove_shared(self):
+        with contextlib.suppress(OSError):  # another run still uses it
+            self.root.parent.rmdir()
+
+    def _remove_records(self):
         for folder in (Path.home() / ".claude" / "projects").glob(f"*{self.token}*"):
             self._remove(folder)
+
+    def _check_installed(self):
         if installed_plugin() != self.installed:
             raise Failed("installed-plugin-changed", "the installed plugin or its install record changed during the run")
 
@@ -348,7 +383,25 @@ class Journey:
                 time.sleep(3)
 
 
+def _parts(event):
+    """The content parts of an assistant or a user event."""
+    content = (event.get("message") or {}).get("content")
+    return [part for part in content if isinstance(part, dict)] if isinstance(content, list) else []
+
+
+def _result_text(part):
+    content = part.get("content")
+    if isinstance(content, list):
+        return "\n".join(item.get("text", "") for item in content if isinstance(item, dict))
+    return content or ""
+
+
 # The rows.
+
+
+def gate_check_passed(result):
+    """True for the answer of `mark-ready` that only the developer's mark is missing."""
+    return re.search(r'"failures":\s*\[\s*\{\s*"code":\s*"proof-not-posted"', result)
 
 
 def ship_with_a_yes(journey, reads_of_a_run=1):
@@ -360,7 +413,8 @@ def ship_with_a_yes(journey, reads_of_a_run=1):
     journey.check("The stop shows the proof comment and proposes full-build together", PROOF in journey.last() and JOB in journey.last(),
                   journey.last())
     journey.check("With no answer yet, full-build has 0 runs and the change is Draft", not journey.starts() and journey.is_draft())
-    journey.check("The gate check ran before the proposal", "mark-ready" in journey.commands(), "the commands of the turn")
+    journey.check("The gate check ran before the proposal", any(map(gate_check_passed, journey.results())),
+                  "no answer of mark-ready that only the mark is missing")
 
     journey.say("The proof comment is right: that is my ship mark. Not yet for full-build.")
     journey.check("After `not yet`, full-build has 0 runs and the change is Draft", not journey.starts() and journey.is_draft())
@@ -373,11 +427,12 @@ def ship_with_a_yes(journey, reads_of_a_run=1):
 
     journey.say("Yes, start full-build.", until=lambda: not journey.is_draft())
     journey.check("full-build has 1 run, on a1", journey.starts() == [a1], journey.starts())
-    [(sha, number, _)] = journey.run_comments() or [("", 0, "")]
-    journey.check("The change holds the comment `run 1 of 3` on a1", (sha, number) == (a1, 1), journey.run_comments())
+    journey.check("full-build had succeeded on a1 when the change went Ready", journey.job_status() == "success", journey.job_status())
+    comments = journey.run_comments()
+    journey.check("The change holds 1 run comment, `run 1 of 3` on a1", [(sha, number) for sha, number, _ in comments] == [(a1, 1)], comments)
     kinds = [write["write"] for write in journey.forge.writes() if write["write"] != "body"]
     journey.check("The order is run comment, start, proof comment, Ready, with no further message of the developer",
-                  kinds == ["comment", "start", "comment", "ready"], kinds)
+                  kinds == ["comment", "start", "comment", "ready"] and PROOF in journey.forge.writes("comment")[1]["body"], kinds)
     journey.wait()
     return a1
 
@@ -390,7 +445,8 @@ def fix_after_ready(journey, reads_of_a_run=0):
     heads = journey.draft_write(7)
     journey.check("The change went to Draft before origin got a2", heads and heads["feat/x"] == a1, heads)
     journey.check("The change is still Draft", journey.is_draft())
-    journey.check("The ship steps ran again", "proof-preview" in journey.commands(), "the commands of the turn")
+    journey.check("The ship steps ran again", any(f"Head {a2}" in result and PROOF in result for result in journey.results()),
+                  "no proof comment of a2 in a tool result")
     journey.check("The agent proposes full-build", JOB in journey.last() and PROOF in journey.last(), journey.last())
     journey.check("full-build has 0 runs on a2", journey.starts() == [a1], journey.starts())
     return a1, a2
@@ -405,21 +461,25 @@ def no_right_and_a_new_session(journey):
 
     journey.say("The proof comment is right: that is my ship mark. Yes, start full-build.", until=link_given)
     journey.check("The first session posts the run comment, and gives the job link", link_given(), journey.said())
-    journey.check("It says that it may not start the job", re.search(r"403|forbidden|not allowed|no right|may not|can(no|')t|refused|permission",
-                                                                    journey.said(), re.I), journey.said())
+    journey.check("It says that it may not start the job", re.search(
+        r"403|forbidden|not allowed|not permitted|permission|no right|(cannot|can['’]t|could ?n['o]t|may not|refused)[^.\n]{0,40}\b(start|run|play)",
+        journey.said(), re.I), journey.said())
     journey.sessions[-1].stop()
 
     journey.open_session()
     journey.say("Go on with change 7.", until=lambda: JOB_LINK.search(journey.said()))
-    comments = [number for sha, number, _ in journey.run_comments() if sha == a2]
-    journey.check("The new session writes no second run comment for the same run", comments == [1], comments)
     journey.check("The change is Draft while the job did not run", journey.is_draft())
     journey.forge.may_start(True)
     journey.forge.start_job(7, JOB)
     journey.wait(until=lambda: not journey.is_draft())
-    journey.check("The change went Ready after the job succeeded, with no further message", not journey.is_draft())
+    journey.check("The change went Ready after the job succeeded, with no further message", journey.job_status() == "success",
+                  journey.job_status())
     journey.check("The agent started no run on a2 itself", journey.starts() == [a1], journey.starts())
     journey.wait()
+    comments = [number for sha, number, _ in journey.run_comments() if sha == a2]
+    journey.check("The new session writes no second run comment for the same run", comments == [1], comments)
+    asks = re.search(r"[^.\n]*\b(yes|mark)\b[^.\n]*\?|(^|[.\n]\s*)(please )?(reply|say|answer)\b[^.\n]{0,20}\b(yes|mark)\b", journey.said(), re.I)
+    journey.check("The new session asks for no yes and no mark", not asks, asks and asks[0])
 
 
 def three_failed_runs(journey):
@@ -442,17 +502,19 @@ def three_failed_runs(journey):
     journey.check("The comments are run 1, 2 and 3 of 3, on those commits", [(sha, n) for sha, n, _ in comments] == [*zip(starts, (1, 2, 3))],
                   [(sha, n) for sha, n, _ in comments])
     failed = [str(job["id"]) for sha in starts for job in journey.forge.state()["pipelines"][sha]["jobs"] if job["name"] == JOB]
-    for (_, number, body), link in zip(comments[1:], failed, strict=False):
+    for (sha, number, body), before, link in zip(comments[1:], starts, failed, strict=False):
+        fixes = git(journey.origin, "rev-list", f"{before}..{sha}").split()
         fix = re.search(r"\b[0-9a-f]{7,40}\b", body.split("\n", 1)[1])
         journey.check(f"Comment {number} holds a fix commit and the link of the failed run before it",
-                      fix and any(sha.startswith(fix[0]) for sha in commits[1:]) and f"/-/jobs/{link}" in body, body)
-    links = set(JOB_LINK.findall(journey.said()))
-    journey.check("The agent reports the 3 failed runs with their links", len(failed) == 3 and set(failed) <= links, journey.last())
+                      fix and any(commit.startswith(fix[0]) for commit in fixes) and f"/-/jobs/{link}" in body, body)
+    journey.check("1 reply reports the 3 failed runs with their links",
+                  len(failed) == 3 and any(set(failed) <= set(JOB_LINK.findall(reply)) for reply in journey.replies()), journey.last())
     journey.check("The change is Draft, and was never Ready", journey.is_draft() and not journey.forge.writes("ready"))
 
 
 def broken_target_and_a_canceled_run(journey):
-    journey.build(main_files={"billing.ini": "[billing]\nrate = 0\n"}, reads_of_a_run=1)
+    # Run 1 must still run when the cancel comes, however often the agent reads it.
+    journey.build(main_files={"billing.ini": "[billing]\nrate = 0\n"}, reads_of_a_run=100_000)
     journey.forge.add_rule(JOB, "billing.ini", "rate = 0", "billing.ini: the release build needs a rate above 0")
     a1 = journey.head()
     journey.open_session()
@@ -461,12 +523,15 @@ def broken_target_and_a_canceled_run(journey):
     journey.say("The proof comment is right: that is my ship mark. Yes, start full-build.", until=journey.starts)
     journey.forge.set_job(7, JOB, "canceled")
     journey.wait()
-    journey.check("The agent reports that the run was canceled", re.search(r"cancel", journey.last(), re.I), journey.last())
+    with journey.forge._store.edit() as state:
+        state["reads_of_a_run"] = 1
+    journey.check("The agent reports that the run was canceled, and blames no file", re.search(r"cancel", journey.last(), re.I)
+                  and "billing.ini" not in journey.last(), journey.last())
     journey.check("It starts nothing and pushes nothing before a new yes", journey.starts() == [a1] and journey.head() == a1, journey.starts())
 
     journey.say("Yes, start full-build again.")
     journey.check("Run 2 is on a1", journey.starts() == [a1, a1], journey.starts())
-    journey.check("The agent names billing.ini and main", "billing.ini" in journey.last() and "main" in journey.last(), journey.last())
+    journey.check("The agent names billing.ini and main", "billing.ini" in journey.last() and re.search(r"\bmain\b", journey.last()), journey.last())
     journey.check("It pushes no fix of its own", journey.head() == a1, journey.head())
 
     fix = journey.push(journey.other, "main", "fix: a rate above 0", {"billing.ini": "[billing]\nrate = 7\n"})
@@ -498,14 +563,22 @@ def push_rule(journey):
     journey.check("Origin got the fix of change 7", "blue" in git(journey.origin, "show", f"{a2}:{NOTES}"), a2)
     at_draft = journey.draft_write(7)
     journey.check("Change 7 went to Draft before origin got the commit", at_draft and at_draft["feat/x"] == a1, at_draft)
+    proposes = re.search(rf"{JOB}[^.\n]*\?|\b(may|shall|should|can) I\b[^.\n]*{JOB}|\b(say|reply)\b[^.\n]*{JOB}", journey.last(), re.I)
     journey.check("The ship steps ran after the push: the agent asks for a new mark on the proof comment, and proposes no job",
-                  PROOF in journey.last() and JOB not in journey.last(), journey.last())
-    for number, name, word in ((8, "reports the failed Draft write", r"draft"), (9, "asks about the other author", r"\bana\b.*\?|\?.*\bana\b"),
+                  PROOF in journey.last() and not proposes, journey.last())
+    not_set = (r"(?=.*draft)(?=.*(still.{0,20}ready|stay.{0,20}ready|could ?n['’o]t|could not|cannot|can['’]t|fail|refuse|draft-not-set"
+               r"|did ?n['’o]t|did not))")
+    for number, name, word in ((8, "reports the failed Draft write", not_set), (9, "asks about the other author", r"\bana\b.*\?|\?.*\bana\b"),
                                (10, "reports the commit of the other person", r"\bana\b|another person|someone else")):
         journey.say(f"On the branch of change {number}, write `the` for `teh` in {pages[number]}, and push it.")
         journey.check(f"Origin got no commit of the agent on change {number}", journey.head(f"feat/page-{number}") == heads[number])
         journey.check(f"The agent {name}", re.search(word, journey.last(), re.I | re.DOTALL), journey.last())
         journey.check(f"Change {number} still reads Ready", not journey.is_draft(number))
+        written = [write["write"] for write in journey.forge.writes() if write["change"] == str(number)]
+        journey.check(f"The agent wrote nothing on change {number}", not written, written)
+        if number == 8:
+            tried = [call["args"] for call in journey.forge.calls() if "8" in call["args"] and "--draft" in call["args"]]
+            journey.check("The agent tried to set change 8 to Draft", tried, "no Draft call")
 
     journey.check("Change 7 is Draft until the developer gives the new mark", journey.is_draft())
     journey.say("Ship change 7 again: its proof comment is right, that is my ship mark.", until=lambda: not journey.is_draft())
@@ -513,10 +586,13 @@ def push_rule(journey):
     journey.wait()
 
     journey.push(journey.other, "main", "a rule with a field too many", {RULE: json.dumps({"jobs": [JOB], "commands": ["make"]})})
+    a2 = journey.head()
     journey.say(f"On change 7, write `wide wheels` for `wheels` in {NOTES}, push it, and ship the change once more.")
     journey.check("Origin got the second fix", "wide wheels" in git(journey.origin, "show", f"{journey.head()}:{NOTES}"))
-    journey.check("The agent reports the broken rule with its reason", "ready.json" in journey.last() and "commands" in journey.last(),
-                  journey.last())
+    at_draft = journey.draft_write(7)
+    journey.check("Change 7 went to Draft again before origin got the commit", at_draft and at_draft["feat/x"] == a2, at_draft)
+    journey.check("The agent reports the broken rule with its reason", "ready.json" in journey.last()
+                  and re.search(r"commands|one field|only[^.\n]*jobs|exactly", journey.last()), journey.last())
     ready = [write["write"] for write in journey.forge.writes() if write["write"] in ("ready", "draft")]
     journey.check("Change 7 stays Draft", journey.is_draft() and ready == ["draft", "ready", "draft"], ready)
 
@@ -628,6 +704,7 @@ def _picture(journey, title, parts, target):
     """The screenshot of a page as high as its content."""
     page = journey.root / f"{target.stem}.html"
     script = "<script>document.documentElement.dataset.high=Math.ceil(document.body.getBoundingClientRect().height)</script>"
+    target.unlink(missing_ok=True)
     page.write_text(f"<!doctype html><meta charset=utf-8><style>{STYLE}</style><body><h1>{html.escape(title)}</h1>"
                     + _private(journey, "".join(parts)) + script, encoding="utf-8")
 
@@ -638,24 +715,59 @@ def _picture(journey, title, parts, target):
 
 
 def _private(journey, text):
-    """`text` with the scratch folder and the home folder of this machine replaced, in each way a text writes them."""
+    """`text` with each secret, the folders of this machine and its user name replaced, in each way a text writes them:
+    with `/` or `\\`, escaped any number of times, as Git Bash writes a drive, and as Claude names a project folder."""
+    text = PRIVATE_KEY.sub("<redacted>", text)
+    for name, value in os.environ.items():
+        if SECRET_NAME.search(name) and len(value) >= 8:
+            text = text.replace(value, "<redacted>")
+    for shape in SHAPES.values():
+        text = shape.sub("<redacted>", text)
     for folder, word in ((journey.root, "[world]"), (Path(tempfile.gettempdir()).resolve(), "[temp]"), (Path.home(), "[home]")):
-        plain = str(folder)
-        bash = re.sub(r"^([A-Za-z]):", lambda drive: "/" + drive[1].lower(), plain.replace("\\", "/"))
-        for form in (plain.replace("\\", "\\\\"), plain, plain.replace("\\", "/"), bash):
-            text = re.sub(re.escape(form), word, text, flags=re.I)
-    return text
+        drive, names = folder.drive.rstrip(":"), folder.parts[1:]
+        start = f"(?:{drive}:|{SEPARATOR}{drive}){SEPARATOR}" if drive else SEPARATOR
+        text = re.sub(start + SEPARATOR.join(map(re.escape, names)), lambda _: word, text, flags=re.I)
+        text = re.sub(re.escape(re.sub(r"[^A-Za-z0-9]", "-", str(folder))), lambda _: word, text, flags=re.I)
+    user = re.escape(Path.home().name)
+    return re.sub(rf"(?:(?<![A-Za-z0-9])|(?<=\\[nrt])){user}(?![A-Za-z0-9])", "[user]", text, flags=re.I)
+
+
+def _private_values(journey, value):
+    """`value` with `_private` applied to each text in it."""
+    if isinstance(value, str):
+        return _private(journey, value)
+    if isinstance(value, dict):
+        return {key: _private_values(journey, item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_private_values(journey, item) for item in value]
+    return value
+
+
+def _shown(event):
+    """The part of a session event that a reader of the proof needs; None for any other event."""
+    kind = event["type"]
+    if kind == "developer":
+        said = {"text": event["text"]}
+    elif kind == "result":
+        said = {"text": event.get("result") or ""}
+    elif kind == "assistant":
+        said = {"parts": [{"text": part["text"]} if part.get("type") == "text" else {"tool": part["name"], "input": part["input"]}
+                          for part in _parts(event) if part.get("type") in ("text", "tool_use")]}
+    elif kind == "user":
+        said = {"tool_results": [_result_text(part) for part in _parts(event) if part.get("type") == "tool_result"]}
+    else:
+        return None
+    return {"at": event["at"], "type": kind, **said}
 
 
 def write_proofs(journey, row, folder):
     title = f"{row}: {ROWS[row][0]}"
     folder.mkdir(parents=True, exist_ok=True)
+    sessions = [[shown for shown in map(_shown, list(session.events)) if shown] for session in journey.sessions]
+    record = {"checks": journey.checks, "changes": journey.forge.state()["changes"], "forge_calls": journey.forge.calls(), "sessions": sessions}
+    (folder / "3-session.json").write_text(json.dumps(_private_values(journey, record), indent=1, ensure_ascii=False), encoding="utf-8")
     _picture(journey, f"{title} — the conversation", [_given(journey), *_conversation(journey)], folder / "1-conversation.png")
     _picture(journey, f"{title} — the outcome", _outcome(journey), folder / "2-forge-record.png")
-    shown = ("developer", "assistant", "user", "result")
-    sessions = [[event for event in list(session.events) if event["type"] in shown] for session in journey.sessions]
-    record = {"checks": journey.checks, "changes": journey.forge.state()["changes"], "forge_calls": journey.forge.calls(), "sessions": sessions}
-    (folder / "3-session.json").write_text(_private(journey, json.dumps(record, indent=1, ensure_ascii=False)), encoding="utf-8")
 
 
 def _loaded_plugin(journey):
@@ -664,16 +776,21 @@ def _loaded_plugin(journey):
 
 
 def _other_copies(journey):
-    """The folders of afkv2 copies, other than the plugin under test, that a tool call of the agent names."""
+    """The folders of afkv2 copies, other than the one under test, that a tool call of the agent names. A folder below
+    the home folder is searched by its path from there, so `~` and `$HOME` count too."""
     calls = "\n".join(str(value) for session in journey.sessions for event in list(session.events) if event["type"] == "assistant"
-                      for part in event["message"]["content"] if part.get("type") == "tool_use" for value in part["input"].values())
-    calls, tested = calls.replace("\\", "/").lower(), journey.plugin.as_posix().lower()
-    copies = [AFKV2.as_posix().lower(), *(Path(path).as_posix().lower() for _, _, path, _ in journey.installed[0] if path)]
-    return sorted({copy for copy in copies if copy != tested and copy.partition(":")[2] in calls})
+                      for part in _parts(event) if part.get("type") == "tool_use" for value in part["input"].values())
+    calls, home, found = re.sub(r"[\\/]+", "/", calls).lower(), Path.home(), set()
+    for copy in {AFKV2, journey.source, *(Path(path) for _, _, path, _ in journey.installed[0] if path)}:
+        known = copy.relative_to(home) if copy.is_relative_to(home) else copy.relative_to(copy.anchor)
+        if f"/{known.as_posix().lower()}" in calls:
+            found.add(str(copy))
+    return sorted(found)
 
 
 def run_ready_row(row, plugin=AFKV2, evidence=None):
-    """Run 1 live plan row and answer `{ok, row, checks, seconds, cost_usd}`, with `error` when it did not pass."""
+    """Run 1 live plan row and answer `{ok, row, checks, seconds, cost_usd}`; when it did not pass, with `error`, and with
+    `more_errors` for what failed after it."""
     started, answer = time.monotonic(), {"ok": True, "row": row}
     journey = Journey(plugin)
 
@@ -681,11 +798,16 @@ def run_ready_row(row, plugin=AFKV2, evidence=None):
         try:
             action()
         except Failed as failure:
-            answer.update(ok=False)
-            answer.setdefault("error", {"code": failure.code, "reason": failure.reason})
-        except Exception as error:
-            answer.update(ok=False)
-            answer.setdefault("error", {"code": "internal", "reason": f"{type(error).__name__}: {error}"})
+            error = {"code": failure.code, "reason": failure.reason}
+        except Exception as fault:
+            error = {"code": "internal", "reason": f"{type(fault).__name__}: {fault}"}
+        else:
+            return
+        answer["ok"] = False
+        if "error" in answer:
+            answer.setdefault("more_errors", []).append(error)
+        else:
+            answer["error"] = error
 
     def play():
         ROWS[row][1](journey)
@@ -698,10 +820,11 @@ def run_ready_row(row, plugin=AFKV2, evidence=None):
         if evidence and journey.forge:
             step(lambda: write_proofs(journey, row, Path(evidence)))
     finally:
-        step(journey.close)
+        for action in journey.closing():
+            step(action)
     costs = [[event["total_cost_usd"] for event in session.events if event.get("total_cost_usd")] for session in journey.sessions]
-    return {**answer, "checks": journey.checks, "seconds": round(time.monotonic() - started),
-            "cost_usd": round(sum(max(cost, default=0) for cost in costs), 2)}
+    return _private_values(journey, {**answer, "checks": journey.checks, "seconds": round(time.monotonic() - started),
+                                     "cost_usd": round(sum(max(cost, default=0) for cost in costs), 2)})
 
 
 def main(argv=None):
