@@ -11,7 +11,7 @@
 
 ## Decision
 
-1. **Ignore rule.** Setup adds the line `/.afkv2/config.json` to `.git/info/exclude` when no rule covers the file. The git manual gives this file for "auxiliary files that live inside the repository but are specific to one user's workflow" (gitignore, "Description"). The line names the file and not the folder, because a repository may commit another file of `.afkv2/`.
+1. **Ignore rule.** Setup adds the line `/.afkv2/config.json` to `.git/info/exclude` when no rule covers the file. The git manual gives this file for "auxiliary files that live inside the repository but are specific to one user's workflow" (gitignore, "Description"). The line names the file and not the folder, because a team commits another file of it: `.afkv2/ready.json`, the Ready rule of #232.
 2. **Settings.** 1 file, in the main checkout. A linked worktree with no file of its own reads and writes that one. A worktree that has the file keeps it. A linked worktree of a submodule or of a bare repository `x.git` finds no main checkout, so it needs its own file.
 3. **Live proof.** 1 file per branch, `<common git folder>/afkv2/live/<branch>.json`. `live_build.py prove` writes it, and the config reader answers it as `live`. A branch with no proof reads the `live` block of the config in its own checkout, which an older version committed there. Nothing deletes a proof file: the newest one is the draft of the next branch.
 4. **New branch.** The block proven last on another branch is a draft, `live_draft`, with no proof fields. No gate starts it: propose-verification and the small lane prove it on the new branch first. prototype and design-system do start it, because they only copy the look of the app, and go on without it when the start fails.
@@ -40,7 +40,7 @@ The reader takes the branch from the `HEAD` file and starts no process. In a rep
 | Alternative | Pros | Cons | Reason rejected |
 |-------------|------|------|-----------------|
 | a line in `.gitignore` | reaches each clone by a pull | setup changes a file of the team for 1 developer's tool, and needs a commit | the same problem in another file |
-| ignore the folder `.afkv2/` | 1 shorter rule | `git add` refuses a file of that folder that a team wants to commit | blocks a shared file |
+| ignore the folder `.afkv2/` | 1 shorter rule | `git add` refuses `.afkv2/ready.json` | blocks the Ready rule of a team |
 | copy the config into each new worktree | no fallback in the reader | each tool that makes a worktree must copy it; the copies differ after an edit | several copies of 1 setting |
 | the proof in the main checkout's config | 1 file | 2 features at the same time overwrite each other's proof, and a gate then starts the build of the other feature | wrong build under test |
 | a new branch uses the newest proof of any branch | no question on a new branch | a start line can name a path or a port of the other worktree | a gate must start only what was proven on its branch |
