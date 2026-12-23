@@ -33,7 +33,7 @@ Run this when the branch has its first commits, and again at ship.
    |-------|-------|
    | `description` | what changes and why, for this reader |
    | `requests` | a list of `{person, role, request}`: one entry per person, `person` a forge login with no @, `role` `assignee` or `reviewer`. `request` names the one thing this person must do or read |
-   | `proofs` | a list of `{row, behavior, level, ran, evidence}`: 1 proof line per changed user-visible behavior. `row` is the plan row id, or a short name when the behavior has no plan row. `level` is `static`, `unit`, `integration`, `contract`, `api`, `ui-e2e` or `acceptance`. `ran` is the command or method. `evidence` is the result, link or file. With a gate record, take `proof_lines` of `proof-preview`: 1 per row. A change with no user-visible behavior gives an empty list. A subtask with a `Mockup:` design ref adds 1 line per mockup route: `level` `ui-e2e`, `ran` `side by side with the mockup`, `evidence` the 2 screenshots of `<plan>/review/<subtask>.mockup.md` |
+   | `proofs` | a list of `{row, behavior, level, ran, evidence}`: 1 proof line per changed user-visible behavior. `row` is the plan row id, or a short name when the behavior has no plan row. `level` is `static`, `unit`, `integration`, `contract`, `api`, `ui-e2e` or `acceptance`. `ran` is the command or method. `evidence` is the result, link or file. With a gate record, take `proof_lines` of `proof-preview`: 1 per row. A change with no user-visible behavior gives an empty list. A subtask with a `Mockup:` design ref adds 1 line per mockup route: `level` `ui-e2e`, `ran` `side by side with the mockup`, `evidence` the version of the mockup, the count of each verdict and each `overruled` row, from its record `<plan>/review/<subtask>.mockup.md`. A small change that compared a screen adds the same line, from its record in scratch |
    | `found` | optional: a list of `{what, where, how}`, each bug seen along the way (below), with `pick`, `by` and `reason` once picked |
    | `mergeability` | the case that this change can merge now: the merge facts, what it can break, and how to undo it |
    | `self_critique` | one pass, one text: read `git diff <target>...HEAD` and the parts as the reviewer. Name the weakest point. Fix what costs little, and write what stays |
@@ -46,7 +46,7 @@ Run this when the branch has its first commits, and again at ship.
 
 ### Found along the way
 
-A bug you see outside your task: change no code for it. Add it to `found` at the next `open`: `what`, `where` (the file or the page) and `how` you saw it. A hands-off run adds to the same list.
+A bug you see outside your task: change no code for it. Add it to `found` at the next `open`: `what`, `where` (the file or the page) and `how` you saw it. A hands-off run adds to the same list. Add each fault of the mockup that a `.mockup.md` record names under its table.
 
 A found bug that blocks a planned proof, or corrupts data or the running app: fix it in place, as its own task with its own test first and its own proof line. Give it `pick: fix-in-place`, `by` your name and the `reason`.
 

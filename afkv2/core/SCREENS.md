@@ -44,10 +44,10 @@ Ask 3 questions for each move:
 
 Any other difference is not done. The fix sits outside your Scope: `CALL` of kind `scope`. 2 documents disagree, or no fix works: park.
 
-- A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: name the part and that subtask in your report.
+- A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: name the part and that subtask under the table of the record.
 - The PRD rules behaviour, rules, data, access and flows. The mockup rules the look, the layout, the text and the UX details.
 - A standard component keeps its own look, such as its padding and its border. The mockup rules which parts exist, their place, their text and their states.
-- The mockup itself hides how to make a move, or does 2 things for 1 move: name it in the record and in your report.
+- The mockup itself hides how to make a move, or does 2 things for 1 move: name it under the table. The developer reads it in the change, as a bug found along the way.
 
 ## The record
 
@@ -66,7 +66,7 @@ Any other difference is not done. The fix sits outside your Scope: `CALL` of kin
 - The first line names the version of the mockup that you compared.
 - The table has 1 row for each `PROTOTYPE` line that the contract cites, with the words of the citation, and 1 row for each move.
 - `State` names 2 pictures of that state, taken after the same moves on both sides: `<state>-mockup.png` and `<state>-build.png`, in the folder `<plan>/review/<subtask>.mockup/`. Rows can share a state.
-- The small lane has no plan: write the record in scratch, and name the version of the mockup and the verdicts in the proofs of the change.
+- The small lane has no plan: write the record in scratch, and ask the developer where this guide says park or `CALL`.
 
 ## When the browser driver cannot make a move
 

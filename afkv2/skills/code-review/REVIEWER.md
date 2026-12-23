@@ -28,6 +28,6 @@ Your whole answer is one JSON array; `[]` means you found nothing.
 | Severity | Means |
 |----------|-------|
 | critical | a wrong result, lost data, a security hole, or a broken "never" rule |
-| high | an acceptance bullet not met, a real defect on a reachable path, a broken caller. On a screen: a difference from the mockup that no quoted source overrules, a comparison that was not made, a plain control where the repository has a standard component, a missing required mark or validation |
+| high | an acceptance bullet not met, a real defect on a reachable path, a broken caller. On a screen: a difference from the mockup that no quoted source overrules, a comparison that was not made (a plan whose `> App:` line reads `none · <card id>` needs none), a plain control where the repository has a standard component, a missing required mark or validation |
 | medium | a weak test, a missing negative case, a defect on a rare path |
 | low | an optional improvement |
