@@ -29,10 +29,11 @@ def test_each_step_that_meets_a_screen_reads_the_guide(name):
 
 def test_the_example_record_of_the_guide_passes_the_check_of_done():
     template = text_of(GUIDE).split("```markdown\n", 1)[1].split("```", 1)[0]
-    header, *rows = table_rows(template)
+    header, *cells = table_rows(template)
+    rows = [dict(zip(header, row, strict=True)) for row in cells]
     assert set(mockup_record.COLUMNS) <= set(header)
-    assert [row[4] for row in rows if not mockup_record.VERDICT.fullmatch(row[4])] == []
-    assert any(mockup_record.QUOTED_LINE.search(row[1]) for row in rows)
+    assert mockup_record.row_gaps(rows) == []
+    assert any(mockup_record.QUOTED_LINE.search(row["Line or move"]) for row in rows)
 
 
 @pytest.mark.parametrize("line, readers", [
@@ -42,6 +43,16 @@ def test_each_line_under_the_table_of_the_record_has_a_reader(line, readers):
     record = text_of(GUIDE).split("```markdown\n", 1)[1].split("```", 1)[0]
     assert f"\n{line} " in record
     assert [name for name in readers if f"`{line}`" not in text_of(name)] == []
+
+
+def test_the_developer_reads_each_difference_that_stays():
+    assert "each `overruled`, `limit` and `Fault:`" in text_of("skills/autopilot/SKILL.md")
+    assert "each `overruled` and each `limit` row" in text_of("skills/create-change-request/SKILL.md")
+
+
+def test_no_step_leaves_the_look_to_a_later_one():
+    assert "no subtask holds only the look, and none leaves it to a later one" in text_of("skills/to-subtasks/SLICING.md")
+    assert "The look of a part that you build is never `Later:`" in text_of(GUIDE)
 
 
 def test_only_the_card_of_the_developer_excuses_the_comparison():

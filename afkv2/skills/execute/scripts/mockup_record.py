@@ -20,7 +20,9 @@ from start_gate import git_line, no_app_card  # noqa: E402
 
 SCREEN = re.compile(r"Mockup: ([^\s#]+)(#\S*)?")
 QUOTED_LINE = re.compile(r'PROTOTYPE "\s*([^"]+?)\s*"')
+LOOK = re.compile(r"look\s*(:|$)", re.I)
 VERDICT = re.compile(r"same|fixed [0-9a-f]{7,40}\b.*|overruled by \S.*")
+LIMIT = re.compile(r"limit of [^:]+: \S.*")
 COLUMNS = ("Screen", "Line or move", "Verdict", "State")
 
 
@@ -39,8 +41,13 @@ def gaps(plan, contract):
     if missing:
         return [f"the table of {record} has no column {', '.join(missing)}"]
     rows = [dict.fromkeys(header, "") | {name: _plain(cell) for name, cell in zip(header, row)} for row in cells]
-    return [*_version_gaps(contract, {file for file, _ in screens}, text), *_row_gaps(contract, [route for _, route in screens], rows),
-            *_verdict_gaps(rows), *_picture_gaps(rows, record.with_suffix(""))]
+    return [*_version_gaps(contract, {file for file, _ in screens}, text), *_contract_gaps(contract, [route for _, route in screens], rows),
+            *row_gaps(rows), *_picture_gaps(rows, record.with_suffix(""))]
+
+
+def row_gaps(rows):
+    """What the rows lack by themselves: a verdict of the guide in each row, and a verdict on the look of each state."""
+    return [*_verdict_gaps(rows), *_look_gaps(rows)]
 
 
 def _version_gaps(contract, files, text):
@@ -50,9 +57,9 @@ def _version_gaps(contract, files, text):
             for file, version in versions.items() if not version or version not in text]
 
 
-def _row_gaps(contract, routes, rows):
+def _contract_gaps(contract, routes, rows):
     """Each screen of the contract with no move, and each line of PROTOTYPE.md that the contract cites with no row."""
-    moved = [row["Screen"] for row in rows if not QUOTED_LINE.search(row["Line or move"])]
+    moved = [row["Screen"] for row in rows if not QUOTED_LINE.search(row["Line or move"]) and not LOOK.match(row["Line or move"])]
     compared = {words for row in rows for words in QUOTED_LINE.findall(row["Line or move"])}
     cited = " ".join(contract.sections[name].replace("\n>", " ") for name in ("Context excerpts", "Acceptance"))
     return ([f"no row with a move on the screen {route}" for route in routes
@@ -67,8 +74,18 @@ def _plain(text):
 
 
 def _verdict_gaps(rows):
-    return [f"the verdict {row['Verdict']!r} of {row['Line or move']!r} is not `same`, `fixed <commit>` or `overruled by <id>`"
-            for row in rows if not VERDICT.fullmatch(row["Verdict"])]
+    """A limit of a component excuses only a look: a move that does nothing is a gap, whatever the component."""
+    return [f"the verdict {row['Verdict']!r} of {row['Line or move']!r} is not `same`, `fixed <commit>`, `overruled by <id>`"
+            " or, in a row `look`, `limit of <component>: <what it cannot show>`"
+            for row in rows if not VERDICT.fullmatch(row["Verdict"])
+            and not (LOOK.match(row["Line or move"]) and LIMIT.fullmatch(row["Verdict"]))]
+
+
+def _look_gaps(rows):
+    """Each state whose pair of pictures has no verdict of its own: a row on a move says what happens, not what is seen."""
+    judged = {row["State"] for row in rows if LOOK.match(row["Line or move"])}
+    return [f"no row `look` or `look: <part>` for the state {state!r}: open both pictures, and name what differs"
+            for state in dict.fromkeys(row["State"] for row in rows) if state not in judged]
 
 
 def _picture_gaps(rows, folder):

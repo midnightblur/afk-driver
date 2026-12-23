@@ -985,6 +985,9 @@ MOCKUP_RECORD = """> Mockup: prototype/mockup.html · {blob}
 | #/list | PROTOTYPE "the newest order first" | newest on top | newest on top | same | start |
 | `#/list` | drag a row | it moves | it moves | `fixed 1a2b3c4` | moved |
 | #/form | leave the name empty | an error | no error | overruled by AC-001: "it works" | moved |
+| #/list | look | 3 rows under a grey head | the same | same | start |
+| #/list | look: a row | a truck icon | no icon | fixed 1a2b3c4 | moved |
+| #/form | look: the date field | its icon on the left | on the right | limit of DateField: its icon has 1 place | moved |
 """
 
 
@@ -1026,12 +1029,16 @@ def test_done_refuses_a_screen_with_no_record_or_an_older_mockup(screen_run):
 @pytest.mark.parametrize("old, new, words", [
     ('PROTOTYPE "the newest order first"', "the order of the rows", 'PROTOTYPE "the newest order first"'),
     ("| `#/list` | drag a row |", '| #/list | PROTOTYPE "a second line" |', "#/list"),
-    ("| #/form |", "| #/form-2 |", "#/form"),
-    ("| same |", "| close enough |", "close enough"),
+    ("| `#/list` | drag a row |", "| #/list | look: a dragged row |", "no row with a move on the screen #/list"),
+    ("| #/form | leave", "| #/form-2 | leave", "no row with a move on the screen #/form"),
+    ("| newest on top | same |", "| newest on top | close enough |", "close enough"),
     ("`fixed 1a2b3c4`", "fixed later", "fixed later"),
     ('overruled by AC-001: "it works"', "overruled", "'overruled'"),
-    ("| same | start |", "| same | opened |", "opened-"),
-    ("| same | start |", "| same |", "no picture -"),
+    ("| newest on top | same | start |", "| newest on top | same | opened |", "opened"),
+    ("| newest on top | same | start |", "| newest on top | same |", "no "),
+    ("limit of DateField: its icon has 1 place", "limit of DateField", "'limit of DateField'"),
+    ("`fixed 1a2b3c4`", "limit of List: it has no drag", "'limit of List: it has no drag' of 'drag a row'"),
+    ("| #/list | look | 3 rows", "| #/list | the rows | 3 rows", "no row `look` or `look: <part>` for the state 'start'"),
     ("| Verdict | State |", "| Result | State |", "Verdict"),
 ])
 def test_done_names_each_gap_of_the_record(screen_run, old, new, words):
