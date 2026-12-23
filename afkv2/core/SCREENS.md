@@ -15,8 +15,8 @@ The target: the build works as the mockup does, and the 2 look 99% alike. A pers
 
 - The mockup: open its file in the browser driver by its `file://` address. `PROTOTYPE.md` lacks a passage that your contract quotes: the files are old. Stop, and park.
 - The build: build HEAD first, because a start command can serve an older build. Start the app by the `live` block of `.afkv2/config.json`: run `start` as a background command that the harness tracks, in `/bin/sh`, or in Git Bash on Windows, and wait until `address` answers. See 1 of your changes on the screen before you compare. An app that answered before your start and does not show your change belongs to another build: park, and name its process.
-- Give both sides the same window size, zoom and role. Give the build the data of the mockup: as many things, in the same states, with texts of the same length. With other data you compare 2 different screens. Work in your own tab.
-- Leave out the notes to the reviewer (`mockup-note`), and the frame of the app around the screen when the feature does not change it.
+- Give both sides the same window size, zoom and role. Give the build the data of the mockup: as many things, in the same states, with texts of the same length. With other data you compare 2 different screens. Enter it through the app or its test data, never in the product code. Work in your own tab.
+- Hide each note to the reviewer (`mockup-note`) by script before you measure and take pictures: it moves the parts around it. Skip the frame of the app around the screen when the feature does not change it.
 - Keep the app running until the review ends, then stop it by the `stop` command of the block, else stop your background command. The gate tests any app that still answers.
 
 ## Make the same moves on both
@@ -41,25 +41,25 @@ Ask 2 questions for each move:
 
 Take a pair of each state that the moves reach: 1 picture of each side. States are the screen as it opens, each pane, tab, menu, list and dialog, a selected thing, a field in error, unsaved work and a locked record. Then, for each pair:
 
-1. Measure the main elements on both sides with `getComputedStyle` and `getBoundingClientRect`: font, size, weight, colours, border, padding, height, place. Fix each value that differs.
+1. Measure the main elements on both sides with `getComputedStyle` and `getBoundingClientRect`: text size, weight, colours, border, padding, height, place. Fix each value that differs. The font family stays that of the app.
 2. Open both pictures and look at them: a picture that you only saved shows you nothing. Go from the top to the bottom, part by part, and name what each side shows: layout, order, spacing, size, colour, icon, badge, text, state. Take a small part alone, by its `uid`.
 3. Fix each difference, and take the pair again.
 
-Repeat until a whole pass finds nothing new. With many states, make each pass 1 command: a script in scratch that makes the moves with a real pointer and real keys (Playwright, or the tool of the end-to-end tests), takes both pictures of each state, and prints each measure that differs. Open and look at each pair all the same.
+Repeat until a whole pass shows only the differences that the record names. Between 2 whole passes, take only the pairs that show what you fixed. With many states, make each pass after the first 1 command: a script in scratch, on the end-to-end tool that the repository already has, makes the moves with a real pointer and real keys, takes both pictures of each state, and prints each measure that differs. Install nothing for it. Open and look at each pair all the same.
 
 ## Close each difference
 
 | Verdict | When |
 |---------|------|
-| `same` | the move does the same on both sides; or you opened both pictures, and see no difference |
+| `same` | a move: the same happens, and the build shows a user how to do it as the mockup does. A look: you opened both pictures, and see no difference |
 | `fixed <commit>` | the build differed; you made the move or took the pair again, and now it does not |
-| `overruled by <id>` | the PRD, the SDD, an ADR or a decision of the developer says the opposite: quote the words. A document that is silent overrules nothing. A decision of an agent overrules nothing |
+| `overruled by <id>` | the PRD, the SDD, an ADR or a decision of the developer says the opposite: quote the words. So does a difference between the mockup and the app that the Fidelity section of `PROTOTYPE.md` names: the app is right there. A document that is silent overrules nothing. A decision of an agent overrules nothing |
 | `limit of <component>: <what it cannot show>` | only in a row `look`: you tried, and a standard component cannot show it by its props, its slots, a new optional prop or a style of this screen that the repository allows |
 
-Any other difference is not done. The fix sits outside your Scope: `CALL` of kind `scope`. 2 documents disagree, or no fix works: park.
+Any other difference is not done. A fix sits outside your Scope: finish the pass, then send 1 `CALL` of kind `scope` that names each file. 2 of these documents disagree with each other, or no fix works: park.
 
 - A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: write `Later: <part> · <subtask>` under the table. The look of a part that you build is never `Later:`.
-- The PRD rules behaviour, rules, data, access and flows. The mockup rules the look, the layout, the text and the UX details.
+- The PRD rules behaviour, rules, data, access and flows. The mockup rules the look, the layout, the text and the UX details, unless a line of the PRD, the SDD or an ADR names another.
 - A standard component is where the look starts, and no excuse for another look: set its colours, sizes, spacing and icons to those of the mockup. Do not build your own control to come closer. A change in the component itself is a new optional prop, with the look of today as its default: no other screen changes.
 - The mockup itself hides how to make a move, or does 2 things for 1 move: write `Fault: <what a user meets>` under the table. The developer reads it in the report of the run, and in the change as a bug found along the way.
 - A report to the developer names each `overruled` and each `limit` in the words of a user. Never call a pair the same when you can see a difference.
@@ -77,7 +77,7 @@ Any other difference is not done. The fix sits outside your Scope: `CALL` of kin
 | #/orders | drag an order to another day | it moves | it moves | fixed 1a2b3c4 | order-moved |
 | #/orders | add a 6th order to a day | refused | taken | overruled by AC-006: "at most 8 orders" | day-full |
 | #/orders | look: an order | white, a green stripe on the left, a truck icon | grey, no stripe, no icon | fixed 5d6e7f8 | order-moved |
-| #/orders | look: the date field | the calendar icon on the left | on the right | limit of DateField: its icon has 1 place | day-full |
+| #/orders | look: the open calendar | round days | square days | limit of DateField: its package draws the days | day-full |
 | #/orders | look | 3 entries with icons, a red Delete last | the same | same | menu-open |
 
 Later: the report of a day · 0009-day-report
@@ -85,7 +85,7 @@ Fault: Escape closes an order and drops its changes with no question
 ```
 
 - The first line names the version of the mockup that you compared.
-- The table has 1 row for each `PROTOTYPE` line that the contract cites, with the words of the citation, and 1 row for each move.
+- The table has 1 row for each `PROTOTYPE` line that the contract cites, with the words of the citation, and 1 row for each move. A cited line on the look is a row `look: PROTOTYPE "<words>"`.
 - Each state has its own rows on the look: 1 row `look: <part>` for each difference that you saw in its pair, or 1 row `look` with the verdict `same` that says what both pictures show.
 - `State` names 2 pictures of that state, taken after the same moves on both sides: `<state>-mockup.png` and `<state>-build.png`, in the folder `<plan>/review/<subtask>.mockup/`. Rows can share a state.
 - The small lane has no plan: write the record in scratch.

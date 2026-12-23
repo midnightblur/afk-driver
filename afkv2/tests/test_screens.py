@@ -51,8 +51,14 @@ def test_the_developer_reads_each_difference_that_stays():
 
 
 def test_no_step_leaves_the_look_to_a_later_one():
-    assert "no subtask holds only the look, and none leaves it to a later one" in text_of("skills/to-subtasks/SLICING.md")
+    slicing = text_of("skills/to-subtasks/SLICING.md")
+    assert "No subtask holds only the look of a part that another one builds, and none leaves it to a later one" in slicing
     assert "The look of a part that you build is never `Later:`" in text_of(GUIDE)
+
+
+def test_a_script_for_the_later_passes_brings_no_new_program():
+    assert "the end-to-end tool that the repository already has" in text_of(GUIDE)
+    assert "Install nothing for it" in text_of(GUIDE)
 
 
 def test_only_the_card_of_the_developer_excuses_the_comparison():

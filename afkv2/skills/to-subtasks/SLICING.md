@@ -10,7 +10,7 @@
 - A staple the PRD accepted gets acceptance bullets on the subtask that owns it, and a `## Seams` row where the SDD names one.
 - Every acceptance bullet traces to the PRD, the SDD, an ADR or a Decisions line of the mockup.
 - An excerpt alone builds nothing. Each part that a quoted Decisions line shows (a menu, a button, a field, a mark, a message) is an acceptance bullet of 1 subtask, cited `PROTOTYPE "<words of the line>"`. So is each move of the mockup: a move that no line names cites the criterion of its screen.
-- The look belongs to the part. The subtask that builds a part of a screen gives it the look of the mockup: no subtask holds only the look, and none leaves it to a later one.
+- The look belongs to the part. The subtask that builds a part of a screen gives it the look of the mockup, and its Scope holds each component file that this look changes. No subtask holds only the look of a part that another one builds, and none leaves it to a later one.
 
 ## The gates
 
