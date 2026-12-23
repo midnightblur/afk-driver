@@ -257,17 +257,19 @@ def with_live(repo, tmp_path, start=None, branch=None):
     commit(repo, ".afkv2/config.json", json.dumps({"spec_folder": "docs", "forge": "github"}), "config")
     record = small_lane.afkv2_config.live_record(repo)
     record.parent.mkdir(parents=True)
-    live = {"start": start or f"{PY} tests/server.py {port}", "address": address, "ready_seconds": 20}
+    live = {"start": start or f"MODE='a b' {PY} tests/server.py {port}", "address": address, "ready_seconds": 20}
     (record.with_name(f"{branch}.json") if branch else record).write_text(json.dumps(live), encoding="utf-8")
     reached = tmp_path / "reached.txt"
     return address, f'{PY} tests/probe.py {address} "{reached}"', reached
 
 
 def prove_here(repo, text):
-    """Run `prove` of live_build.py with the block that `text` ends with, as the skill does with a notice."""
-    done = subprocess.run([sys.executable, str(AFKV2 / "scripts" / "live_build.py"), "prove", "--live", text[text.index("{"):]],
-                          cwd=repo, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60)
-    assert json.loads(done.stdout)["ok"], done.stdout
+    """Run the live-prove command of the skill in its shell, with the block that `text` ends with."""
+    shell, script = small_lane.live_build, repo.parent / "live-prove.sh"
+    script.write_text(f"{PY} \"{AFKV2 / 'scripts' / 'live_build.py'}\" prove --live '{text[text.index('{'):]}'\n", encoding="utf-8")
+    done = subprocess.run(shell.shell_argv(f'. "{script.as_posix()}"'), cwd=repo, env=shell.shell_env(), capture_output=True,
+                          text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60)
+    assert json.loads(done.stdout)["ok"], done.stdout + done.stderr
 
 
 def test_before_starts_the_live_build_for_the_test_and_stops_it_after(repo, tmp_path):
@@ -326,6 +328,46 @@ def test_the_gate_waits_when_a_test_failed_with_no_app_and_runs_again_at_the_sam
     answer = gate(repo, FakeJudge(), command=probe)
     assert answer["ok"] and (answer["result"], answer["waiting"]) == ("pass", None), answer
     assert reached.read_text() == "reached"
+
+
+def test_an_app_that_answers_at_the_address_of_another_branch_counts_as_running(repo, tmp_path):
+    address, probe, reached = with_live(repo, tmp_path, branch="feat%2Fearlier")
+    gone(repo, tmp_path)
+    server = subprocess.Popen([sys.executable, "tests/server.py", address.rsplit(":", 1)[1].strip("/")], cwd=repo)
+    try:
+        while not answers(address):
+            assert server.poll() is None
+        answer = call("before", repo=str(repo), command=probe)
+        assert answer["ok"] and (reached.read_text(), answer["notice"]) == ("reached", None), answer
+    finally:
+        server.kill()
+        server.wait()
+
+
+def test_a_test_that_failed_with_no_app_gets_no_second_try_at_the_same_head(repo, tmp_path):
+    """The test passes at its third run, so another run of the gate would hide that it is flaky."""
+    with_live(repo, tmp_path, branch="feat%2Fearlier")
+    gone(repo, tmp_path, "enhancement")
+    count = tmp_path / "runs.txt"
+    commit(repo, "tests/flaky.py", "import sys\nfrom pathlib import Path\ncount = Path(sys.argv[1])\n"
+           "count.write_text((count.read_text() if count.exists() else '') + 'x')\nsys.exit(len(count.read_text()) < 3)\n", "flaky")
+    for _ in range(2):
+        answer = gate(repo, FakeJudge(), command=f'{PY} tests/flaky.py "{count}"')
+        assert answer["ok"] and answer["result"] == "waiting" and count.read_text() == "xx", answer
+
+
+def test_a_bug_needs_new_before_evidence_when_the_first_had_no_app(repo, tmp_path):
+    _, probe, _ = with_live(repo, tmp_path, branch="feat%2Fearlier")
+    gone(repo, tmp_path)
+    notice = call("before", repo=str(repo), command=probe)["notice"]
+    commit(repo, "src/app.py", "VALUE = 2\n", "the fix")
+    assert gate(repo, FakeJudge(), command=probe)["result"] == "waiting"
+    prove_here(repo, notice)
+    assert code_of(gate(repo, FakeJudge(), command=probe)) == "no-before"
+    git(repo, "revert", "--no-edit", "HEAD")
+    assert call("before", repo=str(repo), command=probe)["notice"] is None
+    commit(repo, "src/app.py", "VALUE = 2\n", "the fix")
+    assert gate(repo, FakeJudge(), command=probe)["result"] == "pass"
 
 
 def test_a_fix_that_needs_no_app_passes_when_only_another_branch_proved_the_build(repo, tmp_path):
