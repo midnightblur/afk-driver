@@ -104,11 +104,12 @@ def journal_of(built):
 # --- fresh subagent ---------------------------------------------------------------------------------------------------
 
 
-def test_the_brief_says_that_no_human_reads_a_page(run):
-    """SDD §14 row "Hands-off brief": a hands-off executor opens no page and parks a question for the human."""
+def test_the_brief_gives_the_browser_driver_to_the_builder_and_shows_no_page_to_a_human(run):
+    """SDD §14 row "Hands-off brief": a page for a human waits for nobody. The words "open no page" made builders skip the browser."""
     brief = call("start", plan=str(run.plan), subtask="0001-a")["brief"].splitlines()
     lines = [line for line in brief if "No human reads a page" in line]
-    assert lines == ["No human reads a page in this run: open no page, and park a question for the human."]
+    assert lines == ["No human reads a page in this run: show no page to a human, and park a question. The browser driver is yours: "
+                     "use the mockup and the running app in it."]
 
 
 def test_each_subtask_gets_a_brief_of_its_own_with_nothing_of_an_earlier_subtask(run):
@@ -971,3 +972,95 @@ def test_the_report_labels_the_rows_of_an_after_merge_subtask_after_merge(tmp_pa
     assert report(built)["ok"]
     stored = json.loads((built.plan / "review" / "0001-a.report.json").read_text(encoding="utf-8"))
     assert [(row["tier"], row["result"]) for row in stored["rows"]] == [("static", "not run"), ("ui-e2e", "after merge")]
+
+
+# --- the comparison with the mockup (core/SCREENS.md) ---
+
+SCREEN = ("- SDD: SDD.md#§8\n", "- SDD: SDD.md#§8\n- Mockup: prototype/mockup.html#/list — the list\n- Mockup: prototype/mockup.html#/form — the form\n")
+QUOTED = ("> (PRD §AC-001) it works\n", "> (PRD §AC-001) it works\n> (PROTOTYPE \"the newest order first\") The list shows the newest order first.\n")
+MOCKUP_RECORD = """> Mockup: prototype/mockup.html · {blob}
+
+| Screen | Line or move | Mockup | Build | Verdict | State |
+|--------|--------------|--------|-------|---------|-------|
+| #/list | PROTOTYPE "the newest order first" | newest on top | newest on top | same | start |
+| `#/list` | drag a row | it moves | it moves | `fixed 1a2b3c4` | moved |
+| #/form | leave the name empty | an error | no error | overruled by AC-001: "it works" | moved |
+"""
+
+
+@pytest.fixture
+def screen_run(tmp_path, monkeypatch):
+    """A subtask that builds 2 screens of a committed mockup, with a full record of its comparison and its pictures."""
+    text = contract_text("0001-a").replace(*SCREEN).replace(*QUOTED)
+    built = plan_fixture.build(tmp_path, {"0001-a": text}, header_extra="> App: config")
+    monkeypatch.chdir(built.work)
+    monkeypatch.setattr(walk, "ci_state", lambda change: "watching")
+    built.commit_code("docs/prototype/mockup.html", "<html></html>", "the mockup")
+    call("start", plan=str(built.plan), subtask="0001-a")
+    built.record = built.plan / "review" / "0001-a.mockup.md"
+    pictures = built.record.with_suffix("")
+    pictures.mkdir(parents=True)
+    for name in ("start-mockup.png", "start-build.png", "moved-mockup.jpg", "moved-build.png"):
+        (pictures / name).write_bytes(b"picture")
+    built.record.write_text(MOCKUP_RECORD.format(blob=git(built.work, "rev-parse", "HEAD:docs/prototype/mockup.html")), encoding="utf-8")
+    return built
+
+
+def mockup_gaps(built):
+    """The reasons of `done` about the comparison."""
+    answer = call("done", plan=str(built.plan), subtask="0001-a")
+    return [item["reason"] for item in answer["error"]["failures"] if item["code"] == "mockup-gap"]
+
+
+def test_done_takes_a_full_record_of_the_comparison(screen_run):
+    assert mockup_gaps(screen_run) == []
+
+
+def test_done_refuses_a_screen_with_no_record_or_an_older_mockup(screen_run):
+    screen_run.commit_code("docs/prototype/mockup.html", "<html>round 2</html>", "the newer mockup")
+    assert [reason for reason in mockup_gaps(screen_run) if "compare again" in reason] == mockup_gaps(screen_run) != []
+    screen_run.record.unlink()
+    assert ["no record" in reason for reason in mockup_gaps(screen_run)] == [True]
+
+
+@pytest.mark.parametrize("old, new, words", [
+    ('PROTOTYPE "the newest order first"', "the order of the rows", 'PROTOTYPE "the newest order first"'),
+    ("| `#/list` | drag a row |", '| #/list | PROTOTYPE "a second line" |', "#/list"),
+    ("| #/form |", "| #/form-2 |", "#/form"),
+    ("| same |", "| close enough |", "close enough"),
+    ("`fixed 1a2b3c4`", "fixed later", "fixed later"),
+    ('overruled by AC-001: "it works"', "overruled", "'overruled'"),
+    ("| same | start |", "| same | opened |", "opened-"),
+    ("| same | start |", "| same |", "no picture -"),
+    ("| Verdict | State |", "| Result | State |", "Verdict"),
+])
+def test_done_names_each_gap_of_the_record(screen_run, old, new, words):
+    text = screen_run.record.read_text(encoding="utf-8")
+    assert text.count(old) == 1
+    screen_run.record.write_text(text.replace(old, new), encoding="utf-8")
+    gaps = mockup_gaps(screen_run)
+    assert gaps and all(words in gap for gap in gaps), gaps
+
+
+def test_done_asks_a_row_for_a_line_that_only_an_acceptance_bullet_cites(screen_run):
+    contract = screen_run.plan / "0001-a.md"
+    contract.write_text(contract.read_text(encoding="utf-8").replace(
+        "## Acceptance\n", '## Acceptance\n- [ ] A row has a menu (PROTOTYPE "the menu of a row ")\n'), encoding="utf-8")
+    assert mockup_gaps(screen_run) == ['no row for the line PROTOTYPE "the menu of a row"']
+    row = '| #/list | PROTOTYPE "the menu of a row" | 3 entries | 3 entries | same | moved |\n'
+    screen_run.record.write_text(screen_run.record.read_text(encoding="utf-8") + row, encoding="utf-8")
+    assert mockup_gaps(screen_run) == []
+
+
+def test_done_refuses_a_state_that_lacks_a_picture_of_1_side(screen_run):
+    (screen_run.record.with_suffix("") / "moved-build.png").unlink()
+    gaps = mockup_gaps(screen_run)
+    assert gaps and all("moved-build" in gap for gap in gaps), gaps
+
+
+@pytest.mark.parametrize("app, asks", [("config", True), ("none", True), ("none · c-1", False)])
+def test_only_an_app_that_the_developer_ruled_out_ends_the_comparison(screen_run, app, asks):
+    path = screen_run.plan / "PLAN.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("> App: config", f"> App: {app}"), encoding="utf-8")
+    screen_run.record.unlink()
+    assert bool(mockup_gaps(screen_run)) is asks

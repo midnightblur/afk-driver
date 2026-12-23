@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "execute" / "scripts"))
 
+import mockup_record  # noqa: E402
 import start_gate  # noqa: E402
 import tdd_log  # noqa: E402
 import subtask_report  # noqa: E402
@@ -146,7 +147,8 @@ def _brief(plan, subtask, record, change, rulings, resume):
              f"subtask: {subtask}", f"plan: {plan}", f"contract: {plan / (subtask + '.md')}", f"base: {record['base']}",
              f"change: {change or 'none'}", f"python: {sys.executable}",
              "You may start read-only subagents for the review, one level down. They start no subagents.",
-             "No human reads a page in this run: open no page, and park a question for the human."]
+             "No human reads a page in this run: show no page to a human, and park a question. The browser driver is yours: "
+             "use the mockup and the running app in it."]
     if resume:
         lines.append(f"An earlier subagent worked on this subtask. Read `git log {record['base']}..HEAD`, read `{plan / 'review'}`, and go on from there.")
     if record.get("back"):
@@ -530,7 +532,7 @@ def _row_failures(subtask, contract, record):
 
 
 def _finish_failures(plan, subtask, record, change):
-    base = record["base"]
+    base, contract = record["base"], read_contract(plan, subtask)
     failures = []
     if git_line(".", "merge-base", "--is-ancestor", base, "HEAD") is None:
         return [{"code": "base-lost", "reason": f"{base} is not an ancestor of HEAD"}], []
@@ -539,8 +541,9 @@ def _finish_failures(plan, subtask, record, change):
         failures.append({"code": "no-own-commits", "reason": f"no commit from {base} to HEAD starts with `[{subtask}]`"})
     failures.extend(tdd_log.verdict(plan, subtask, base))
     if rules_of(read_text(plan_file(plan))) == 2:
-        failures.extend(_row_failures(subtask, read_contract(plan, subtask), tdd_log.record(plan, subtask)))
+        failures.extend(_row_failures(subtask, contract, tdd_log.record(plan, subtask)))
         failures.extend(subtask_report.done_failures(plan, subtask))
+    failures.extend({"code": "mockup-gap", "reason": reason} for reason in mockup_record.gaps(plan, contract))
     branch = _git(".", "rev-parse", "--abbrev-ref", "HEAD")
     if git_line(".", "rev-parse", f"origin/{branch}") != _git(".", "rev-parse", "HEAD"):
         failures.append({"code": "not-pushed", "reason": f"HEAD is not the head of origin/{branch}"})
@@ -558,7 +561,7 @@ def _finish_failures(plan, subtask, record, change):
         failures.append({"code": "delta-parked", "reason": "a delta check failed twice: park this subtask", "items": report["delta"]["parked"]})
     elif (report.get("delta") or {}).get("owed"):
         failures.append({"code": "delta-owed", "reason": "a fix waits for its delta check: run the review's delta check", "items": report["delta"]["owed"]})
-    for path, anchor in read_contract(plan, subtask).produces:
+    for path, anchor in contract.produces:
         if not _holds(path, anchor):
             failures.append({"code": "produces-missing", "reason": f"{path} has no `{anchor}`"})
     return failures, commits
