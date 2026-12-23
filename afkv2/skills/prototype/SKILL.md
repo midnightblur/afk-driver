@@ -113,7 +113,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    4. **Data-shape walk.** For each element that shows data, find the record of each shape by MOCKUP.md "Data shapes" and look at it on its screen. Add a missing record to the made-up data, and fix each cut value, overflow or broken layout.
    5. **Fidelity pass.** With the app running, put each mockup side by side with the live screenshots, and fix each difference in the shell, the spacing, the type and the components. Record what you compared and each difference left. With no app running, mark the fidelity by the anchor: `catalog` when `catalog_unchecked` is empty, else `source-only`.
    6. Write `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). The fidelity mark comes from the anchor and the fidelity pass.
-   7. Commit the mockup and `PROTOTYPE.md`, run `settle`, then commit `INDEX.md`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
+   7. Run `settle`. Its secret scan comes first; then it refuses `not-committed`: commit the files that it names, run `settle` again, and commit `INDEX.md`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
 
 7. **Close the run.** At the end of each run, also after a stop or a refusal:
    1. Run `end` when lavish shows a mockup.

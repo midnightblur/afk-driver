@@ -281,6 +281,16 @@ def test_check_echoes_an_absolute_mockup_path(tmp_path):
     expect(ran.answer["file"], str(tmp_path / "orders.html"), ran.given)
 
 
+def test_check_refuses_a_secret_because_the_mockup_is_committed_after_it(tmp_path):
+    clean = clean_lf().decode("utf-8")
+    (tmp_path / "orders.html").write_text(clean.replace("<td>Made-up Buyer</td>", f"<td>{MADE_UP_KEY}</td>"), encoding="utf-8", newline="\n")
+    note("orders.html is clean.html with a token shape in place of the made-up buyer")
+    ran = run(tmp_path, "check", "--mockup", "orders.html")
+    expect_refusal(ran, 1, "secrets")
+    expect([(hit["file"], hit["shape"]) for hit in ran.answer["error"]["hits"]], [("orders.html", "github-token")], ran.given)
+    expect(MADE_UP_KEY in json.dumps(ran.answer), False, ran.given)
+
+
 def test_check_refuses_unreadable_for_a_missing_file(tmp_path):
     ran = run(tmp_path, "check", "--mockup", "none.html")
     expect_refusal(ran, 2, "unreadable")

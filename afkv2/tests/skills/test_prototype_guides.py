@@ -267,4 +267,5 @@ def test_the_shown_the_committed_and_the_settled_mockup_are_1_file():
     _states(SKILL_MD, "## Steps", "Only this file is the mockup: a version that you build from parts elsewhere goes into it "
                                   "before you show it.")
     _states(SKILL_MD, "## Notes loop", "commit the mockup after each round of notes")
-    _states(SKILL_MD, "## Steps", "Commit the mockup and `PROTOTYPE.md`, run `settle`, then commit `INDEX.md`.")
+    _states(SKILL_MD, "## Steps", "Run `settle`. Its secret scan comes first; then it refuses `not-committed`: commit the files that it "
+                                  "names, run `settle` again, and commit `INDEX.md`.")

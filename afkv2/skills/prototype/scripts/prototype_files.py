@@ -3,8 +3,8 @@
 `prototype_files.py start --ticket KEY [--frontend NAME]`: the paths of the spec folder, the frontend of the config,
   its catalog, the live block and the anchor (decision D-2). Refuses `missing-input`, `no-frontend`, `pick-frontend`.
 `prototype_files.py check --mockup FILE`: refuses `network-call` with each line of a call or a scheme URL in any place, and
-  `afkv2-runtime` on the tooltip block, `page-leave` on a load of another page, and `no-note-key` on an HTML file
-  with no element that shows the key of the reviewer-note style; `unreadable` for a file it cannot read.
+  `afkv2-runtime` on the tooltip block, `page-leave` on a load of another page, `no-note-key` on an HTML file
+  with no element that shows the key of the reviewer-note style, and `secrets`; `unreadable` for a file it cannot read.
 `prototype_files.py settle --ticket KEY`: checks PROTOTYPE.md against PROTOTYPE-FORMAT.md, checks and scans every
   file of the prototype, then sets the INDEX.md Prototype row. Refuses `bad-prototype`, `network-call`,
   `afkv2-runtime`, `page-leave`, `no-note-key`, `secrets`, `not-committed`; INDEX.md stays as it is on each refusal.
@@ -177,7 +177,16 @@ def cmd_check(argv):
     text = _read(args.mockup)
     check_text(text, args.mockup)
     check_note_key(text, args.mockup)
+    check_secrets([(Path(args.mockup), args.mockup)])
     return {"ok": True, "file": args.mockup, "bytes": len(text.encode("utf-8"))}
+
+
+def check_secrets(files):
+    """`files` holds (path, shown name) pairs."""
+    hits = notices.scan_files(files)
+    if hits:
+        where = ", ".join(f"{hit['file']}:{hit['line']} ({hit['shape']})" for hit in hits)
+        raise Refusal("secrets", f"a secret shape at {where}: a prototype holds made-up data only", hits=hits)
 
 
 def _config():
@@ -389,10 +398,7 @@ def cmd_settle(argv):
         check_text(text, name)
         if path.suffix.lower() in (".html", ".htm"):
             check_note_key(text, name)
-    hits = notices.scan_files(files)
-    if hits:
-        where = ", ".join(f"{hit['file']}:{hit['line']} ({hit['shape']})" for hit in hits)
-        raise Refusal("secrets", f"a secret shape at {where}: a prototype holds made-up data only", hits=hits)
+    check_secrets(files)
     uncommitted = prd_files.uncommitted_prototype(spec_dir)
     if uncommitted:
         raise Refusal("not-committed", f"the last commit does not hold {', '.join(uncommitted)} as on disk, and the later "

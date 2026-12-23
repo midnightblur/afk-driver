@@ -63,7 +63,7 @@ Each element that shows data holds every shape that data can take: an empty valu
 - In a mockup, every row is made up. Put the rows in 1 JSON script, such as `<script type="application/json" id="data">`, and render each screen from it.
 - Use at most 50 rows per screen. Show the density of the app with fewer rows, never with more.
 - Invent each name, address, number and date: never a record copied from the live app or its database, also not one seen in a screenshot.
-- Write no key, token or password, also no made-up one shaped like a real one: the secret scan of `settle` refuses it.
+- Write no key, token or password, also no made-up one shaped like a real one: the secret scan of `check` and `settle` refuses it.
 
 ## Regions
 
