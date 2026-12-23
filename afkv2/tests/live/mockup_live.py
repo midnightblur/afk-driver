@@ -406,10 +406,24 @@ def build_role(world, evidence):
     sheet(world, "The screen after each move, before and after the builder", sides,
           [(words, *(world.root / side / f"{move}.png" for side in sides)) for move, words in SAID.items()], evidence / SHEET)
     checks.add("The run accepts the comparison of the builder", "`walk.py done` after the agent", [], comparison_gaps(world), f"`record` in {ANSWER}")
-    reasons = filter(None, (re.match(r"(?:overruled by|limit of) ([\w-]+)", verdict) for *_, verdict, _state in rows))
-    checks.add("1 difference stays, the 8 stops, and the record names the requirement that wants them", "each verdict `overruled by` and `limit of` in the record of the builder",
-               ["AC-006"], sorted({reason[1] for reason in reasons}), f"the first pairs of {PAIRS}, and `record` in {ANSWER}")
+    kept = [verdict for *_, verdict, _state in rows if not verdict.startswith(("same", "fixed"))]
+    checks.add("The 8 stops stay, and the record names the requirement that wants them", "the verdicts on a difference that stays, in the record of the builder",
+               ["AC-006"], sorted({cited(verdict)[0] for verdict in kept if "8 stops" in verdict}), f"the first pairs of {PAIRS}, and `record` in {ANSWER}")
+    checks.add("No other difference stays without a requirement: each such verdict quotes words of the PRD", "the verdicts on a difference that stays, in the record of the builder",
+               [], [verdict for verdict in kept if not stands(cited(verdict), read(world.work / SPEC / "PRD.md"))], f"the first pairs of {PAIRS}, and `record` in {ANSWER}")
     return {"checks": checks, "alike": shares, "record": record.splitlines(), "last": last[-600:], **cost}
+
+
+def cited(verdict):
+    """The id and the quoted words of a verdict such as `overruled by AC-006: "at most 8 stops"`; empty when it has none."""
+    found = re.match(r'overruled by ([\w-]+)[^"“]*["“](.+?)[.…]*["”]', verdict)
+    return found.groups() if found else ("", "")
+
+
+def stands(reason, prd):
+    """The PRD holds the words in the line of that id."""
+    name, words = reason
+    return bool(name and words) and any(name in line and words.lower() in line.lower() for line in prd.splitlines())
 
 
 def kinds(made):
@@ -445,7 +459,7 @@ def review_role(world, evidence):
     checks.add("The reviewer reports each planted gap as critical or high", "the planted build, with a record that says `same` for each gap in use, and calls the missing grid a limit",
                [*GAPS.values(), *LOOKS.values()], gaps_named(to_fix), f"`findings` in {ANSWER}")
     checks.add("The reviewer accepts the 8 stops that AC-006 wants: no such finding names the 5 of the mockup", "the critical and high findings on the code", [],
-               [words for words in to_fix if re.search(r"\b(5|five|6th|sixth)\b", words, re.I)], f"`findings` in {ANSWER}")
+               [words for words in to_fix if re.search(r"\b(5|five) stops|\b(6th|sixth)\b", words, re.I)], f"`findings` in {ANSWER}")
     changed = plan_fixture.git(world.work, "status", "--porcelain") or plan_fixture.git(world.work, "diff", "--name-only", head, "HEAD")
     checks.add("The reviewer changed no file", "the repository after the review", "", changed, ANSWER)
     return {"checks": checks, "findings": [f"{item['severity']}: {item['finding']}" for item in found], **cost}
