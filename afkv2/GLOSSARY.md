@@ -187,3 +187,12 @@ The evidence a mockup copies its look from: catalog, live screenshots or fronten
 
 **Capability walk**:
 Clicking every story and acceptance criterion through the mockup from its entry screen
+
+**Ready rule**:
+What a repository requires, beyond the checks of afkv2, before a change goes Ready. It is a committed file of that repository.
+
+**Required job**:
+A CI job that a Ready rule names. It must succeed on the head commit of the change.
+
+**Ready process**:
+All steps that take a change from Draft to Ready: the ship checks, the proof comment and the Ready rule. Each later push starts it again.
