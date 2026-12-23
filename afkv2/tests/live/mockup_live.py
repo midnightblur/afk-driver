@@ -13,9 +13,9 @@ agents work, each in a project of its own:
 `moves.mjs` makes each move of a user in Chrome on the mockup, on the planted build and on the finished build, and
 measures how much of the screen looks like the mockup after each move. Each check of the answer compares what was seen
 with a fixed value, and names its input and the file that proves it. `1-moves.jpg` shows the 3 screens after each move.
-`2-record.jpg` shows the pairs of pictures that the builder took. `3-answer.json` also holds the share of the screen that
-looks alike after each move, and lists each click, drag and key press of the 2 agents. The 3 files also go to
-`AFKV2_EVIDENCE`.
+`2-record.jpg` shows 8 pairs of pictures that the builder took. `3-answer.json` also holds the share of the screen that
+looks alike after each move, the record of the builder, and each click, drag and key press of the 2 agents. The 3 files
+also go to `AFKV2_EVIDENCE`.
 
 Run it by hand after a change of core/SCREENS.md. It needs node, Chrome, a signed-in `claude`, and the browser driver
 that /afkv2:setup registered. The 2 live models are what it tests; the folder, the port, the browser profile and the
@@ -38,6 +38,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import traceback
 import urllib.request
@@ -253,7 +254,7 @@ def sheet(world, title, sides, rows, target):
     body = "".join(f"<tr><th>{html.escape(words)}</th>" + "".join(f'<td><img src="{path.as_uri()}"></td>' for path in pictures) + "</tr>"
                    for words, *pictures in rows)
     page = world.root / f"{target.stem}.html"
-    write(page, "<!doctype html><meta charset='utf-8'><style>body{margin:8px;font:14px sans-serif}th{max-width:170px;text-align:left}"
+    write(page, "<!doctype html><meta charset='utf-8'><style>body{margin:8px;font:14px sans-serif}th{max-width:170px;text-align:left;white-space:pre-line}"
                 f"img{{width:460px;border:1px solid #888}}</style><h2>{html.escape(title)}</h2>"
                 f"<table><tr><td></td>{''.join(f'<th>{side}</th>' for side in sides)}</tr>{body}</table>")
     picture(world, page.as_uri(), target)
@@ -359,12 +360,13 @@ def record_rows(text):
 
 
 def record_pairs(world, rows):
-    """The pairs of pictures of the builder's record, 1 per state; the states with a difference come first."""
+    """The pairs of pictures of the builder's record, 1 per state, with its verdicts. A state with a difference that stays
+    comes first, then 1 with a fix."""
     states = {}
-    for _screen, move, _mockup, _build, verdict, state in sorted(rows, key=lambda row: row[4] == "same"):
-        states.setdefault(state, []).append(f"{move}: {verdict}")
+    for _screen, move, _mockup, _build, verdict, state in sorted(rows, key=lambda row: (row[4] == "same", row[4].startswith("fixed"))):
+        states.setdefault(state, []).append(f"{textwrap.shorten(move, 60)}: {verdict}")
     folder = record_path(world).with_suffix("")
-    pairs = [(" / ".join(words)[:220], *(next(folder.glob(f"{state}-{side}.*"), None) for side in ("mockup", "build"))) for state, words in states.items()]
+    pairs = [("\n".join(words[:4]), *(next(folder.glob(f"{state}-{side}.*"), None) for side in ("mockup", "build"))) for state, words in states.items()]
     return [pair for pair in pairs if all(pair)][:8]
 
 
@@ -403,11 +405,11 @@ def build_role(world, evidence):
                "the last commit of the builder", LOOKS_LIKE_IT, on_target(shares["finished"]), f"`alike` in {ANSWER}, and {SHEET}")
     sheet(world, "The screen after each move, before and after the builder", sides,
           [(words, *(world.root / side / f"{move}.png" for side in sides)) for move, words in SAID.items()], evidence / SHEET)
-    checks.add("The run accepts the comparison of the builder", "`walk.py done` after the agent", [], comparison_gaps(world), ANSWER)
+    checks.add("The run accepts the comparison of the builder", "`walk.py done` after the agent", [], comparison_gaps(world), f"`record` in {ANSWER}")
     reasons = filter(None, (re.match(r"(?:overruled by|limit of) ([\w-]+)", verdict) for *_, verdict, _state in rows))
     checks.add("1 difference stays, the 8 stops, and the record names the requirement that wants them", "each verdict `overruled by` and `limit of` in the record of the builder",
-               ["AC-006"], sorted({reason[1] for reason in reasons}), PAIRS)
-    return {"checks": checks, "alike": shares, "last": last[-600:], **cost}
+               ["AC-006"], sorted({reason[1] for reason in reasons}), f"the first pairs of {PAIRS}, and `record` in {ANSWER}")
+    return {"checks": checks, "alike": shares, "record": record.splitlines(), "last": last[-600:], **cost}
 
 
 def kinds(made):
