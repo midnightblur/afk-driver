@@ -139,7 +139,7 @@ def _app(plan_text, repo, needed):
         return
     config = afkv2_config.read_config(repo, with_frontends=False)
     if not config["ok"] or "live" not in config:
-        error = config.get("error") or {"code": "live-undefined", "reason": "the repository config has no live block"}
+        error = config.get("error") or {"code": "live-undefined", "reason": "no live block is proven on the branch"}
         yield f"live build: {error['code']}: {error['reason']}; prove the live block with /afkv2:propose-verification"
         return
     live = config["live"]

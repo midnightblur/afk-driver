@@ -3,6 +3,7 @@
 > Status: Accepted
 > Date: 2026-11-11
 > Audited: 2026-11-11
+> Amended: 2026-12-22 by the design ADR-0009 of `docs/afk/afkv2`: the block and its proof are 1 file per branch in the git folder, not a part of the config
 > Layer: L6
 > Context ticket: 185
 > Forks: none

@@ -70,7 +70,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    | Code | Next action |
    |------|-------------|
    | `missing-input` | the ticket has no PRD: stop, and name `/afkv2:to-prd` |
-   | `no-frontend` | the PRD exists: first check for a screen by "No screen, no mockup", in the `PRD.md` of the ticket folder under the `spec_folder` of `.afkv2/config.json`. Then stop, and give the developer the command of the reason |
+   | `no-frontend` | the PRD exists: first check for a screen by "No screen, no mockup", in the `PRD.md` of the ticket folder under the `spec_folder` of `.afkv2/config.json`, here or in the main checkout. Then stop, and give the developer the command of the reason |
    | `pick-frontend` | first check for a screen in the same way. Then ask the developer which of the listed names, and run `start` again with `--frontend` |
    | any other code | the repository config is missing or broken: stop, and give the developer the reason |
 
@@ -84,7 +84,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    | `live` | screenshots of the live app: its shell and the screen type nearest each new screen |
    | `source` | the tokens, the components and the shell in `frontend.source`; delegate the read to a subagent, and take back a digest with a file citation for each item and the parts of each component |
 
-   With a `live` block in the answer, also on the `catalog` anchor, start the app:
+   With a `live` block in the answer, also on the `catalog` anchor, start the app. A block with no `proven_at` was proven on another branch: a path in it that names another checkout starts the app of that checkout, so correct the path first.
    1. Probe the `address` of the block. It already answers before the start: start no app, because another server holds the address. Use the next anchor, and record the cause for the Fidelity section.
    2. Check that each variable that `needs` names is set. A variable is missing: start no app, use the next anchor, and name the missing variables for the Fidelity section.
    3. Run the `start` command of the block as a background command the harness tracks, in `/bin/sh`, or in Git Bash on Windows: the block holds POSIX shell syntax.

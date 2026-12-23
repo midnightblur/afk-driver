@@ -1,7 +1,8 @@
 """Prove the live build of a repository: start it, wait for an HTTP answer, stop it.
 
-Command: `live_build.py prove|check [--start DIR] [--live JSON]`. `prove` writes the proven `live` block
-into `.afkv2/config.json`; `check` writes nothing. Exit 0 ok, 1 refused, 2 unreadable input.
+Command: `live_build.py prove|check [--start DIR] [--live JSON]`. `prove` keeps the proven `live` block for the
+branch in the git folder of the repository, outside every checkout; `check` writes nothing. Exit 0 ok, 1 refused,
+2 unreadable input.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -30,7 +32,7 @@ if sys.platform == "win32":
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from afkv2_config import Refusal, exit_code, live_block, read_config  # noqa: E402
+from afkv2_config import Refusal, exit_code, live_block, live_record, read_config  # noqa: E402
 
 POLL_SECONDS = 0.25
 PROBE_SECONDS = 2
@@ -59,12 +61,15 @@ class LiveHandle:
 
 
 def prove(repo_root, live: dict | None = None) -> dict:
-    """Prove the build, then write the block with `proven_at` and `proven_head`. Nothing is written on a refusal."""
+    """Prove the build, then keep the block with `proven_at` and `proven_head`. Nothing is written on a refusal."""
     try:
-        config_file, block = _block(repo_root, live)
-        _prove(config_file.parent.parent, block)
-        block = {**block, "proven_at": date.today().isoformat(), "proven_head": _head(config_file.parent.parent)}
-        _write(config_file, block)
+        root, block = _block(repo_root, live)
+        record = live_record(root)
+        if record is None:
+            raise Refusal("no-branch", f"{root} has no branch checked out, and a proof belongs to a branch")
+        _prove(root, block)
+        block = {**block, "proven_at": date.today().isoformat(), "proven_head": _head(root)}
+        _write(record, block)
         return {"ok": True, "live": block}
     except Refusal as refusal:
         return _refused(refusal)
@@ -73,8 +78,8 @@ def prove(repo_root, live: dict | None = None) -> dict:
 def check(repo_root, live: dict | None = None) -> dict:
     """The proof of `prove`, with no write."""
     try:
-        config_file, block = _block(repo_root, live)
-        _prove(config_file.parent.parent, block)
+        root, block = _block(repo_root, live)
+        _prove(root, block)
         return {"ok": True, "live": block}
     except Refusal as refusal:
         return _refused(refusal)
@@ -82,8 +87,7 @@ def check(repo_root, live: dict | None = None) -> dict:
 
 def start_live(repo_root, live: dict | None = None) -> LiveHandle:
     """Start the build and wait for its first answer. Raises `Refusal`; a refused start leaves no process."""
-    config_file, block = _block(repo_root, live)
-    root = config_file.parent.parent
+    root, block = _block(repo_root, live)
     if _answers(block["address"]):
         raise Refusal("live-start-failed", f"{block['address']} already answers before the start: another server holds it")
     output = tempfile.TemporaryFile()
@@ -151,14 +155,16 @@ def _prove(repo_root: Path, block: dict) -> None:
 
 
 def _block(repo_root, live: dict | None) -> tuple[Path, dict]:
+    """The checkout that the build starts in, and the block to start: `live`, else the stored one of the branch."""
     config = read_config(repo_root, with_live=live is None, with_frontends=False)
     if not config["ok"]:
         raise Refusal(config["error"]["code"], config["error"]["reason"])
+    root = Path(config["repo_root"])
     if live is not None:
-        return Path(config["config_file"]), live_block(live)
+        return root, live_block(live)
     if "live" not in config:
-        raise Refusal("live-undefined", f"{config['config_file']} has no live block")
-    return Path(config["config_file"]), config["live"]
+        raise Refusal("live-undefined", f"no live block is proven on the branch of {root}; /afkv2:propose-verification proves one")
+    return root, config["live"]
 
 
 def _wait_ready(handle: LiveHandle) -> None:
@@ -205,7 +211,7 @@ def _gone(handle: LiveHandle) -> bool:
 
 
 def named_shell(platform: str | None = None, environ=None) -> str:
-    """The one shell that runs a command string of a contract or of the repository config: /bin/sh off Windows;
+    """The one shell that runs a command string of a contract or of a live block: /bin/sh off Windows;
     on Windows Git Bash: a bash on the PATH that is not the WSL launcher, the bin folder of the Git install of a git on the PATH, then Program Files. Never a hidden cmd.exe:
     endpoint security kills it. Raises `Refusal` `no-shell`."""
     platform = sys.platform if platform is None else platform
@@ -404,16 +410,16 @@ def _head(repo_root: Path) -> str:
     return done.stdout.strip()
 
 
-def _write(config_file: Path, block: dict) -> None:
-    temporary = config_file.with_suffix(".tmp")
+def _write(record: Path, block: dict) -> None:
+    temporary = record.with_suffix(".tmp")
     try:
-        raw = json.loads(config_file.read_text(encoding="utf-8"))
-        raw["live"] = block
-        temporary.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-        os.replace(temporary, config_file)
-    except (OSError, ValueError) as error:
-        temporary.unlink(missing_ok=True)
-        raise Refusal("config-write-failed", f"{config_file}: {error}") from None
+        record.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(block, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        os.replace(temporary, record)
+    except (OSError, ValueError) as error:  # ValueError: a text that UTF-8 cannot hold
+        with suppress(OSError):
+            temporary.unlink()
+        raise Refusal("proof-write-failed", f"{record}: {error}") from None
 
 
 def _read_tail(output: IO[bytes]) -> str:

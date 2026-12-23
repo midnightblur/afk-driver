@@ -125,7 +125,7 @@ def test_the_ignore_marker_goes_in_before_the_line(repo, runner, tmp_path, monke
 
     monkeypatch.setattr(setup, "write_atomic", locked)
     with pytest.raises(OSError):
-        setup._ensure_local_ignored(repo, runner, tmp_path)
+        setup._ensure_ignored(repo, runner, setup.LOCAL_IGNORE_PATH, tmp_path)
     assert (tmp_path / setup.IGNORE_ADDED).exists()
 
 

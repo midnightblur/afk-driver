@@ -25,11 +25,11 @@
 - Always give a PATH. Without a path, rg reads stdin and can hang.
 
 ## Ownership
-- Before you change a file, read its ownership grade in the repository config.
+- Before you change a file, read its ownership grade in `.afkv2/config.json`, here or in the main checkout.
 - Own: change freely.
 - Shared: keep the diff minimal and tell the co-owners.
 - Not owned: keep the diff minimal, follow the standards of that code, and state the facts in the change.
-- Code that the config does not list counts as not owned. With no ownership config, ask at your first edit to a file the ticket does not name.
+- Unlisted code counts as not owned. With no list, ask at your first edit to a file the ticket does not name.
 - In a change to another team, state the facts. Do not reference our plan. Do not link a ticket without a summary.
 
 ## Decisions

@@ -12,7 +12,7 @@ The plan is `plan/` at the root of the run branch `<feature branch>-run`: `PLAN.
 | Value | Source | When it is missing |
 |-------|--------|--------------------|
 | ticket key | the invocation | stop and name it |
-| `.afkv2/config.json`, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
+| `.afkv2/config.json`, here or in the main checkout, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
 | `PRD.md` and the requirement ADRs | written by `/afkv2:to-prd` | stop and name the file and `/afkv2:to-prd` |
 | `SDD.md` and the design ADRs | written by `/afkv2:propose-solution` | stop and name the file and `/afkv2:propose-solution` |
 | `VERIFICATION.md` | written by `/afkv2:propose-verification` | stop and name the file and `/afkv2:propose-verification` |

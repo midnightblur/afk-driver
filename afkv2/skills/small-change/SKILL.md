@@ -15,6 +15,12 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 <python> "<this skill's folder>/scripts/small_lane.py" <verb>
 ```
 
+`live-prove` starts the app with a live block, waits for its answer and stops it. It keeps the block as the proof of this branch in the git folder: commit nothing. Write a `'` inside the JSON as `\u0027`, or the shell changes the block.
+
+```sh step=live-prove
+<python> "<this skill's folder>/../../scripts/live_build.py" prove --live '<block JSON>'
+```
+
 ## Steps
 
 1. **Read the code, then state the lane.** Read the code that the request touches. Run `start` with `kind` (`bug` or `enhancement`), `why` (1 line) and `ticket` when the work has one. Show its `line` to the developer, who confirms or changes it. A change to the medium lane: stop, and name `/afkv2:grill-requirements`. Keep `doc`, `session` and `raw_file` of the answer for the page round.
@@ -42,11 +48,11 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 
 5. **Take the go.** Run `go` with `doc`, `card` (the go card) and `test_plan` (the test plan of the round, as text). `no-go-mark`: answer the notes in 1 more round. `code-before-go`: move the code out of the branch, and run `go` again.
 
-6. **Fix, test first.** Write each test before its code; commit each time a test turns green. The high-level test comes first. A bug: run `before` with `command` (the high-level test) before any fix; it must fail, and its log is the before evidence. `before` and `gate` start the live build of the repository config when its address does not answer, and stop it after.
+6. **Fix, test first.** Write each test before its code; commit each time a test turns green. The high-level test comes first. A bug: run `before` with `command` (the high-level test) before any fix; it must fail, and its log is the before evidence. `before` and `gate` start the live build that is proven on this branch when its address does not answer, and stop it after. `notice` of `before` set: no app ran. A test that needs the app failed for that reason, not for the bug: run `live-prove` with the block of the notice, corrected where it names a path of another checkout, and run `before` again. When no branch has a proven block, `notice` is null too: read the log. A test that did not reach its app is no evidence: write a block (`start`, `address`, `ready_seconds`, `stop`), run `live-prove`, and run `before` again.
 
 7. **Stop when it grows.** The work needs a format that other skills read, a new module or a design choice: write no more code. Run `grow` with `reason` (1 line). Show its `proposal` on the page with the reason. The developer decides.
 
-8. **Run the small gate.** Run `gate` with `behavior`, `level` (`api`, `ui-e2e` or `acceptance`), `command` (the high-level test), `test` (its file) and `session` (`claude` or `codex`). `result` `fail` or `flaky`: fix test first, then run `gate` again. `verdict` `fail`: read the failed checks of the verdict in the gate record, fix the test or the code, and run `gate` again. `judge` not null: the judge gave no verdict, and ship waits for it. A bug: show the before log and the after log on the page.
+8. **Run the small gate.** Run `gate` with `behavior`, `level` (`api`, `ui-e2e` or `acceptance`), `command` (the high-level test), `test` (its file) and `session` (`claude` or `codex`). `result` `fail` or `flaky`: fix test first, then run `gate` again. `result` `waiting`: `waiting` says why. It starts with `live build:`: the block of this branch did not start, and no test ran; correct the block and run `live-prove`. Else the test failed with no app: when it needs the app, do as in step 6; when it does not, it failed by itself, so fix it. Then run `gate` again. `verdict` `fail`: read the failed checks of the verdict in the gate record, fix the test or the code, and run `gate` again. `judge` not null: the judge gave no verdict, and ship waits for it. A bug: show the before log and the after log on the page.
 
 9. **Ship.** Run `/afkv2:create-change-request` with the gate record `path` of `gate`. Its proof lines name the high-level test; for a bug, its evidence holds the before log and the after log.
 
@@ -62,8 +68,9 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 | `grew-past-small` | the lane stopped at `grow` | the developer picks the lane |
 | `not-red` | the high-level test passes before the fix | correct the test |
 | `fix-before-before` | code changed after the go, before `before` ran | move the fix out, run `before`, then fix |
-| `no-before` | a bug reached the gate with no before evidence | `before` |
+| `no-before` | a bug reached the gate with no before evidence, or its `before` ran with no app that this branch can start now | move the fix out, run `before`, then fix |
 | `before-differs` | a bug's gate runs another command than its `before` | run `gate` with the `before` command, or run `before` again before the fix |
-| `live-start-failed` | `before` could not start the live build of the repository config | fix the build, or its live block, and run `before` again |
+| `live-start-failed` | `before` could not start the live build of the branch | fix the build, or its live block, and run `before` again |
+| any refusal of `live-prove` | the block does not start, answer or stop here, or its proof cannot be kept | correct what `reason` names, and run `live-prove` again |
 | `no-shell` | no Git Bash on Windows | install Git for Windows |
 | `git-failed` | `reason` names the fault | report it |

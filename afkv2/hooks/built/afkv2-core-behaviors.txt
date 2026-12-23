@@ -1,4 +1,4 @@
-afkv2-core-behaviors begin 0b39d9924cc9
+afkv2-core-behaviors begin a17545c31aa1
 # afkv2 core behaviors
 
 ## Work location
@@ -26,11 +26,11 @@ afkv2-core-behaviors begin 0b39d9924cc9
 - Always give a PATH. Without a path, rg reads stdin and can hang.
 
 ## Ownership
-- Before you change a file, read its ownership grade in the repository config.
+- Before you change a file, read its ownership grade in `.afkv2/config.json`, here or in the main checkout.
 - Own: change freely.
 - Shared: keep the diff minimal and tell the co-owners.
 - Not owned: keep the diff minimal, follow the standards of that code, and state the facts in the change.
-- Code that the config does not list counts as not owned. With no ownership config, ask at your first edit to a file the ticket does not name.
+- Unlisted code counts as not owned. With no list, ask at your first edit to a file the ticket does not name.
 - In a change to another team, state the facts. Do not reference our plan. Do not link a ticket without a summary.
 
 ## Decisions
@@ -88,4 +88,4 @@ Endpoint security software blocks these acts, and can stop the process and alert
 - Never start a shell to sleep or wait (`cmd /c timeout`, `ping -n`). Sleep in the language, or run `[python, "-c", "import time; time.sleep(N)"]`.
 - Never create a process suspended and resume it later.
 - Start a child process as an argument list, with no shell. Run a command string from a user or a config through one named shell, never a hidden `cmd.exe`.
-afkv2-core-behaviors end 0b39d9924cc9
+afkv2-core-behaviors end a17545c31aa1

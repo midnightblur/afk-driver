@@ -14,7 +14,9 @@ Usage: setup.py <verb> [options]   (each verb answers one JSON object)
   secrets                                  the developer's own terminal only: Jira values
   source [--path P]                        no P: suggest a main checkout of the plugin source; P: check it, write its line
   copy-config [--spec-folder PATH] [--no-v1-values]
-                                           write .afkv2/config.json once, with its spec_folder
+                                           write .afkv2/config.json once, with its spec_folder, in the main checkout;
+                                           each run keeps it out of git: the ignore line, and `tracked`, the report
+                                           on a file that git tracks
   ownership (--own GLOB... --shared GLOB... | --skip)
   takeover --provider claude|codex --end-marker LINE
   switch-back
@@ -52,8 +54,20 @@ from places import (PROVIDERS, Places, backup_once, has_backup, place_key,  # no
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 LOCAL_IGNORE_PATH = ".claude/settings.local.json"
-LOCAL_IGNORE_LINE = b"/" + LOCAL_IGNORE_PATH.encode("ascii")
+CONFIG_IGNORE_PATH = ".afkv2/config.json"
 IGNORE_ADDED = "ignore-line-added"
+TRACKED_CONFIG = """\
+git tracks .afkv2/config.json in {checkout}, on branch {branch}. The file is a local tool setting.
+To stop that, run on a feature branch that has the file, in its worktree:
+  git rm --cached .afkv2/config.json
+  git commit -m "Stop tracking .afkv2/config.json"
+Merge that commit by a normal change. A branch that changed the file too gets a conflict: run both commands there to end it.
+In each other checkout, a pull of that commit deletes the file: copy it first, and put the copy back after the pull.
+An edit of yours in the file stops the pull: after the copy, run git restore .afkv2/config.json, and pull again.
+Only when the pull deleted the file and you have no copy, bring back its last text in git, untracked:
+  git restore --source="$(git log -1 --first-parent --diff-filter=D --format=%H -- .afkv2/config.json)^" -- .afkv2/config.json
+It needs the full history, and works in a new clone too. Run /afkv2:setup in each clone: it adds the ignore line.
+A switch to a branch that still tracks the file replaces your settings with no question: copy the file first."""
 END_LINE = re.compile(r"afkv2-core-behaviors end ([0-9a-f]{12})")
 BEGIN_LINE = re.compile(r"afkv2-core-behaviors begin ([0-9a-f]{12})")
 CODEX_RULES_HEADER = "# Written by /afkv2:setup. /afkv2:setup switch-back deletes this file."
@@ -537,18 +551,25 @@ def _exclude_file(run: tools.Runner, repo: Path) -> Path | None:
     return common / "info" / "exclude" if common else None
 
 
-def _ensure_local_ignored(repo: Path, run: tools.Runner, saved: Path | None) -> bool:
-    """Keep the personal settings file out of git; `saved` records that this run added the line."""
-    if _git(run, repo, "check-ignore", "-q", LOCAL_IGNORE_PATH).code == 0:
+def _ignore_line(path: str) -> bytes:
+    return b"/" + path.encode("ascii")
+
+
+def _ensure_ignored(repo: Path, run: tools.Runner, path: str, saved: Path | None = None) -> bool:
+    """Keep a personal file out of git by a line in `info/exclude`, when no rule covers it; `saved` records that this
+    run added the line. `--no-index`: without it git answers "not ignored" for a tracked file that a rule covers."""
+    if _git(run, repo, "check-ignore", "-q", "--no-index", path).code == 0:
         return False
     exclude = _exclude_file(run, repo)
     if exclude is None:
         return False
     old = exclude.read_bytes() if exclude.exists() else b""
+    if _ignore_line(path) in old.splitlines():
+        return False
     sep = b"" if not old or old.endswith(b"\n") else b"\n"
     if saved is not None:
         (saved / IGNORE_ADDED).write_bytes(b"")
-    write_atomic(exclude, old + sep + LOCAL_IGNORE_LINE + b"\n")
+    write_atomic(exclude, old + sep + _ignore_line(path) + b"\n")
     return True
 
 
@@ -560,7 +581,7 @@ def _drop_ignore_line(repo: Path, run: tools.Runner) -> bool | None:
     if not exclude.exists():
         return False
     lines = exclude.read_bytes().splitlines(keepends=True)
-    kept = [line for line in lines if line.rstrip(b"\r\n") != LOCAL_IGNORE_LINE]
+    kept = [line for line in lines if line.rstrip(b"\r\n") != _ignore_line(LOCAL_IGNORE_PATH)]
     if len(kept) == len(lines):
         return False
     write_atomic(exclude, b"".join(kept))
@@ -578,7 +599,7 @@ def _switch_claude(places: Places, repo: Path, run: tools.Runner, enable: str,
         (saved / "place.txt").write_text(str(repo), encoding="utf-8")
         backup_once(local, saved / "settings.local.json")
     written = plugins.write_claude_local(repo, wanted)
-    ignored_now = local.exists() and _ensure_local_ignored(repo, run, saved if with_backup else None)
+    ignored_now = local.exists() and _ensure_ignored(repo, run, LOCAL_IGNORE_PATH, saved if with_backup else None)
     effective = plugins.claude_effective(user, repo)
     answer = {"written": written, "exclude_added": bool(ignored_now), "effective": effective}
     if plugins.only_one_on(effective) != enable:
@@ -823,6 +844,17 @@ def status(places: Places, repo: Path, system: System, env: Mapping[str, str]) -
     }
 
 
+def copy_config(repo: Path, run: tools.Runner, spec_folder: str | None, with_v1: bool) -> dict:
+    answer = repo_config.write_config(repo, spec_folder, with_v1=with_v1)
+    if not answer["ok"]:
+        return answer
+    checkout = repo_config.afkv2_config(repo).parents[1]
+    tracked = _git(run, checkout, "ls-files", "--error-unmatch", "--", CONFIG_IGNORE_PATH).code == 0
+    branch = _git(run, checkout, "branch", "--show-current").out.strip() or "(none)"
+    return answer | {"exclude_added": _ensure_ignored(checkout, run, CONFIG_IGNORE_PATH),
+                     "tracked": TRACKED_CONFIG.format(checkout=checkout, branch=branch) if tracked else None}
+
+
 def _tracker_kind(repo: Path) -> str | None:
     """The tracker kind of `.afkv2/config.json`; None when the file is absent or unreadable."""
     try:
@@ -1039,7 +1071,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None,
         elif args.verb == "secrets":
             answer = secrets(places, system, env)
         elif args.verb == "copy-config":
-            answer = repo_config.write_config(repo, args.spec_folder, with_v1=not args.no_v1_values)
+            answer = copy_config(repo, system.run, args.spec_folder, with_v1=not args.no_v1_values)
         elif args.verb == "ownership":
             answer = (repo_config.record_ownership_skip(repo, places) if args.skip
                       else repo_config.write_ownership(repo, places, args.own, args.shared))

@@ -432,7 +432,7 @@ def test_meeting_comments_come_oldest_meeting_first(tools):
     later = {**gh_comment(10, "2026-11-21 Demo", NEW_MARKDOWN), "created_at": "2026-11-21T10:00:00Z"}
     earlier = {**gh_comment(11, TITLE, MARKDOWN), "created_at": "2026-11-22T09:00:00Z"}
     GhIssue(tools, [later, earlier])
-    answer = cli.VERBS["meeting-comments"]({"key": "7", "repo": "o/r"})
+    answer = cli.VERBS["meeting-comments"]({"key": "7", "repo": "o/r", "tracker": "github-issues"})
     titles = [item["title"] for item in answer["comments"]]
     assert titles == [TITLE, "2026-11-21 Demo"], f"titles of 2 meetings posted out of date order: expected the earlier meeting first, got {titles}"
 
@@ -442,5 +442,5 @@ def test_github_sees_a_duplicate_on_a_later_page(tools):
                "html_url": f"https://github.com/o/r/issues/7#issuecomment-{number}"} for number in range(20, 24)]
     GhIssue(tools, [gh_comment(1, TITLE, MARKDOWN), *others, gh_comment(2, TITLE, MARKDOWN)])
     with pytest.raises(envelope.Refusal) as refused:
-        cli.VERBS["meeting-comment-put"](gh_put(NEW_MARKDOWN, expect_hash=sha(MARKDOWN)))
+        cli.VERBS["meeting-comment-put"](gh_put(NEW_MARKDOWN, expect_hash=sha(MARKDOWN), tracker="github-issues"))
     assert refused.value.code == "duplicate-meeting", f"a duplicate on page 3 of 3: expected duplicate-meeting, got {refused.value.code}"

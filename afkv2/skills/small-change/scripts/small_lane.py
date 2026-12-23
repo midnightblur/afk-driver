@@ -266,15 +266,28 @@ def before(payload):
         code = _run(command, repo, output)
     if code == 0:
         raise Refusal("not-red", "the test passes before the fix: it proves nothing about the bug", output=_tail(log))
-    lane["before"] = {"command": command, "exit": code, "head": _git(repo, "rev-parse", "HEAD"), "log": str(log), "at": _now()}
+    notice = _no_app(repo, "before")
+    lane["before"] = {"command": command, "exit": code, "head": _git(repo, "rev-parse", "HEAD"), "log": str(log), "at": _now(),
+                      "no_app": notice is not None}
     _save_lane(repo, lane)
-    return ok(exit=code, log=str(log), output=_tail(log))
+    return ok(exit=code, log=str(log), output=_tail(log), notice=notice)
+
+
+def _no_app(repo, verb):
+    """Why a failed test proves nothing when it needs the app: none ran, because only another branch has a proven live
+    build. None in any other case. `verb` is the one to run again."""
+    draft = afkv2_config.read_config(repo, with_frontends=False).get("live_draft")
+    if not draft or live_build._answers(draft["address"]):
+        return None
+    block = json.dumps(draft).replace("'", "\\u0027")  # it goes between the single quotes of a shell command
+    return ("no app ran: no live build is proven on this branch. When the test needs the app, run live-prove, then "
+            f"`{verb}` of small_lane.py again. The block proven last on another branch: {block}")
 
 
 @contextmanager
 def _live(repo):
-    """Yields why the test cannot reach the app, or None. It starts the live block of the repository config when its
-    address does not answer, and stops it after; with no live block the test owns its app."""
+    """Yields why the test cannot reach the app, or None. It starts the live block of the branch when its address
+    does not answer, and stops it after; with no live block the test owns its app."""
     config = afkv2_config.read_config(repo, with_frontends=False)
     if not config.get("ok") or "live" not in config or live_build._answers(config["live"]["address"]):
         yield None
@@ -348,11 +361,18 @@ def gate(payload, judge=None):
     if lane["kind"] == "bug" and command != lane["before"]["command"]:
         raise Refusal("before-differs", f"the gate runs {command!r}, but the before evidence is of "
                                         f"{lane['before']['command']!r}: run the same high-level test")
+    if lane["kind"] == "bug" and lane["before"].get("no_app") and "live" in afkv2_config.read_config(repo, with_frontends=False):
+        raise Refusal("no-before", "the before evidence ran with no app, and this branch has a proven live build now: "
+                                   "move the fix out, and run `before` again")
     head = _git(repo, "rev-parse", "HEAD")
     lane_dir = lane_folder(repo)
     path = lane_dir / GATE_FOLDER / gate_record_name()
     try:
-        if _kept(path, head, lane_dir / TEST_PLAN):
+        stored = _stored_rows(path, head, lane_dir / TEST_PLAN)
+        waits = [row for row in stored if row["result"] == "waiting"]
+        if any(row["runs"] for row in waits) and _no_app(repo, "gate"):
+            written = {"written": False}  # with still no app, a second try could only hide a flaky test
+        elif stored and not waits:
             # The record keeps its runs at this head: running again would overwrite the evidence it cites.
             written = gate_record.write_run(path, lane="small", head=head, verification=lane_dir / TEST_PLAN,
                                             rows=[], go=go)
@@ -363,29 +383,31 @@ def gate(payload, judge=None):
             before_log = Path(lane["before"]["log"]) if lane.get("before") else None
             with _live(repo) as waiting:
                 runs = [] if waiting else _run_row(command, repo, folder, before_log)
+            if runs and runs[-1]["exit"] != 0:
+                waiting = _no_app(repo, "gate")
             row = {"row": ROW, "behavior": behavior, "level": level, "ran": command, "runs": runs, "waiting": waiting}
             written = gate_record.write_run(path, lane="small", head=head, verification=lane_dir / TEST_PLAN,
                                             rows=[row], go=go)
         record = gate_record.read(path)
     except afkv2_config.Refusal as error:
         raise Refusal(error.code, error.reason) from None
-    result = record["rows"][0]["result"]
+    result, waiting = record["rows"][0]["result"], record["rows"][0]["waiting"]
     problem = None
     if result == "pass" and record["rows"][0]["verdict"] is None:
         problem = _judge(record, payload, repo, path, session, judge)
         record = gate_record.read(path)
     verdict = record["rows"][0]["verdict"]
-    return ok(path=str(path), written=written["written"], result=result, judge=problem,
+    return ok(path=str(path), written=written["written"], result=result, waiting=waiting, judge=problem,
               verdict=verdict["result"] if verdict else None)
 
 
-def _kept(path, head, test_plan):
-    """True when the gate record keeps its rows at this head and test plan: no row waits."""
+def _stored_rows(path, head, test_plan):
+    """The rows of the gate record when it ran at this head and test plan, else none."""
     if not path.exists():
-        return False
+        return []
     record = gate_record.read(path)
-    return (record["head"] == head and record["verification_digest"] == gate_record.file_digest(test_plan)
-            and not any(row["result"] == "waiting" for row in record["rows"]))
+    same = record["head"] == head and record["verification_digest"] == gate_record.file_digest(test_plan)
+    return record["rows"] if same else []
 
 
 def _judge(record, payload, repo, path, session, judge):

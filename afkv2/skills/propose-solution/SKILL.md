@@ -12,7 +12,7 @@ The agent proposes a complete design, and the human vets it and adjusts it. Firs
 | Value | Source | When it is missing |
 |-------|--------|--------------------|
 | ticket key | the invocation | stop and name it |
-| `.afkv2/config.json`, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
+| `.afkv2/config.json`, here or in the main checkout, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
 | `GRILL-LOG.md` with a passed exit gate, and the page documents | written by `/afkv2:grill-requirements` | stop and name them and `/afkv2:grill-requirements` |
 | `PRD.md` and the requirement ADRs | written by `/afkv2:to-prd` | stop and name the file and `/afkv2:to-prd` |
 | `PROTOTYPE.md`, optional | written by `/afkv2:prototype` | run as without it: no refusal and no new question |

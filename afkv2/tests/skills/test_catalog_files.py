@@ -240,6 +240,17 @@ def test_start_with_no_catalog_answers_no_cards_and_the_live_block(repo):
     expect((ran.answer.get("live") or {}).get("address"), LIVE["address"], ran.about("live address"))
 
 
+def test_start_on_a_new_branch_answers_the_live_block_that_another_branch_proved(repo):
+    set_config(repo, frontends=[WEB])
+    record = repo / ".git" / "afkv2" / "live" / "feat%2Fearlier.json"
+    record.parent.mkdir(parents=True)
+    record.write_text(json.dumps({**LIVE, "proven_at": "2026-01-05", "proven_head": "a" * 40}), encoding="utf-8")
+    note("the branch feat/earlier proved a live block")
+    ran = run(repo, "start")
+    expect_ok(ran)
+    expect((ran.answer.get("live") or {}).get("address"), LIVE["address"], ran.about("live address"))
+
+
 def test_start_refuses_no_frontend_and_pick_frontend(repo):
     ran = run(repo, "start")
     expect_refusal(ran, "no-frontend")

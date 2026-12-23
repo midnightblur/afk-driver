@@ -231,7 +231,7 @@ def cmd_start(argv):
     # A catalog exists when its folder holds the catalog README (decision D-2); config paths stay relative (D-1).
     catalog_dir = Path(config["repo_root"]) / frontend["catalog"]
     catalog_exists = (catalog_dir / CATALOG_MARK).is_file()
-    live = config.get("live")
+    live = config.get("live") or config.get("live_draft")  # a draft that does not start only changes the anchor
     prototype_md = spec_dir / FILE_NAME
     return {"ok": True, "ticket": args.ticket, "spec_dir": spec_dir.as_posix(), "prd": (spec_dir / "PRD.md").as_posix(),
             "requirement_adrs": (spec_dir / "adr" / "requirements").as_posix(), "index": (spec_dir / "INDEX.md").as_posix(), "prototype_md": prototype_md.as_posix(),

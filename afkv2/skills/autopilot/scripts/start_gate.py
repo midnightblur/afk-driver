@@ -192,7 +192,7 @@ def app_failure(where, app):
 
 
 def live_check(code):
-    """The answer of `live_build.check` in the repository at `code`: start the proven live block, wait for an answer, stop."""
+    """The answer of `live_build.check` in the checkout at `code`: start the proven live block, wait for an answer, stop."""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import live_build
     return live_build.check(code)
@@ -209,7 +209,7 @@ def _app_problem(where, app, code, proved):
     if answer.get("ok"):
         return None
     error = answer.get("error") or {}
-    return failure("app-unreachable", where, f"the live block of the repository config did not prove: {error.get('code')}: {error.get('reason')}")
+    return failure("app-unreachable", where, f"the live block of the branch did not prove: {error.get('code')}: {error.get('reason')}")
 
 
 def is_not_applicable(row):
@@ -220,7 +220,7 @@ def gate_failures(contract, app=None, rules=1, code=".", proved=None, no_app=Non
     """Each `## Verification` row of this contract that cannot run in this repository.
 
     `rules` is the answer of `rules_of`: on 2, `not applicable:` on a live tier refuses (PRD AC-029; SDD §6 I-4).
-    `app` `config` starts the proven live block of the repository at `code`; `proved` keeps that answer across calls.
+    `app` `config` starts the proven live block of the checkout at `code`; `proved` keeps that answer across calls.
     `no_app`, the card of a `> App: none · <card>` line, lets a live tier of a Rules 2 plan run with no app.
     """
     failures, proved = [], {} if proved is None else proved

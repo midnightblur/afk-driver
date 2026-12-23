@@ -26,6 +26,23 @@ def test_the_config_file_name_is_the_frozen_one(repo):
     assert repo_config.afkv2_config(repo) == repo / ".afkv2" / "config.json"
 
 
+def test_in_a_linked_worktree_every_write_goes_to_the_file_of_the_main_checkout(repo, worktree, places):
+    answer = repo_config.write_config(worktree, "specs")
+    assert answer["path"] == str(repo / ".afkv2" / "config.json")
+    assert repo_config.write_ownership(worktree, places, ["src/**"], [])["ok"]
+    assert _written(repo) == {"spec_folder": "specs", "ownership": {"own": ["src/**"]}}
+    assert repo_config.write_config(worktree, "other")["action"] == "exists"
+    assert not (worktree / ".afkv2").exists()
+
+
+def test_a_linked_worktree_with_its_own_file_keeps_it(repo, worktree):
+    (worktree / ".afkv2").mkdir()
+    (worktree / ".afkv2" / "config.json").write_text('{"spec_folder": "own"}', encoding="utf-8")
+    assert repo_config.spec_folder_state(worktree) == {"value": "own", "source": "config"}
+    assert repo_config.write_config(worktree, "specs")["path"] == str(worktree / ".afkv2" / "config.json")
+    assert not (repo / ".afkv2").exists()
+
+
 def test_copy_once_and_v1_file_byte_identical(repo):
     v1 = _v1(repo)
     assert repo_config.copy_plan(repo)["keys"] == ["spec_folder", "tracker", "forge"]

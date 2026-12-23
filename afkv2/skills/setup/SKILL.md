@@ -70,10 +70,16 @@ you ask in this session; the Jira token never passes through you.
    (it asks for `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` and stores them
    where v1 keeps them), then run `status` again. Report each key's source, never
    a value.
-6. **Repository config.** `config_file` false: setup writes `.afkv2/config.json`
-   once, and it needs a spec folder. `spec_folder.value` set: use it, and pass no
-   flag. `spec_folder.value` null: ask the developer in this session for a folder
-   path relative to the repository root, then pass `--spec-folder <path>`.
+6. **Repository config.** Run `setup.py copy-config` in every run, after the questions
+   of this step: it adds the line `/.afkv2/config.json` to `.git/info/exclude` when no
+   rule ignores the file yet (`exclude_added` true). `tracked` set in its answer: git
+   tracks the file. Show the developer that text word for word, and run none of its
+   commands without their yes.
+   `config_file` true: ask nothing, and pass no flag. `config_file` false: the command
+   also writes the file once, in the main checkout, and it needs a spec folder.
+   `spec_folder.value` set: use it, and pass no flag. `spec_folder.value` null: ask the
+   developer in this session for a folder path relative to the repository root, then
+   pass `--spec-folder <path>`.
    `v1_config.v1_config` true: show the developer `v1_config.keys` and offer one
    copy. On yes, `setup.py copy-config`; on no, `setup.py copy-config --no-v1-values`.
    No v1 config: `setup.py copy-config`. The v1 file stays as it is. A refusal
