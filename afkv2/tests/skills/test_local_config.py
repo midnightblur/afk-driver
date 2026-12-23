@@ -166,13 +166,15 @@ ON_COMMIT_AND_CONFIG = {
 
 
 def test_no_text_of_the_plugin_tells_an_agent_to_commit_the_config():
-    """Each sentence that joins a commit and the config is one of the 3 known ones: the catalog, no commit, the untrack report."""
+    """Each sentence that joins a commit and the config is one of the 3 known ones: the catalog, no commit, the untrack report.
+    A blank line ends a sentence too, or the code of several functions reads as 1 sentence."""
     found = []
     for path in PLUGIN.rglob("*"):
         name = path.relative_to(PLUGIN).as_posix()
         if path.suffix not in (".md", ".py") or name.startswith("tests/"):
             continue
-        for sentence in re.split(r"(?<=[.!?|]) ", " ".join(path.read_text("utf-8").split())):
+        for sentence in re.split(r"(?<=[.!?|])\s|\n\s*\n", path.read_text("utf-8")):
+            sentence = " ".join(sentence.split())
             if re.search(r"\bcommit", sentence, re.I) and re.search(r"\.afkv2/config\.json|repository config|`live-prove`", sentence):
                 found.append((name, sentence))
     assert sorted(name for name, _ in found) == sorted(ON_COMMIT_AND_CONFIG), found
