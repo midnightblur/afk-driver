@@ -109,7 +109,7 @@ The order in `mark-ready`: gate record, reviews, CI, required jobs, proof commen
 | 5 | the jobs are of another commit than the head that `mark-ready` checked | `head-differs` |
 | 6 | a named job is absent from the answer, or its state is not `success` | `job-not-green` |
 
-Step 2 reads the repository that the address of the change names, never `origin` by its name: `origin` can be a fork with no rule. Git fetches through the remote with that host and path, else over an SSH host alias of that host, else from the web address of the repository. Decided by the developer on 2026-12-22, after the review of subtask 0002.
+Step 2 reads the repository that the address of the change names, never `origin` by its name: `origin` can be a fork with no rule. Git fetches through the remote with that host and path, else through a remote whose host the SSH configuration resolves to it (`ssh -G`), else from the web address of the repository. Decided by the developer on 2026-12-22, after the review of subtask 0002.
 
 `proof-preview` runs steps 1 to 4. A refusal posts nothing and leaves the change Draft. Existing callers: no field and no answer goes away.
 

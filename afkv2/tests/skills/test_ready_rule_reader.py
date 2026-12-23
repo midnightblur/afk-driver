@@ -218,18 +218,34 @@ def test_the_rule_of_the_repository_of_the_change_wins_over_origin(world, read, 
     ({"origin": "git@github.com:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
     ({"origin": "ssh://git@gitlab.corp.test:2222/team/sub/app.git"}, "https://gitlab.corp.test:8443/team/sub/app/-/merge_requests/7", "origin"),
     ({"origin": "git@github.com-work:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
+    ({"origin": "work:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
+    ({"origin": "ssh://git@ssh.github.com:443/acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
+    ({"origin": "git@github.mirror.test:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
+    ({"origin": "git@gitlab.corp.test:team/app.git"}, "https://gitlab.com/team/app/-/merge_requests/7", "https://gitlab.com/team/app.git"),
     ({"a": "https://github.com/acme/widgets", "origin": "git@github.com:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
     ({"origin": "https://github.mirror.test/acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
     ({"origin": "https://github.com/me/widgets.git"}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
     ({"origin": "C:/repos/widgets"}, "https://gitlab.test/team/app/-/merge_requests/7", "https://gitlab.test/team/app.git"),
     ({}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
-], ids=["upstream", "ssh", "ssh-port", "ssh-alias", "origin-first", "mirror", "only-a-fork", "a-folder", "no-remote"])
+], ids=["upstream", "ssh", "ssh-port", "ssh-alias", "ssh-alias-of-another-name", "ssh-over-443", "ssh-mirror", "ssh-of-another-gitlab", "origin-first", "mirror", "only-a-fork", "a-folder", "no-remote"])
 def test_the_rule_is_fetched_from_the_repository_of_the_change(tmp_path, monkeypatch, remotes, page, source):
     git(tmp_path, "init", "-q")
     monkeypatch.chdir(tmp_path)
     for name, address in remotes.items():
         git(tmp_path, "remote", "add", name, address)
+    hosts = {"github.com-work": "github.com", "work": "github.com"}
+    monkeypatch.setattr(ci_watch, "_ssh_host", lambda name: hosts.get(name, name), raising=False)
     assert ci_watch._rule_source({"url": page}) == source
+
+
+def test_a_host_that_is_no_ssh_alias_stands_for_itself():
+    assert ci_watch._ssh_host("no-alias.forge.test") == "no-alias.forge.test"
+
+
+def test_an_ssh_that_does_not_start_names_no_other_host(monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(ci_watch.subprocess, "run", lambda *_args, **_more: (_ for _ in ()).throw(FileNotFoundError("ssh")))
+    assert ci_watch._ssh_host("github.com-work") == "github.com-work"
 
 
 @pytest.mark.parametrize("page", ["", None, "https://forge.test/7"])

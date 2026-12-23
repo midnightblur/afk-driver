@@ -57,6 +57,8 @@ SMALL_LANE = PLUGIN / "skills" / "small-change" / "scripts"
 READY_RULE = ".afkv2/ready.json"
 RULE_REFS = "refs/afkv2/ready-rule"
 RULE_LIMIT = 60
+SSH_LOOKUP_LIMIT = 10
+SSH_OVER_HTTPS = ("ssh.", "altssh.")  # the hosts of GitHub and GitLab.com that take SSH on port 443
 CHANGE_PAGE = re.compile(r"(https?://([^/:]+)(?::\d+)?/(.+?))/(?:-/merge_requests|pull)/\d+(?:[/?#].*)?")
 URL_REMOTE = re.compile(r"(https?|ssh|git)://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?")
 SSH_REMOTE = re.compile(r"(?:[^@/:]+@)?([^/:]{2,}):(?!/)(.+?)(?:\.git)?/?")
@@ -457,6 +459,16 @@ def _remotes():
     return sorted(found, key=lambda remote: remote[0] != "origin")
 
 
+def _ssh_host(name):
+    """The host that `name` stands for in the SSH config of this user; `name` itself when it is no alias. Makes no connection."""
+    try:
+        done = subprocess.run(["ssh", "-G", "--", name], stdin=subprocess.DEVNULL, capture_output=True, timeout=SSH_LOOKUP_LIMIT)
+    except (OSError, subprocess.TimeoutExpired):
+        return name
+    found = re.search(r"^hostname (\S+)", done.stdout.decode("utf-8", "replace"), re.MULTILINE)
+    return found[1].lower() if done.returncode == 0 and found else name
+
+
 def _rule_source(view):
     """What git fetches the rule from: the remote of the repository of the change, else the address of that repository.
 
@@ -468,9 +480,10 @@ def _rule_source(view):
     host, path = page[2].lower(), page[3].lower()
     same_path = [remote for remote in _remotes() if remote[2] == path]
     exact = [name for name, at, _, _ in same_path if at == host]
-    # An ssh host alias, such as `github.com-work`, keeps the first word of the host as a word of its own.
-    alias = [name for name, at, _, over_ssh in same_path if over_ssh and host.split(".")[0] in re.split(r"[.-]", at)]
-    return next(iter(exact + alias), f"{page[1]}.git")
+    if exact:
+        return exact[0]
+    same_host = (host, *(prefix + host for prefix in SSH_OVER_HTTPS))
+    return next((name for name, at, _, over_ssh in same_path if over_ssh and _ssh_host(at) in same_host), f"{page[1]}.git")
 
 
 def _rule_text(source):
