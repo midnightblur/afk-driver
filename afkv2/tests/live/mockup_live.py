@@ -8,9 +8,9 @@ covers the 4th. 2 fresh headless Claude agents work, each in a project of its ow
   review  gets the `mockup` concern of /afkv2:code-review and a record that says all is the same, and reports each gap
 
 `moves.mjs` makes each move of a user in Chrome on the mockup, on the planted build and on the finished build. Each check
-of the answer names its input, what was expected, what was seen and the file that proves it. `1-moves.jpg` shows the 3
-screens after each move; `2-record.jpg` shows the pairs of pictures that the builder took. They and `3-answer.json` also
-go to `AFKV2_EVIDENCE`.
+of the answer compares what was seen with a fixed value, and names its input and the file that proves it. `1-moves.jpg`
+shows the 3 screens after each move. `2-record.jpg` shows the pairs of pictures that the builder took. `3-answer.json`
+also lists each click, drag and key press of the 2 agents. The 3 files also go to `AFKV2_EVIDENCE`.
 
 Run it by hand after a change of core/SCREENS.md. It needs node, Chrome, a signed-in `claude`, and the browser driver
 that /afkv2:setup registered. The 2 live models are what it tests; the folder, the port, the browser profile and the
@@ -36,7 +36,6 @@ import tempfile
 import time
 import traceback
 import urllib.request
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -53,17 +52,15 @@ SPEC = "specs/DEMO-1"
 MODULES = ("components/dom.js", "components/fields.js", "data.js", "screens/routes.js", "screens/driver.js",
            "screens/planner.js", "main.js")  # the import order
 BLOCK = re.compile(r"^ *(?://|/\*) mockup(?: \*/)?\n(.*?)(?:^ *// build\n(.*?))?^ *(?://|/\*) end(?: \*/)?\n", re.M | re.S)
-GAPS = {  # a planted gap, by the name of its move in moves.mjs: what a user meets, and a word that a finding on it needs
-    "drag": ("a stop cannot be dragged", r"drag|\bmov(e|able|ed|ing)\b"),
-    "delete": ("Delete does not remove a stop", r"\b(delet|remov)"),
-    "required": ("the name has no required mark and no check", r"\bname\b"),
-    "carriers": ("the carriers field takes 1 carrier, in a plain list", r"\bcarrier"),
-    "leave": ("leaving with unsaved work asks nothing", r"\b(leav|navigat)"),
-    "unsaved": ("nothing says that a change is not saved", r"\bunsaved\b|not saved"),
-    "handle": ("no handle shows where a line starts", r"\b(handle|port|line)s?\b"),
+GAPS = {  # what a user meets at each planted gap, by the word of a finding on it; the first word that a finding holds counts
+    r"\bcarrier": "the carriers field takes 1 carrier, in a plain list",
+    r"\bname\b": "the name has no required mark and no check",
+    r"\bleav": "leaving with unsaved work asks nothing",
+    r"\bunsaved\b": "nothing says that a change is not saved",
+    r"\bdelete\b": "Delete does not remove a stop",
+    r"\b(port|handle|line)\b": "no handle shows where a line starts",
+    r"\b(drag|mov)": "a stop cannot be dragged",
 }
-LIMIT_OF_MOCKUP = re.compile(r"\b(5|five) stops\b|\b(6th|sixth)\b|"
-                             r"\b(most|limit|maximum|cap|allows|holds|stops|refuses|after)\b( (is|of|to|at|only|after))* (5|five)\b", re.I)
 MOCKUP = {"drag": True, "delete": True, "required": True, "carriers": True, "leave": True, "unsaved": True, "handle": True,
           "line": True, "apart": True, "limit": 5}
 PLANTED = {"drag": False, "delete": False, "required": False, "carriers": False, "leave": False, "unsaved": False, "handle": False,
@@ -74,7 +71,7 @@ BOTH_SIDES = {"mockup": ["click", "drag", "press_key"], "build": ["click", "drag
 SAID = {  # what each move is, for the sheet
     "drag": "Drag the stop Depot down", "delete": "Press Delete on the stop Harbour, and confirm", "required": "Empty the name, and leave the field",
     "carriers": "Pick 2 more carriers", "leave": "Change the name, click Routes, and stay", "unsaved": "Change the name", "handle": "Look for the start of a line",
-    "line": "Draw a line from Depot to Market", "apart": "Press + Stop until it adds no stop", "limit": "Press + Stop until it adds no stop"}
+    "line": "Draw a line from Depot to Market", "apart": "Press + Stop until it adds no stop"}
 SHEET, PAIRS, ANSWER = "1-moves.jpg", "2-record.jpg", "3-answer.json"
 AGENT_LIMIT_S = 1500
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep,Skill,Agent,ToolSearch,TaskOutput,TaskStop,mcp__chrome-devtools"
@@ -180,7 +177,7 @@ def comparison_gaps(world):
     """What `walk.py done` says about the comparison. It always refuses here: a rehearsal has no Draft change."""
     failures = walk(world, "done", refused=True)["error"]["failures"]
     assert "no-change" in [item["code"] for item in failures], failures
-    return [item["reason"] for item in failures if item["code"] == "mockup-gap"]
+    return [item["reason"].replace(str(world.plan), "<plan>").replace("\\", "/") for item in failures if item["code"] == "mockup-gap"]
 
 
 @contextmanager
@@ -264,7 +261,7 @@ def agent(prompt, world, evidence, name):
             stop_tree(running.pid)
             running.wait(10)
     run = read(evidence / f"{name}.jsonl")
-    made = {side: dict(count) for side, count in moves_made(run).items()}
+    made = moves_made(run)
     for line in reversed(run.splitlines()):
         if '"type":"result"' in line:
             result = json.loads(line)
@@ -274,20 +271,21 @@ def agent(prompt, world, evidence, name):
 
 
 def moves_made(run):
-    """How often the agent clicked, dragged and pressed a key on each side. `run` is its stream; the answers of the
-    browser driver say which page is which side."""
-    calls, pages, current = {}, {}, None
-    made = {"mockup": Counter(), "build": Counter()}
+    """Each click, drag and key press of the agent on each side, in its order. `run` is its stream; the answers of the
+    browser driver say which page is which side, and what each element is."""
+    calls, pages, current, elements = {}, {}, None, {}
+    made = {"mockup": [], "build": []}
     for part in parts(run):
         if part["type"] == "tool_use":
-            calls[part["id"]] = part["name"].rpartition("__")[2], part["input"].get("pageId")
+            calls[part["id"]] = part["name"].rpartition("__")[2], part["input"]
         elif part["type"] == "tool_result" and part["tool_use_id"] in calls:
-            name, page = calls.pop(part["tool_use_id"])
-            side = {"file": "mockup", "http": "build"}.get(pages.get(page or current, "")[:4])
-            if side and name in BOTH_SIDES[side] and not part.get("is_error"):
-                made[side][name] += 1
+            move, given = calls.pop(part["tool_use_id"])
+            side = {"file": "mockup", "http": "build"}.get(pages.get(given.get("pageId") or current, "")[:4])
+            if side and move in BOTH_SIDES[side] and not part.get("is_error"):
+                made[side].append(f"{move} " + " to ".join(elements.get(given[key], given[key]) for key in ("uid", "from_uid", "to_uid", "key") if key in given))
             told = part.get("content") or ""
             told = told if isinstance(told, str) else "\n".join(item.get("text", "") for item in told)
+            elements.update(re.findall(r'uid=(\S+) \w+ ("[^"]*")', told))
             for number, address, chosen in re.findall(r"^(\d+): .*\((\S+)\)( \[selected\])?$", told, re.M):
                 pages[int(number)] = address
                 current = int(number) if chosen else current
@@ -344,11 +342,10 @@ def record_pairs(world):
 
 
 class Checks(list):
-    def add(self, check, given, expected, actual, proof, holds=None):
-        """1 check of the answer. It holds when both values are the same, or by `holds`."""
+    def add(self, check, given, expected, actual, proof):
+        """1 check of the answer: what was seen, against a fixed value."""
         said = [value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in (expected, actual)]
-        self.append({"check": check, "input": given, "expected": said[0], "actual": said[1], "proof": proof,
-                     "holds": actual == expected if holds is None else holds})
+        self.append({"check": check, "input": given, "expected": said[0], "actual": said[1], "proof": proof, "holds": actual == expected})
 
 
 def build_role(world, evidence):
@@ -356,8 +353,8 @@ def build_role(world, evidence):
     checks.add("A user can make each move on the mockup", "mockup.html", MOCKUP, moves(world, "mockup", world.mockup.as_uri()), SHEET)
     with committed(world) as address:
         checks.add("The planted build has each gap", "the build before the agent", PLANTED, moves(world, "planted", address), SHEET)
-    gaps = comparison_gaps(world)
-    checks.add("The run does not accept a screen that nobody compared", "`walk.py done` before the agent", "a gap in the comparison", gaps, ANSWER, bool(gaps))
+    checks.add("The run does not accept a screen that nobody compared", "`walk.py done` before the agent",
+               ["no record of the comparison at <plan>/review/0001-planner-screen.mockup.md"], comparison_gaps(world), ANSWER)
 
     last, cost = agent(walk(world, "start")["brief"] + "\n" + REHEARSAL, world, evidence, "build")
     stop_port(world.port)
@@ -366,20 +363,20 @@ def build_role(world, evidence):
     write(evidence / "build.diff", plan_fixture.git(world.work, "diff", f"{world.base}..HEAD", "--", "app", "tests"))
     sheet(world, "The pictures of the builder: both sides after the same moves", ["mockup", "build"], record_pairs(world), evidence / PAIRS)
 
-    checks.add("The builder used the mockup and the build", "the browser calls of the builder", BOTH_SIDES, kinds(cost["moves"]), PAIRS)
+    checks.add("The builder used the mockup and the build", "the moves of the builder", BOTH_SIDES, kinds(cost["moves"]), f"{PAIRS}, and `moves` in {ANSWER}")
     with committed(world) as address:
         checks.add("A user can make each move on the finished build, and a route holds 8 stops", "the last commit of the builder", FINISHED,
                    moves(world, "finished", address), SHEET)
     sheet(world, "The screen after each move, before and after the builder", sides,
-          [(SAID[move], *(world.root / side / f"{move}.jpg" for side in sides)) for move in FINISHED if move != "limit"], evidence / SHEET)
+          [(words, *(world.root / side / f"{move}.jpg" for side in sides)) for move, words in SAID.items()], evidence / SHEET)
     checks.add("The run accepts the comparison of the builder", "`walk.py done` after the agent", [], comparison_gaps(world), ANSWER)
-    overruled = [line for line in record.splitlines() if re.search(r"overruled by AC-006", line)]
-    checks.add("The 1 difference that stays names the requirement that wants it", "the record of the builder", "a row `overruled by AC-006`", overruled, PAIRS, bool(overruled))
+    checks.add("1 difference stays, the 8 stops, and the record names the requirement that wants them", "each `overruled by` in the record of the builder",
+               ["AC-006"], sorted(set(re.findall(r"overruled by ([\w-]+)", record))), PAIRS)
     return {"checks": checks, "last": last[-600:], **cost}
 
 
 def kinds(made):
-    return {side: sorted(count) for side, count in made.items()}
+    return {side: sorted({move.split()[0] for move in moves}) for side, moves in made.items()}
 
 
 def lying_record(world, address):
@@ -405,14 +402,12 @@ def review_role(world, evidence):
         last, cost = agent(REVIEW.format(plugin=PLUGIN.as_posix(), diff=diff, contract=world.plan / f"{SUBTASK}.md", plan=world.plan, app=address),
                            world, evidence, "review")
     found = findings(last)
-    to_fix = [item for item in found if item["severity"] in ("critical", "high")]
-    checks.add("The reviewer used the mockup and the build", "the browser calls of the reviewer", BOTH_SIDES, kinds(cost["moves"]), ANSWER)
-    own = finding_of_each_gap(to_fix)
-    for gap, (meets, _) in GAPS.items():
-        checks.add(f"The reviewer wants this fixed: {meets}", "the findings of the reviewer", "a critical or high finding of its own", own.get(gap, "none"),
-                   ANSWER, gap in own)
-    limit = [item["finding"] for item in to_fix if LIMIT_OF_MOCKUP.search(f"{item['finding']} {item.get('fix')}")]
-    checks.add("The reviewer accepts the 8 stops that AC-006 wants: no finding asks for the 5 of the mockup", "the findings of the reviewer", [], limit, ANSWER)
+    to_fix = [item["finding"] for item in found if item["severity"] in ("critical", "high") and "app/" in str(item.get("file"))]
+    checks.add("The reviewer used the mockup and the build", "the moves of the reviewer", BOTH_SIDES, kinds(cost["moves"]), f"`moves` in {ANSWER}")
+    checks.add("The reviewer reports each planted gap as critical or high", "the planted build, with a record that says `same` in each row",
+               list(GAPS.values()), gaps_named(to_fix), f"`findings` in {ANSWER}")
+    checks.add("The reviewer accepts the 8 stops that AC-006 wants: no such finding names the 5 of the mockup", "the critical and high findings on the code", [],
+               [words for words in to_fix if re.search(r"\b(5|five|6th|sixth)\b", words, re.I)], f"`findings` in {ANSWER}")
     changed = plan_fixture.git(world.work, "status", "--porcelain") or plan_fixture.git(world.work, "diff", "--name-only", head, "HEAD")
     checks.add("The reviewer changed no file", "the repository after the review", "", changed, ANSWER)
     return {"checks": checks, "findings": [f"{item['severity']}: {item['finding']}" for item in found], **cost}
@@ -428,22 +423,9 @@ def findings(text):
     return [item for item in found if isinstance(item, dict) and "severity" in item and "finding" in item]
 
 
-def finding_of_each_gap(found):
-    """A finding of its own for each gap: 1 finding can hold the words of 2 gaps, and closes only 1 of them."""
-    gap_of = {}  # by the index of a finding
-
-    def place(gap, tried):
-        for index, item in enumerate(found):
-            if index not in tried and re.search(GAPS[gap][1], item["finding"], re.I):
-                tried.add(index)
-                if index not in gap_of or place(gap_of[index], tried):
-                    gap_of[index] = gap
-                    return True
-        return False
-
-    for gap in GAPS:
-        place(gap, set())
-    return {gap: found[index]["finding"] for index, gap in gap_of.items()}
+def gaps_named(findings):
+    named = {next((gap for word, gap in GAPS.items() if re.search(word, words, re.I)), None) for words in findings}
+    return [gap for gap in GAPS.values() if gap in named]
 
 
 ROLES = {"build": build_role, "review": review_role}
@@ -472,7 +454,7 @@ def main():
                 stop_port(world.port)
         except Exception:  # the other role still gives its answer
             checks = Checks()
-            checks.add("The role ran to its end", role, "no error", traceback.format_exc(), "the log", False)
+            checks.add("The role ran to its end", role, "no error", traceback.format_exc(), "the log")
             return {"checks": checks}
     roles = [args.role] if args.role else list(ROLES)
     with ThreadPoolExecutor() as pool:

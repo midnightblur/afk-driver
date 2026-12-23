@@ -96,7 +96,7 @@ export function parseCdpMessage(data) {
   return JSON.parse(text);
 }
 
-export function getJson(port, route) {
+function getJson(port, route) {
   return new Promise((resolve, reject) => {
     const request = http.get({ host: "127.0.0.1", port, path: route }, response => {
       let body = "";

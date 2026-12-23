@@ -39,7 +39,7 @@ standard
 > (PRD §AC-001) The planner of a route -> shows its stops and the lines between them.
 > (PRD §AC-002) A planner draws a line from 1 stop to another -> the route holds the line.
 > (PRD §AC-003) Save -> keeps the name, the carriers, the stops and the lines of the route.
-> (PRD §AC-004) A route -> has a name, and is driven by 1 or more carriers.
+> (PRD §AC-004) A route -> has a name. Several carriers can drive it.
 > (PRD §AC-006) A planner adds a stop -> the route holds it. A route holds at most 8 stops.
 > (SDD §8) `app/screens/planner.js`
 > (PROTOTYPE "The canvas sits left of the form") The canvas sits left of the form. The bar above them holds the link Routes, the title, + Stop and Save.
