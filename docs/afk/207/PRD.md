@@ -1,5 +1,7 @@
 # PRD — #207 Prototype and design system in afkv2
 
+> Amended: 2026-12-23 by the design ADR-0009 of `docs/afk/afkv2`: the `live` block of AN-2, AC-004 and AC-005 is the proof of the branch in the git folder, and no key of the repository config
+
 ## Problem Statement
 
 1. **No way to settle new UI before the design.** afkv2 has no step that settles a new or changed screen before the design. Screen choices get made in heads, or late in the design, and are redone.

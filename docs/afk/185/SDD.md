@@ -122,7 +122,7 @@ sequenceDiagram
 | test-first record | execute | done check |
 | gate record and evidence | end gate or small lane, through the gate record module | mark-ready, the ship page, the proof comment |
 | change request description | create-change-request | the developer, reviewers |
-| live block of the branch | the live build module, run by propose-verification (later by setup) | start gate, end gate, small gate |
+| live block of the branch | the live build module, run by propose-verification and the small lane (later by setup) | start gate, end gate, small gate |
 | proof comment on the ticket | create-change-request at ship, through the tracker verb comment-put | the team; gc checks it exists |
 | MCP entries, judge model lines | setup | the harnesses, the other-provider adapter |
 
@@ -320,6 +320,7 @@ stateDiagram-v2
   ran_once --> ran_twice: fail
   ran_twice --> flaky: pass
   ran_twice --> back: fail
+  ran_twice --> waiting: small gate, fail with no app and only another branch proven
   flaky --> back
   judged --> proof_line: judge pass
   judged --> back: judge fail or flaky signs
@@ -397,7 +398,7 @@ sequenceDiagram
 | Failure point | Detection signal | Automatic recovery | Manual recovery | Owner |
 |---------------|------------------|--------------------|-----------------|-------|
 | live build not up at the gate | the start gate's app probe | start it from the live block, wait, stop it after | the developer fixes the build; prove again | end gate |
-| live block missing or stale | `live-undefined`, `live-no-answer` | none | 1 page round with the developer in propose-verification | propose-verification |
+| live block missing or stale | `live-undefined`, `live-no-answer` | none | 1 page round with the developer in propose-verification; `live-prove` in the small lane | propose-verification, small lane |
 | browser driver missing | no green driver proof in the install record | none | setup browser-driver | end gate |
 | a test fails twice, or fail then pass | exit codes | back reopens its subtasks; every row runs again | after 3 failed gate runs the run waits for the developer | autopilot |
 | judge absent, timeout, unreadable | `no-provider`, `judge-timeout`, `judge-unreadable` | the own provider's higher tier; 1 retry | the row waits at ship | other-provider adapter |
