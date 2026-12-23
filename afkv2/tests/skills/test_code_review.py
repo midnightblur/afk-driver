@@ -100,6 +100,26 @@ def test_begin_refuses_a_plan_folder_that_does_not_exist(review, tmp_path):
     assert (code, answer["error"]["code"]) == (2, "bad-payload")
 
 
+def test_a_subtask_that_builds_a_screen_of_the_mockup_owes_the_mockup_concern(review):
+    contract = "## Goal\nA list.\n\n## Design refs\n- SDD: SDD.md#§8 — the screens\n- Mockup: prototype/mockup.html#/list — the list\n"
+    (review.plan / "0001-a.md").write_text(contract, encoding="utf-8")
+    code, answer = begin(review)
+    assert (code, answer["error"]["code"]) == (1, "mockup-owed")
+    code, answer = begin(review, deferred=[{"name": "mockup", "why": "0002-b wires the screen"}])
+    assert (code, answer["error"]["code"]) == (1, "mockup-owed")
+    assert not (review.plan / "review" / "0001-a.rounds.json").exists()
+    assert review("begin", change="7", concerns=[*CONCERNS, {"name": "mockup", "why": "it builds #/list"}])[0] == 0
+    review("record", findings=[finding()])
+    review("outcome", id="f1", result="fixed", sha="abc1234")
+    code, answer = begin(review)
+    assert (code, answer.get("round")) == (0, 2), "a later round checks the fixes: the concern ran in round 1"
+
+
+def test_a_contract_with_no_mockup_ref_owes_no_mockup_concern(review):
+    (review.plan / "0001-a.md").write_text("## Design refs\n- SDD: SDD.md#§8 — the job\n", encoding="utf-8")
+    assert begin(review)[0] == 0
+
+
 def test_begin_answers_the_open_round_again_after_a_restart(review):
     begin(review)
     code, answer = begin(review)

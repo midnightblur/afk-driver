@@ -26,6 +26,8 @@ TO_FIX = SEVERITIES[:2]
 TO_POST = SEVERITIES[2:]
 SUBTASK_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
 TEXT_FIELDS = ("concern", "finding", "why", "fix")
+MOCKUP_CONCERN = "mockup"
+MOCKUP_REF = re.compile(r"^- Mockup: ", re.M)  # the design ref of a subtask that builds a screen: to-subtasks SUBTASK-CONTRACT.md
 SIDES = ("new", "old", "context")
 
 
@@ -144,6 +146,8 @@ def begin(payload):
     _refuse_unless_running(state)
     if state.get("change", change) != change:
         raise Refusal("change-mismatch", f"this review posts on change {state['change']}, not {change}")
+    if _owes_mockup(payload, [*concerns, *(item for past in state["rounds"] for item in past.get("concerns", []))]):
+        raise Refusal("mockup-owed", f"the contract names a screen of the mockup: put `{MOCKUP_CONCERN}` in `concerns`, never in `deferred`")
     current = _open_round(state)
     resumed = current is not None
     if current is None:
@@ -152,6 +156,12 @@ def begin(payload):
     state["change"] = change
     _save(path, state)
     return ok(round=current["round"], cap=CAP, resumed=resumed)
+
+
+def _owes_mockup(payload, concerns):
+    contract = Path(payload["plan"]) / f"{payload['subtask']}.md"
+    names_screen = contract.is_file() and MOCKUP_REF.search(contract.read_text(encoding="utf-8"))
+    return bool(names_screen) and all(item["name"] != MOCKUP_CONCERN for item in concerns)
 
 
 def _new_round(state):

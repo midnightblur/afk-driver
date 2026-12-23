@@ -1,6 +1,6 @@
 # Review concerns
 
-A concern is one question that one reviewer answers. Pick from this table, or write a new one when the diff calls for it. A row is a candidate, never a duty.
+A concern is one question that one reviewer answers. Pick from this table, or write a new one when the diff calls for it. A row is a candidate, not a duty; only `mockup` is owed when its condition holds.
 
 | Concern | Question | The diff calls for it when |
 |---------|----------|----------------------------|
@@ -14,4 +14,4 @@ A concern is one question that one reviewer answers. Pick from this table, or wr
 | security | Can an input reach a command, a query, a path or a secret? | it handles outside input, credentials or permissions |
 | design | Does the module shape hide its detail, and does it follow the SDD and the ADRs? | it adds a module or spans many files |
 | rules | Does it break a written rule of the instruction files on its path? | it touches a folder with its own rules |
-| mockup | Does each built screen match its `Mockup:` design ref and the `PROTOTYPE` excerpts: layout, text, states and UX? Read `<plan>/review/<subtask>.mockup.md` and its screenshots; open the mockup route in the browser driver for a difference it does not name | the contract has a `Mockup:` design ref |
+| mockup | Does each built screen match its `Mockup:` design ref and the `PROTOTYPE` excerpts, in use and in look? Make the same moves on the mockup and on the running app by [core/SCREENS.md](../../core/SCREENS.md), and write down each difference before you open the record `<plan>/review/<subtask>.mockup.md`. Judge what the `Mockup:` line says that this subtask builds, and leave out a part that a later subtask of the plan builds. The record names an older mockup than HEAD: a finding | the contract has a `Mockup:` design ref |
