@@ -61,10 +61,12 @@ git tracks .afkv2/config.json in {checkout}, on branch {branch}. The file is a l
 To stop that, run on a feature branch that has the file, in its worktree:
   git rm --cached .afkv2/config.json
   git commit -m "Stop tracking .afkv2/config.json"
-Merge that commit by a normal change. A pull of it deletes the file in each other checkout.
-To get its last text back there, untracked, run in that checkout after the pull:
-  git restore --source="$(git rev-list --first-parent -1 HEAD -- .afkv2/config.json)^" -- .afkv2/config.json
-Run it in a new clone too, then /afkv2:setup, which adds the ignore line.
+Merge that commit by a normal change. A branch that changed the file too gets a conflict: run both commands there to end it.
+In each other checkout, a pull of that commit deletes the file: copy it first, and put the copy back after the pull.
+An edit of yours in the file stops the pull: after the copy, run git restore .afkv2/config.json, and pull again.
+Only when the pull deleted the file and you have no copy, bring its last committed text back, untracked:
+  git restore --source="$(git log -1 --first-parent --diff-filter=D --format=%H -- .afkv2/config.json)^" -- .afkv2/config.json
+It needs the full history, and works in a new clone too. Run /afkv2:setup in each clone: it adds the ignore line.
 A switch to a branch that still tracks the file replaces your settings with no question: copy the file first."""
 END_LINE = re.compile(r"afkv2-core-behaviors end ([0-9a-f]{12})")
 BEGIN_LINE = re.compile(r"afkv2-core-behaviors begin ([0-9a-f]{12})")

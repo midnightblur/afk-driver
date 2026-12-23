@@ -540,8 +540,8 @@ def test_copy_config_in_a_linked_worktree_leaves_both_checkouts_clean(env, repo,
 
 def test_the_report_on_a_tracked_config_gives_commands_that_untrack_it_and_bring_it_back(
         env, repo, worktree, git, system, plugin_root, capsys, tmp_path):
-    """`repo` is on the shared branch, and `worktree` is on a feature branch. The shared branch changes the file once more
-    before the change that untracks it merges."""
+    """`repo` is on the shared branch, and `worktree` is on a feature branch. The shared branch and a second feature branch
+    change the file once more before the change that untracks it merges."""
     config, text = repo / ".afkv2" / "config.json", '{"spec_folder": "specs"}'
     config.parent.mkdir()
     config.write_text(text, encoding="utf-8")
@@ -561,20 +561,30 @@ def test_the_report_on_a_tracked_config_gives_commands_that_untrack_it_and_bring
         shell = {**live_build.shell_env(), **git_env(tmp_path / "home"), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test",
                  "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.test"}
         done = subprocess.run(live_build.shell_argv(command), cwd=folder, env=shell, capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        assert done.returncode == 0, done.stderr
+        return done.returncode
 
-    run(worktree, commands[0])
-    run(worktree, commands[1])
+    second = tmp_path / "second"
+    git(repo, "worktree", "add", "-q", "-b", "feat/b", str(second))
+    own = second / ".afkv2" / "config.json"
+    own.write_text('{"spec_folder": "own"}', encoding="utf-8")
+    git(second, "commit", "-q", "-a", "-m", "its own config")
+
+    assert [run(worktree, command) for command in commands[:2]] == [0, 0]
     assert (worktree / ".afkv2" / "config.json").read_text(encoding="utf-8") == text
     assert git(worktree, "status", "--porcelain") == ""
 
     newer = '{"spec_folder": "docs"}'
     config.write_text(newer, encoding="utf-8")
     git(repo, "commit", "-q", "-a", "-m", "a newer config")
+    assert run(repo, commands[2]) != 0 and config.read_text(encoding="utf-8") == newer, "nothing deleted the file yet"
     git(repo, "merge", "-q", "--ff-only", git(repo, "commit-tree", "feat/a^{tree}", "-p", "HEAD", "-p", "feat/a", "-m", "merge feat/a"))
     assert not config.exists()
-    run(repo, commands[2])
+    assert run(repo, commands[2]) == 0
     assert config.read_text(encoding="utf-8") == newer and git(repo, "status", "--porcelain") == ""
+
+    assert run(second, f"git merge -q {branch}") != 0, "the branch changed the file that the merge deletes"
+    assert [run(second, command) for command in commands[:2]] == [0, 0]
+    assert own.read_text(encoding="utf-8") == '{"spec_folder": "own"}' and git(second, "status", "--porcelain") == ""
     assert _cli(["copy-config"], env, system, plugin_root, repo, capsys)[1]["tracked"] is None
 
 
