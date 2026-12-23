@@ -1,6 +1,6 @@
 # Screens
 
-How to build, compare and review a screen. The mockup is the settled prototype of the feature: `PROTOTYPE.md` and the file it names, in the spec folder. With no mockup, only "Before you build" applies.
+How to build, compare and review a screen. The mockup is the settled prototype of the feature: `PROTOTYPE.md` and the file it names, in the spec folder. With no mockup, only "Before you build" applies. Where this guide says park or `CALL`, a reviewer reports a finding, and the small lane asks the developer.
 
 ## Before you build
 
@@ -44,14 +44,14 @@ Ask 3 questions for each move:
 
 Any other difference is not done. The fix sits outside your Scope: `CALL` of kind `scope`. 2 documents disagree, or no fix works: park.
 
-- A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: name the part and that subtask under the table of the record.
+- A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: write `Later: <part> · <subtask>` under the table.
 - The PRD rules behaviour, rules, data, access and flows. The mockup rules the look, the layout, the text and the UX details.
 - A standard component keeps its own look, such as its padding and its border. The mockup rules which parts exist, their place, their text and their states.
-- The mockup itself hides how to make a move, or does 2 things for 1 move: name it under the table. The developer reads it in the change, as a bug found along the way.
+- The mockup itself hides how to make a move, or does 2 things for 1 move: write `Fault: <what a user meets>` under the table. The developer reads it in the report of the run, and in the change as a bug found along the way.
 
 ## The record
 
-`<plan>/review/<subtask>.mockup.md` holds 1 table. `done` of the run refuses a record that lacks a part.
+`<plan>/review/<subtask>.mockup.md` holds 1 table, and each `Later:` and `Fault:` line under it. `done` of the run refuses a table that lacks a part.
 
 ```markdown
 > Mockup: prototype/mockup.html · <the answer of `git rev-parse HEAD:<spec folder>/prototype/mockup.html`>
@@ -61,12 +61,15 @@ Any other difference is not done. The fix sits outside your Scope: `CALL` of kin
 | #/orders | PROTOTYPE "the row menu holds" | 3 entries | the same 3 entries | same | menu-open |
 | #/orders | drag an order to another day | it moves | it moves | fixed 1a2b3c4 | order-moved |
 | #/orders | add a 6th order to a day | refused | taken | overruled by AC-006: "at most 8 orders" | day-full |
+
+Later: the report of a day · 0009-day-report
+Fault: Escape closes an order and drops its changes with no question
 ```
 
 - The first line names the version of the mockup that you compared.
 - The table has 1 row for each `PROTOTYPE` line that the contract cites, with the words of the citation, and 1 row for each move.
 - `State` names 2 pictures of that state, taken after the same moves on both sides: `<state>-mockup.png` and `<state>-build.png`, in the folder `<plan>/review/<subtask>.mockup/`. Rows can share a state.
-- The small lane has no plan: write the record in scratch, and ask the developer where this guide says park or `CALL`.
+- The small lane has no plan: write the record in scratch.
 
 ## When the browser driver cannot make a move
 

@@ -35,6 +35,15 @@ def test_the_example_record_of_the_guide_passes_the_check_of_done():
     assert any(mockup_record.QUOTED_LINE.search(row[1]) for row in rows)
 
 
+@pytest.mark.parametrize("line, readers", [
+    ("Later:", ["skills/code-review/CONCERNS.md"]),
+    ("Fault:", ["skills/create-change-request/SKILL.md", "skills/autopilot/SKILL.md"])])
+def test_each_line_under_the_table_of_the_record_has_a_reader(line, readers):
+    record = text_of(GUIDE).split("```markdown\n", 1)[1].split("```", 1)[0]
+    assert f"\n{line} " in record
+    assert [name for name in readers if f"`{line}`" not in text_of(name)] == []
+
+
 def test_only_the_card_of_the_developer_excuses_the_comparison():
     execute = text_of("skills/execute/SKILL.md")
     assert "Only a plan whose `> App:` line reads `none · <card id>` needs no comparison" in execute
