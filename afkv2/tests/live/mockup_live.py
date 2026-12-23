@@ -289,6 +289,7 @@ def agent(prompt, world, evidence, name):
     for line in reversed(run.splitlines()):
         if '"type":"result"' in line:
             result = json.loads(line)
+            assert not result.get("is_error"), f"the agent {name} did not finish: {result.get('result')}"  # a usage limit says nothing about its work
             return result.get("result") or "", {"moves": made, "seconds": round(result["duration_ms"] / 1000), "turns": result["num_turns"],
                                                 "dollars": round(result.get("total_cost_usd") or 0, 2)}
     return "", {"moves": made, "seconds": AGENT_LIMIT_S, "stopped": True}
