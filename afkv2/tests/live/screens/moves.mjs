@@ -1,11 +1,22 @@
-/** Make the moves of the planner screen in headless Chrome: `moves.mjs <address> [<screenshot file>]` prints 1 JSON object that says which moves worked. */
+/**
+ * The planner screen in headless Chrome.
+ *   moves.mjs moves <address> <folder>   makes each move of a user, prints 1 JSON object that says which ones worked,
+ *                                        and leaves a picture of the screen after each move: <folder>/<move>.jpg
+ *   moves.mjs picture <address> <file>   takes 1 picture of the whole page
+ * It writes the profile of the browser to a new folder in the current folder. The caller deletes it: a stopped Chrome
+ * can hold its files for half a minute.
+ */
 
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { Cdp, findChrome, getJson, terminateProcess, until } from "../run_page_tip_browser.mjs";
+import { Cdp, findChrome, until } from "../run_page_tip_browser.mjs";
+
+// Both are only limits, long enough for a busy machine: each wait ends as soon as the page is there.
+const START_MS = 60_000;  // for the browser, and for a page
+const CHANGE_MS = 3000;  // for the effect of 1 move; a move that does not work costs the whole time
+const MOST_STOPS = 20;
 
 const PAGE = `(() => {
   const boxOf = node => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
@@ -22,7 +33,8 @@ const PAGE = `(() => {
     dialog: () => document.querySelector("[role=dialog], [role=alertdialog], dialog[open]")?.textContent ?? "",
     at: (selector, words) => { const node = byText(selector, new RegExp(words, "i")); return node && boxOf(node); },
     star: () => /\\*/.test(byText("label", /^Name/).textContent),
-    clearName: () => { input().focus(); input().select(); },
+    selectName: () => { input().focus(); input().select(); },
+    unsaved: () => /unsaved/i.test(document.querySelector("main").innerText),
     formText: () => document.querySelector("form").innerText,
     carriers: () => document.querySelector(".multi-pick button")?.textContent ?? "",
     portSeen: name => {
@@ -39,20 +51,26 @@ const PAGE = `(() => {
   };
 })()`;
 
-async function moves(page, address, shot) {
+/** The hands and the eyes of a user on the page of 1 tab. */
+function userOf(page) {
   const js = async expression => {
     const { result, exceptionDetails } = await page.call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
     if (exceptionDetails) throw new Error(`${expression}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
     return result.value;
   };
-  const settle = () => js("new Promise(done => setTimeout(done, 80))");
+  /** The value of `expression`, read until it is true or the time of 1 change is over. */
+  const soon = async expression => {
+    for (const stop = Date.now() + CHANGE_MS; ;) {
+      const value = await js(expression);
+      if (value || Date.now() > stop) return value;
+      await new Promise(done => setTimeout(done, 40));
+    }
+  };
   const mouse = (type, { x, y }, buttons) => page.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
-  const middle = box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
   const press = async place => {
     await mouse("mouseMoved", place, 0);
     await mouse("mousePressed", place, 1);
     await mouse("mouseReleased", place, 0);
-    await settle();
   };
   const drag = async (from, to) => {
     await mouse("mouseMoved", from, 0);
@@ -61,126 +79,148 @@ async function moves(page, address, shot) {
       await mouse("mouseMoved", { x: from.x + (to.x - from.x) * step / 6, y: from.y + (to.y - from.y) * step / 6 }, 1);
     }
     await mouse("mouseReleased", to, 0);
-    await settle();
   };
   const key = async name => {
     const code = { Delete: 46, Backspace: 8, Tab: 9 }[name];
     for (const type of ["keyDown", "keyUp"]) await page.call("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: code });
-    await settle();
   };
   const pressText = async (selector, words) => {
-    const box = await js(`probe.at(${JSON.stringify(selector)}, ${JSON.stringify(words)})`);
-    if (box) await press(middle(box));
+    const box = await soon(`probe.at(${JSON.stringify(selector)}, ${JSON.stringify(words)})`);
+    if (box) await press({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
     return Boolean(box);
   };
-  const open = async () => {
-    await page.call("Page.navigate", { url: "about:blank" });
-    await page.call("Page.navigate", { url: `${address}#/planner/1` });
-    await until("the planner screen", () => js(`location.href.startsWith(${JSON.stringify(address)}) && document.querySelectorAll('.canvas [aria-label^="Stop "]').length === 3`), Boolean);
-    await js(PAGE);
+  const rename = async () => {
+    await js("probe.selectName()");
+    await page.call("Input.insertText", { text: "Evening round" });
   };
-  const fill = async () => { for (let count = 0; count < 12; count += 1) await pressText("button", "^\\+ Stop$"); };
+  /** Press + Stop until it adds no stop; the count is the limit of the route. */
+  const fill = async () => {
+    for (let count = await js("probe.stops()"); count < MOST_STOPS; count += 1) {
+      await pressText("button", "^\\+ Stop$");
+      if (!await soon(`probe.stops() > ${count}`)) return count;
+    }
+    return MOST_STOPS;
+  };
   const grip = async name => { const box = await js(`probe.stop("${name}")`); return { x: box.x + 20, y: box.y + box.height / 2 }; };
-  const checks = {
-    async drag() {
-      const from = await grip("Depot");
-      await drag(from, { x: from.x + 40, y: from.y + 140 });
-      return (await grip("Depot")).y - from.y > 60;
-    },
-    async delete() {
-      await press(await grip("Harbour"));
-      await key("Delete");
-      if (!await js("probe.dialog()") || !await pressText("button", "^(delete|yes|ok)")) return false;
-      return await js("probe.stops()") === 2;
-    },
-    async required() {
-      const star = await js("probe.star()");
-      await js("probe.clearName()");
-      await key("Backspace");
-      await key("Tab");
-      return star && /required/i.test(await js("probe.formText()"));
-    },
-    async carriers() {
-      if (!await pressText(".multi-pick button", "North")) return false;
-      await pressText(".multi-pick .options label", "Blue Line");
-      await pressText(".multi-pick .options label", "City Bikes");
-      return /North Freight.*Blue Line.*City Bikes/.test(await js("probe.carriers()"));
-    },
-    async leave() {
-      await js("probe.clearName()");
-      await page.call("Input.insertText", { text: "Evening round" });
-      for (const link of ["^Routes$", "^Parcel routes$"]) {
-        await pressText("a", link);
-        if (!/sav|leav|los/i.test(await js("probe.dialog()"))) return false;
-        await pressText("[role=dialog] button, [role=alertdialog] button, dialog[open] button", "^(stay|cancel|no|keep)");
-      }
-      return await js("location.hash") === "#/planner/1";
-    },
-    async unsaved() {
-      const marked = () => js("/unsaved/i.test(document.querySelector('main').innerText)");
-      const before = await marked();
-      await js("probe.clearName()");
-      await page.call("Input.insertText", { text: "Evening round" });
-      await settle();
-      return !before && await marked();
-    },
-    async handle() {
-      return js('probe.portSeen("Harbour")');
-    },
-    async line() {
-      const box = await js('probe.stop("Depot")');
-      await drag({ x: box.x + box.width - 1, y: box.y + box.height / 2 }, await grip("Market"));
-      return await js("probe.lines()") === 2;
-    },
-    async apart() {
-      await fill();
-      return js("probe.apart()");
-    },
-    async limit() {
-      await fill();
-      return js("probe.stops()");
-    },
-  };
-  const seen = {};
-  for (const [name, check] of Object.entries(checks)) {
-    await open();
-    seen[name] = await check();
-  }
-  if (shot) {
-    await open();
-    const { data } = await page.call("Page.captureScreenshot", { format: "jpeg", quality: 70 });
-    await writeFile(shot, Buffer.from(data, "base64"));
-  }
-  return seen;
+  return { js, soon, press, drag, key, pressText, rename, fill, grip };
 }
 
-async function main(address, shot) {
-  const profile = await mkdtemp(path.join(os.tmpdir(), "afkv2-moves-"));
+const MOVES = {
+  async drag({ drag, grip, soon }) {
+    const from = await grip("Depot");
+    await drag(from, { x: from.x + 40, y: from.y + 140 });
+    return soon(`probe.stop("Depot").y > ${from.y + 40}`);
+  },
+  async delete({ grip, key, press, pressText, soon }) {
+    await press(await grip("Harbour"));
+    await key("Delete");
+    if (!await soon("probe.dialog()") || !await pressText("button", "^(delete|yes|ok)")) return false;
+    return soon("probe.stops() === 2");
+  },
+  async required({ js, key, soon }) {
+    const star = await js("probe.star()");
+    await js("probe.selectName()");
+    await key("Backspace");
+    await key("Tab");
+    return star && soon("/required/i.test(probe.formText())");
+  },
+  async carriers({ pressText, soon }) {
+    if (!await pressText(".multi-pick button", "North")) return false;
+    await pressText(".multi-pick .options label", "Blue Line");
+    await pressText(".multi-pick .options label", "City Bikes");
+    return soon("/North Freight.*Blue Line.*City Bikes/.test(probe.carriers())");
+  },
+  async leave({ js, pressText, rename, soon }) {
+    await rename();
+    for (const link of ["^Routes$", "^Parcel routes$"]) {
+      await pressText("a", link);
+      if (!/sav|leav|los/i.test(await soon("probe.dialog()"))) return false;
+      await pressText("[role=dialog] button, [role=alertdialog] button, dialog[open] button", "^(stay|cancel|no|keep)");
+      if (!await soon("!probe.dialog()")) return false;
+    }
+    return js("location.hash === '#/planner/1'");
+  },
+  async unsaved({ js, rename, soon }) {
+    const before = await js("probe.unsaved()");
+    await rename();
+    return !before && soon("probe.unsaved()");
+  },
+  handle: ({ js }) => js('probe.portSeen("Harbour")'),
+  async line({ drag, grip, js, soon }) {
+    const box = await js('probe.stop("Depot")');
+    await drag({ x: box.x + box.width - 1, y: box.y + box.height / 2 }, await grip("Market"));
+    return soon("probe.lines() === 2");
+  },
+  async apart({ fill, js }) {
+    await fill();
+    return js("probe.apart()");
+  },
+  limit: ({ fill }) => fill(),
+};
+
+async function moves(inTab, address, folder) {
+  const seen = {};
+  for (const [name, move] of Object.entries(MOVES)) {
+    seen[name] = await inTab(`${address}#/planner/1`, async page => {
+      const user = userOf(page);
+      await until("the planner screen", () => user.js(`document.querySelectorAll('.canvas [aria-label^="Stop "]').length === 3`), Boolean, START_MS);
+      await user.js(PAGE);
+      const works = await move(user);
+      await shoot(page, path.join(folder, `${name}.jpg`));
+      return works;
+    });
+  }
+  console.log(JSON.stringify(seen));
+}
+
+function picture(inTab, address, file) {
+  return inTab(address, async page => {
+    const drawn = "document.readyState === 'complete' && [...document.images].every(image => image.complete) && document.body.innerText.trim() !== ''";
+    await until("the page", async () => (await page.call("Runtime.evaluate", { expression: drawn })).result.value, Boolean, START_MS);
+    await shoot(page, file);
+  });
+}
+
+async function shoot(page, file) {
+  const { cssContentSize } = await page.call("Page.getLayoutMetrics");
+  const { data } = await page.call("Page.captureScreenshot",
+    { format: "jpeg", quality: 80, captureBeyondViewport: true, clip: { ...cssContentSize, scale: 1 } });
+  await writeFile(file, Buffer.from(data, "base64"));
+}
+
+async function main(verb, ...args) {
+  const profile = await mkdtemp(path.resolve("chrome-"));
   const diagnostics = [];
-  let chrome, browser, page;
+  let chrome, browser;
   try {
     chrome = spawn(await findChrome(), ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
       "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--window-size=1200,800",
       "about:blank"], { windowsHide: true, stdio: "ignore" });
     const active = path.join(profile, "DevToolsActivePort");
-    const [port, route] = await until("Chrome", async () => (await readFile(active, "utf8")).trim().split(/\r?\n/), value => value.length >= 2);
-    browser = new Cdp(`ws://127.0.0.1:${port}${route}`, diagnostics);
+    const [port, route] = await until("Chrome", async () => (await readFile(active, "utf8")).trim().split(/\r?\n/), value => value.length >= 2, START_MS);
+    browser = new Cdp(`ws://127.0.0.1:${port}${route}`, diagnostics, START_MS);
     await browser.open();
-    const targets = await until("a tab", () => getJson(Number(port), "/json/list"), list => list.some(item => item.type === "page"));
-    page = new Cdp(targets.find(item => item.type === "page").webSocketDebuggerUrl, diagnostics);
-    await page.open();
-    console.log(JSON.stringify(await moves(page, address, shot)));
+    /** What `use` returns for a new tab at `address`. Each move gets its own: a page that asks before it closes can stop a `Page.navigate`, and never stops a new tab. */
+    const inTab = async (address, use) => {
+      const { targetId } = await browser.call("Target.createTarget", { url: address });
+      const page = new Cdp(`ws://127.0.0.1:${port}/devtools/page/${targetId}`, diagnostics, START_MS);
+      try {
+        await page.open();
+        return await use(page);
+      } finally {
+        page.close();
+        await browser.call("Target.closeTarget", { targetId });
+      }
+    };
+    await { moves, picture }[verb](inTab, ...args);
   } finally {
-    page?.close();
-    await browser?.call("Browser.close").catch(() => {});
     browser?.close();
+    chrome?.kill();
     chrome?.unref();
-    await terminateProcess(chrome, 5000).catch(error => console.error(error.message));  // a slow exit does not void the answer
-    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(error => console.error(error.message));
   }
 }
 
-main(process.argv[2], process.argv[3]).catch(error => {
+main(...process.argv.slice(2)).catch(error => {
   console.error(error.stack);
   process.exitCode = 1;
 });

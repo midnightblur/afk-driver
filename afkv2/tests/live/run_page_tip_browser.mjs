@@ -136,9 +136,10 @@ export async function until(label, action, accept, timeout = WAIT_MS) {
 }
 
 export class Cdp {
-  constructor(url, diagnostics) {
+  constructor(url, diagnostics, limit = OPERATION_MS) {
     this.url = url;
     this.diagnostics = diagnostics;
+    this.limit = limit;
     this.nextId = 0;
     this.pending = new Map();
   }
@@ -168,7 +169,7 @@ export class Cdp {
     await withDeadline(new Promise((resolve, reject) => {
       this.socket.addEventListener("open", resolve, { once: true });
       this.socket.addEventListener("error", () => reject(new Error(`Cannot connect to ${this.url}`)), { once: true });
-    }), OPERATION_MS, `CDP WebSocket ${this.url}`, () => this.socket.close());
+    }), this.limit, `CDP WebSocket ${this.url}`, () => this.socket.close());
   }
 
   call(method, params = {}) {
@@ -178,7 +179,7 @@ export class Cdp {
       this.pending.set(id, { resolve, reject });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
-    return withDeadline(answer, OPERATION_MS, `CDP ${method}`, () => this.pending.delete(id));
+    return withDeadline(answer, this.limit, `CDP ${method}`, () => this.pending.delete(id));
   }
 
   close() {

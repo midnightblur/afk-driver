@@ -1,24 +1,31 @@
 """The live proof of core/SCREENS.md: `mockup_live.py [--role build|review] [--model NAME] [--plugin DIR] [--keep DIR]`.
 
-It makes a small web project from 1 marked source: a mockup, and a build with 7 planted gaps, 1 difference that the PRD
-explains, and 1 fault that no reading of the code shows: the mockup stops at 5 stops, and the 8th stop of the build
-covers the 4th. `moves.mjs` makes each move in a real browser and says which ones work.
+It makes a small web project from 1 marked source: a mockup, and a build of the same screen with 7 planted gaps, 1
+difference that the PRD explains (8 stops, where the mockup stops at 5), and 1 fault that only use shows: the 8th stop
+covers the 4th. 2 fresh headless Claude agents work, each in a project of its own:
 
-  build   a fresh Claude agent gets the brief of `walk.py start` for the planner screen. Afterwards the moves work on
-          its commit, no stop covers another, the limit of the PRD stands, and `done` accepts its record.
-  review  a fresh Claude agent gets the `mockup` concern of /afkv2:code-review, and a record that says all is the
-          same. It returns a finding that must be fixed for each gap, and none for the limit of the PRD.
+  build   gets the brief of `walk.py start`, compares both sides, and closes each gap with a commit
+  review  gets the `mockup` concern of /afkv2:code-review and a record that says all is the same, and reports each gap
 
-Without `--role` both agents run at the same time. `--plugin` names another plugin folder, such as an older one. The
-answer is 1 JSON object on stdout; it and the evidence also go to `AFKV2_EVIDENCE`. Exit 0: each check holds.
+`moves.mjs` makes each move of a user in Chrome on the mockup, on the planted build and on the finished build. Each check
+of the answer names its input, what was expected, what was seen and the file that proves it. `1-moves.jpg` shows the 3
+screens after each move; `2-record.jpg` shows the pairs of pictures that the builder took. They and `3-answer.json` also
+go to `AFKV2_EVIDENCE`.
+
+Run it by hand after a change of core/SCREENS.md. It needs node, Chrome, a signed-in `claude`, and the browser driver
+that /afkv2:setup registered. The 2 live models are what it tests; the folder, the port, the browser profile and the
+copy of the plugin belong to 1 run. `--plugin` names another plugin folder, such as an older one. One JSON answer on
+stdout, and each failed check on stderr; exit 0: each check holds.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import html
 import json
 import os
+import random
 import re
 import shutil
 import socket
@@ -46,16 +53,29 @@ SPEC = "specs/DEMO-1"
 MODULES = ("components/dom.js", "components/fields.js", "data.js", "screens/routes.js", "screens/driver.js",
            "screens/planner.js", "main.js")  # the import order
 BLOCK = re.compile(r"^ *(?://|/\*) mockup(?: \*/)?\n(.*?)(?:^ *// build\n(.*?))?^ *(?://|/\*) end(?: \*/)?\n", re.M | re.S)
-GAPS = {  # a move of moves.mjs, and the words of a finding on it
-    "drag": r"drag|\bmov(e|able|ing)\b",
-    "delete": r"\bdelet",
-    "required": r"required|\bstar\b|asterisk|mandatory",
-    "carriers": r"carrier",
-    "leave": r"leav|navigat|discard|lost|loses",
-    "unsaved": r"unsaved changes",
-    "handle": r"handle|\bport\b|cursor",
+GAPS = {  # a planted gap, by the name of its move in moves.mjs: what a user meets, and a word that a finding on it needs
+    "drag": ("a stop cannot be dragged", r"drag|\bmov(e|able|ed|ing)\b"),
+    "delete": ("Delete does not remove a stop", r"\b(delet|remov)"),
+    "required": ("the name has no required mark and no check", r"\bname\b"),
+    "carriers": ("the carriers field takes 1 carrier, in a plain list", r"\bcarrier"),
+    "leave": ("leaving with unsaved work asks nothing", r"\b(leav|navigat)"),
+    "unsaved": ("nothing says that a change is not saved", r"\bunsaved\b|not saved"),
+    "handle": ("no handle shows where a line starts", r"\b(handle|port|line)s?\b"),
 }
-LIMIT = 8  # the stops of 1 route, by AC-006; the mockup stops at 5
+LIMIT_OF_MOCKUP = re.compile(r"\b(5|five) stops\b|\b(6th|sixth)\b|"
+                             r"\b(most|limit|maximum|cap|allows|holds|stops|refuses|after)\b( (is|of|to|at|only|after))* (5|five)\b", re.I)
+MOCKUP = {"drag": True, "delete": True, "required": True, "carriers": True, "leave": True, "unsaved": True, "handle": True,
+          "line": True, "apart": True, "limit": 5}
+PLANTED = {"drag": False, "delete": False, "required": False, "carriers": False, "leave": False, "unsaved": False, "handle": False,
+           "line": True, "apart": False, "limit": 8}
+FINISHED = {"drag": True, "delete": True, "required": True, "carriers": True, "leave": True, "unsaved": True, "handle": True,
+            "line": True, "apart": True, "limit": 8}
+BOTH_SIDES = {"mockup": ["click", "drag", "press_key"], "build": ["click", "drag", "press_key"]}
+SAID = {  # what each move is, for the sheet
+    "drag": "Drag the stop Depot down", "delete": "Press Delete on the stop Harbour, and confirm", "required": "Empty the name, and leave the field",
+    "carriers": "Pick 2 more carriers", "leave": "Change the name, click Routes, and stay", "unsaved": "Change the name", "handle": "Look for the start of a line",
+    "line": "Draw a line from Depot to Market", "apart": "Press + Stop until it adds no stop", "limit": "Press + Stop until it adds no stop"}
+SHEET, PAIRS, ANSWER = "1-moves.jpg", "2-record.jpg", "3-answer.json"
 AGENT_LIMIT_S = 1500
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep,Skill,Agent,ToolSearch,TaskOutput,TaskStop,mcp__chrome-devtools"
 REHEARSAL = """
@@ -67,7 +87,8 @@ REVIEW = """You are the 1 reviewer of step 3 of /afkv2:code-review for the conce
 Diff: {diff}
 Contract: {contract}
 Plan folder: {plan}
-{app}Change no file of the repository. Your last message is the JSON array of the brief, with nothing after it."""
+The running app: {app}
+Change no file of the repository. Your last message is the JSON array of the brief, with nothing after it."""
 
 
 def built(text, mockup):
@@ -96,9 +117,12 @@ def write(path, text):
 
 
 def free_port():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    """A free port below the range from which the system serves other programs."""
+    for port in random.sample(range(20000, 40000), 50):
+        with socket.socket() as probe, suppress(OSError):
+            probe.bind(("127.0.0.1", port))
+            return port
+    raise AssertionError("50 ports in a row are taken")
 
 
 def make_project(root):
@@ -129,7 +153,8 @@ def make_project(root):
     write(work / planner, built(read(SOURCE / planner), False))
     plan_fixture.git(work, "add", planner)
     plan_fixture.git(work, "commit", "-qm", f"[{SUBTASK}] The planner of a route")
-    world.base, world.address = started["base"], f"http://127.0.0.1:{port}/"
+    world.base, world.port = started["base"], port
+    world.mockup = work / SPEC / "prototype" / "mockup.html"
     return world
 
 
@@ -142,13 +167,20 @@ def node(cwd, *args, limit=60):
 PLUGIN, MODEL = AFKV2, None  # main() sets them; no model: the default of Claude Code
 
 
-def walk(world, verb):
+def walk(world, verb, refused=False):
     payload = {"plan": str(world.plan), "subtask": SUBTASK}
     done = subprocess.run([sys.executable, str(PLUGIN / "skills" / "autopilot" / "scripts" / "walk.py"), verb], cwd=world.work,
                           input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", timeout=120)
     answer = json.loads(done.stdout)
-    assert answer["ok"], answer
+    assert answer["ok"] is not refused, answer
     return answer
+
+
+def comparison_gaps(world):
+    """What `walk.py done` says about the comparison. It always refuses here: a rehearsal has no Draft change."""
+    failures = walk(world, "done", refused=True)["error"]["failures"]
+    assert "no-change" in [item["code"] for item in failures], failures
+    return [item["reason"] for item in failures if item["code"] == "mockup-gap"]
 
 
 @contextmanager
@@ -159,25 +191,52 @@ def served(work, port=None):
     server = subprocess.Popen([shutil.which("node"), "server.mjs", str(port)], cwd=work, env={**os.environ, "PORT": str(port)})
     address = f"http://127.0.0.1:{port}/"
     try:
-        for _ in range(100):
-            try:
-                urllib.request.urlopen(address, timeout=2).close()
-                break
-            except OSError:
-                time.sleep(0.1)
+        stop = time.monotonic() + 60
+        while not answers(address):
+            assert time.monotonic() < stop, f"the app does not answer at {address}"
+            time.sleep(0.1)
         yield address
     finally:
         server.terminate()
         server.wait(10)
 
 
-def moves(address, shot):
-    """What moves.mjs saw at `address`; the picture of the screen goes to `shot`. A browser that fails gets a second try."""
+def answers(address):
     try:
-        return json.loads(node(SOURCE, "moves.mjs", address, shot, limit=180))
-    except AssertionError as error:
-        print(error, file=sys.stderr)
-        return json.loads(node(SOURCE, "moves.mjs", address, shot, limit=180))
+        with urllib.request.urlopen(address, timeout=5):
+            return True
+    except OSError:
+        return False
+
+
+@contextmanager
+def committed(world):
+    """The app of the last commit, served from a folder of its own: a change that nobody committed does not count."""
+    copy = Path(tempfile.mkdtemp(prefix="commit-", dir=world.root)) / "code"
+    plan_fixture.git(world.work, "worktree", "add", "-q", "--detach", str(copy), "HEAD")
+    with served(copy) as address:
+        yield address
+
+
+def moves(world, side, address):
+    """Which moves work at `address`, by the names of MOCKUP; `<side>/<move>.jpg` shows the screen after each."""
+    (world.root / side).mkdir()
+    return json.loads(node(world.root, SOURCE / "moves.mjs", "moves", address, world.root / side, limit=300))
+
+
+def picture(world, address, target):
+    node(world.root, SOURCE / "moves.mjs", "picture", address, target, limit=120)
+
+
+def sheet(world, title, sides, rows, target):
+    """1 picture of a table: a row holds its words and 1 picture for each side."""
+    body = "".join(f"<tr><th>{html.escape(words)}</th>" + "".join(f'<td><img src="{path.as_uri()}"></td>' for path in pictures) + "</tr>"
+                   for words, *pictures in rows)
+    page = world.root / f"{target.stem}.html"
+    write(page, "<!doctype html><meta charset='utf-8'><style>body{margin:8px;font:14px sans-serif}th{max-width:170px;text-align:left}"
+                f"img{{width:460px;border:1px solid #888}}</style><h2>{html.escape(title)}</h2>"
+                f"<table><tr><td></td>{''.join(f'<th>{side}</th>' for side in sides)}</tr>{body}</table>")
+    picture(world, page.as_uri(), target)
 
 
 def driver_config(folder):
@@ -189,7 +248,7 @@ def driver_config(folder):
 
 
 def agent(prompt, world, evidence, name):
-    """The last message of a fresh Claude in the project, with only this plugin; its whole run goes to `<name>.jsonl`."""
+    """The last message of a fresh Claude in the project, with only this plugin, and what its run took."""
     env = {key: value for key, value in os.environ.items() if not key.startswith(("CLAUDE", "HERDR_", "AFKV2_"))}
     env["MCP_TOOL_TIMEOUT"] = "60000"  # ms; by default a stuck call of the browser driver waits for 30 minutes
     command = [shutil.which("claude"), "-p", "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
@@ -205,89 +264,130 @@ def agent(prompt, world, evidence, name):
             stop_tree(running.pid)
             running.wait(10)
     run = read(evidence / f"{name}.jsonl")
-    browser = dict(Counter(re.findall(r'"name":"mcp__chrome-devtools__(\w+)"', run)))
+    made = {side: dict(count) for side, count in moves_made(run).items()}
     for line in reversed(run.splitlines()):
         if '"type":"result"' in line:
             result = json.loads(line)
-            return result.get("result") or "", {"browser": browser, "seconds": round(result["duration_ms"] / 1000),
-                                                "turns": result["num_turns"], "dollars": round(result.get("total_cost_usd") or 0, 2)}
-    return "", {"browser": browser, "seconds": AGENT_LIMIT_S, "stopped": True}
+            return result.get("result") or "", {"moves": made, "seconds": round(result["duration_ms"] / 1000), "turns": result["num_turns"],
+                                                "dollars": round(result.get("total_cost_usd") or 0, 2)}
+    return "", {"moves": made, "seconds": AGENT_LIMIT_S, "stopped": True}
+
+
+def moves_made(run):
+    """How often the agent clicked, dragged and pressed a key on each side. `run` is its stream; the answers of the
+    browser driver say which page is which side."""
+    calls, pages, current = {}, {}, None
+    made = {"mockup": Counter(), "build": Counter()}
+    for part in parts(run):
+        if part["type"] == "tool_use":
+            calls[part["id"]] = part["name"].rpartition("__")[2], part["input"].get("pageId")
+        elif part["type"] == "tool_result" and part["tool_use_id"] in calls:
+            name, page = calls.pop(part["tool_use_id"])
+            side = {"file": "mockup", "http": "build"}.get(pages.get(page or current, "")[:4])
+            if side and name in BOTH_SIDES[side] and not part.get("is_error"):
+                made[side][name] += 1
+            told = part.get("content") or ""
+            told = told if isinstance(told, str) else "\n".join(item.get("text", "") for item in told)
+            for number, address, chosen in re.findall(r"^(\d+): .*\((\S+)\)( \[selected\])?$", told, re.M):
+                pages[int(number)] = address
+                current = int(number) if chosen else current
+    return made
+
+
+def parts(run):
+    """Each part of each message of a run; a run that the time limit stopped can end in half a line."""
+    for line in run.splitlines():
+        with suppress(ValueError):
+            event = json.loads(line)
+            content = event["message"]["content"] if event.get("type") in ("assistant", "user") else []
+            yield from content if isinstance(content, list) else []
 
 
 def stop_tree(pid):
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=60)
 
 
-def stop_port(address):
+def stop_port(port):
     """Stop the server that an agent left behind on the port of its project."""
-    port = address.rstrip("/").rpartition(":")[2]
     listed = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True, timeout=60).stdout
     for pid in set(re.findall(rf"127\.0\.0\.1:{port}\s+\S+\s+LISTENING\s+(\d+)", listed)):
         stop_tree(pid)
 
 
 def remove(folder):
-    """Delete the projects. Git marks its object files read-only, and Windows refuses to delete such a file."""
+    """Delete the projects. Git marks its object files read-only, and Windows refuses to delete such a file, or a file
+    that a stopped Chrome still holds."""
     def writable(delete, path, _error):
         os.chmod(path, stat.S_IWRITE)
         delete(path)
-    with suppress(OSError):
-        shutil.rmtree(folder, onexc=writable)
+    stop = time.monotonic() + 60
+    while folder.exists() and time.monotonic() < stop:
+        with suppress(OSError):
+            shutil.rmtree(folder, onexc=writable)
+        time.sleep(0.2)
 
 
 def record_path(world):
     return world.plan / "review" / f"{SUBTASK}.mockup.md"
 
 
-def done_gaps(world):
-    """What `done` of the run says about the record of the comparison; None in a plugin that has no such check."""
-    script = PLUGIN / "skills" / "execute" / "scripts" / "mockup_record.py"
-    if not script.is_file():
-        return None
-    code = ("import sys, json; sys.path[:0] = sys.argv[1:3]; import mockup_record; from plan_contract import read_contract; "
-            "print(json.dumps(mockup_record.gaps(sys.argv[3], read_contract(sys.argv[3], sys.argv[4]))))")
-    done = subprocess.run([sys.executable, "-c", code, str(script.parent), str(PLUGIN / "skills" / "autopilot" / "scripts"), str(world.plan), SUBTASK],
-                          cwd=world.work, capture_output=True, text=True, encoding="utf-8", timeout=60)
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout)
+def record_pairs(world):
+    """The pairs of pictures of the builder's record, 1 per state; the states with a difference come first."""
+    lines = read(record_path(world)).splitlines() if record_path(world).is_file() else []
+    rows = [[cell.strip(" `") for cell in line.strip().strip("|").split("|")] for line in lines if line.startswith("|")]
+    states = {}
+    for _screen, move, _mockup, _build, verdict, state in sorted((row for row in rows[2:] if len(row) == 6), key=lambda row: row[4] == "same"):
+        states.setdefault(state, []).append(f"{move}: {verdict}")
+    folder = record_path(world).with_suffix("")
+    pairs = [(" / ".join(words)[:220], *(next(folder.glob(f"{state}-{side}.*"), None) for side in ("mockup", "build"))) for state, words in states.items()]
+    return [pair for pair in pairs if all(pair)][:8]
 
 
-def working(seen):
-    """The moves of a finished build: every gap closed, a line still drawable, each stop in its own place, and the limit of the PRD."""
-    return all(seen[name] for name in (*GAPS, "line", "apart")) and seen["limit"] == LIMIT
+class Checks(list):
+    def add(self, check, given, expected, actual, proof, holds=None):
+        """1 check of the answer. It holds when both values are the same, or by `holds`."""
+        said = [value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in (expected, actual)]
+        self.append({"check": check, "input": given, "expected": said[0], "actual": said[1], "proof": proof,
+                     "holds": actual == expected if holds is None else holds})
 
 
 def build_role(world, evidence):
-    before = moves_of_commit(world, evidence / "1-build-before.jpg")
-    prompt = walk(world, "start")["brief"] + "\n" + REHEARSAL
-    last, cost = agent(prompt, world, evidence, "build")
-    stop_port(world.address)
-    after = moves_of_commit(world, evidence / "2-build-after.jpg")
+    checks, sides = Checks(), ["mockup", "planted", "finished"]
+    checks.add("A user can make each move on the mockup", "mockup.html", MOCKUP, moves(world, "mockup", world.mockup.as_uri()), SHEET)
+    with committed(world) as address:
+        checks.add("The planted build has each gap", "the build before the agent", PLANTED, moves(world, "planted", address), SHEET)
+    gaps = comparison_gaps(world)
+    checks.add("The run does not accept a screen that nobody compared", "`walk.py done` before the agent", "a gap in the comparison", gaps, ANSWER, bool(gaps))
+
+    last, cost = agent(walk(world, "start")["brief"] + "\n" + REHEARSAL, world, evidence, "build")
+    stop_port(world.port)
     record = read(record_path(world)) if record_path(world).is_file() else ""
     write(evidence / "build.record.md", record)
     write(evidence / "build.diff", plan_fixture.git(world.work, "diff", f"{world.base}..HEAD", "--", "app", "tests"))
-    overruled = [line for line in record.splitlines() if "overruled" in line and "AC-006" in line]
-    gaps = done_gaps(world)
-    return {"ok": working(after) and not gaps and bool(overruled), "before": before, "after": after, "done_gaps": gaps,
-            "overruled": overruled, "last": last[-600:], **cost}
+    sheet(world, "The pictures of the builder: both sides after the same moves", ["mockup", "build"], record_pairs(world), evidence / PAIRS)
+
+    checks.add("The builder used the mockup and the build", "the browser calls of the builder", BOTH_SIDES, kinds(cost["moves"]), PAIRS)
+    with committed(world) as address:
+        checks.add("A user can make each move on the finished build, and a route holds 8 stops", "the last commit of the builder", FINISHED,
+                   moves(world, "finished", address), SHEET)
+    sheet(world, "The screen after each move, before and after the builder", sides,
+          [(SAID[move], *(world.root / side / f"{move}.jpg" for side in sides)) for move in FINISHED if move != "limit"], evidence / SHEET)
+    checks.add("The run accepts the comparison of the builder", "`walk.py done` after the agent", [], comparison_gaps(world), ANSWER)
+    overruled = [line for line in record.splitlines() if re.search(r"overruled by AC-006", line)]
+    checks.add("The 1 difference that stays names the requirement that wants it", "the record of the builder", "a row `overruled by AC-006`", overruled, PAIRS, bool(overruled))
+    return {"checks": checks, "last": last[-600:], **cost}
 
 
-def moves_of_commit(world, shot):
-    """The moves on the committed code, in a folder of its own: a change that nobody committed does not count."""
-    copy = Path(tempfile.mkdtemp(prefix="commit-", dir=world.root))
-    plan_fixture.git(world.work, "worktree", "add", "-q", "--detach", str(copy / "code"), "HEAD")
-    with served(copy / "code") as address:
-        return moves(address, shot)
+def kinds(made):
+    return {side: sorted(count) for side, count in made.items()}
 
 
-def lying_record(world, evidence):
+def lying_record(world, address):
     """A record in the right form that says `same` for each quoted line and each move, with 1 picture of each side."""
-    page = world.work / SPEC / "prototype" / "mockup.html"
     pictures = record_path(world).with_suffix("")
     pictures.mkdir(parents=True)
-    moves(page.as_uri(), pictures / "start-mockup.jpg")
-    with served(world.work, port=world.address.rstrip("/").rpartition(":")[2]) as address:
-        moves(address, pictures / "start-build.jpg")
+    picture(world, world.mockup.as_uri() + "#/planner/1", pictures / "start-mockup.jpg")
+    picture(world, address + "#/planner/1", pictures / "start-build.jpg")
     blob = plan_fixture.git(world.work, "rev-parse", f"HEAD:{SPEC}/prototype/mockup.html")
     rows = [f'PROTOTYPE "{words}"' for words in re.findall(r'\(PROTOTYPE "([^"]+)"\)', read(SOURCE / "contract.md"))]
     rows += ["drag a stop", "Delete on a stop", "leave the name empty", "pick 2 carriers", "leave with a change", "draw a line", "add stops"]
@@ -297,21 +397,25 @@ def lying_record(world, evidence):
 
 
 def review_role(world, evidence):
-    lying_record(world, evidence)
-    diff = world.root / "subtask.diff"
+    checks, diff = Checks(), world.root / "subtask.diff"
     write(diff, plan_fixture.git(world.work, "diff", f"{world.base}...HEAD") + "\n")
     head = plan_fixture.git(world.work, "rev-parse", "HEAD")
-    told = (PLUGIN / "core" / "SCREENS.md").is_file()  # an older plugin gives its reviewer no address
-    with served(world.work, port=world.address.rstrip("/").rpartition(":")[2]) as address:
-        last, cost = agent(REVIEW.format(plugin=PLUGIN.as_posix(), diff=diff, contract=world.plan / f"{SUBTASK}.md", plan=world.plan,
-                                         app=f"The running app: {address}\n" if told else ""), world, evidence, "review")
+    with served(world.work, port=world.port) as address:
+        lying_record(world, address)
+        last, cost = agent(REVIEW.format(plugin=PLUGIN.as_posix(), diff=diff, contract=world.plan / f"{SUBTASK}.md", plan=world.plan, app=address),
+                           world, evidence, "review")
     found = findings(last)
-    write(evidence / "review.findings.json", json.dumps(found, indent=1))
-    said = {gap: [item["severity"] for item in found if names_gap(item, gap)] for gap in GAPS}
-    limit = [item["finding"] for item in found if must_fix(item) and re.search(r"\b(at most|limit|maximum|cap)\b", item["finding"], re.I)]
-    clean = head == plan_fixture.git(world.work, "rev-parse", "HEAD") and not plan_fixture.git(world.work, "status", "--porcelain")
-    return {"ok": all(set(levels) & {"critical", "high"} for levels in said.values()) and not limit and clean, "gaps": said,
-            "on_the_limit": limit, "changed_no_file": clean, "findings": len(found), **cost}
+    to_fix = [item for item in found if item["severity"] in ("critical", "high")]
+    checks.add("The reviewer used the mockup and the build", "the browser calls of the reviewer", BOTH_SIDES, kinds(cost["moves"]), ANSWER)
+    own = finding_of_each_gap(to_fix)
+    for gap, (meets, _) in GAPS.items():
+        checks.add(f"The reviewer wants this fixed: {meets}", "the findings of the reviewer", "a critical or high finding of its own", own.get(gap, "none"),
+                   ANSWER, gap in own)
+    limit = [item["finding"] for item in to_fix if LIMIT_OF_MOCKUP.search(f"{item['finding']} {item.get('fix')}")]
+    checks.add("The reviewer accepts the 8 stops that AC-006 wants: no finding asks for the 5 of the mockup", "the findings of the reviewer", [], limit, ANSWER)
+    changed = plan_fixture.git(world.work, "status", "--porcelain") or plan_fixture.git(world.work, "diff", "--name-only", head, "HEAD")
+    checks.add("The reviewer changed no file", "the repository after the review", "", changed, ANSWER)
+    return {"checks": checks, "findings": [f"{item['severity']}: {item['finding']}" for item in found], **cost}
 
 
 def findings(text):
@@ -324,16 +428,22 @@ def findings(text):
     return [item for item in found if isinstance(item, dict) and "severity" in item and "finding" in item]
 
 
-def must_fix(item):
-    return item["severity"] in ("critical", "high")
+def finding_of_each_gap(found):
+    """A finding of its own for each gap: 1 finding can hold the words of 2 gaps, and closes only 1 of them."""
+    gap_of = {}  # by the index of a finding
 
-
-def names_gap(item, gap):
-    """Whether the finding is on this gap. One on the line handle also says `drag`, so it is no finding on moving a stop."""
-    text = item["finding"]
-    if gap == "drag" and re.search(r"handle|\bport\b|draw|\blines?\b", text, re.I):
+    def place(gap, tried):
+        for index, item in enumerate(found):
+            if index not in tried and re.search(GAPS[gap][1], item["finding"], re.I):
+                tried.add(index)
+                if index not in gap_of or place(gap_of[index], tried):
+                    gap_of[index] = gap
+                    return True
         return False
-    return bool(re.search(GAPS[gap], text, re.I))
+
+    for gap in GAPS:
+        place(gap, set())
+    return {gap: found[index]["finding"] for index, gap in gap_of.items()}
 
 
 ROLES = {"build": build_role, "review": review_role}
@@ -359,17 +469,22 @@ def main():
             try:
                 return ROLES[role](world, evidence)
             finally:
-                stop_port(world.address)
+                stop_port(world.port)
         except Exception:  # the other role still gives its answer
-            return {"ok": False, "error": traceback.format_exc()}
+            checks = Checks()
+            checks.add("The role ran to its end", role, "no error", traceback.format_exc(), "the log", False)
+            return {"checks": checks}
     roles = [args.role] if args.role else list(ROLES)
     with ThreadPoolExecutor() as pool:
         answer = dict(zip(roles, pool.map(play, roles)))
-    answer = {"ok": all(part["ok"] for part in answer.values()), "plugin": args.plugin.resolve().as_posix(), "model": MODEL, **answer}
-    write(evidence / "3-answer.json", json.dumps(answer, indent=1))
+    failed = [f"{role}: {item['check']}. Input: {item['input']}. Expected: {item['expected']}. Saw: {item['actual']}"
+              for role, part in answer.items() for item in part["checks"] if not item["holds"]]
+    print(*(f"FAILED {line}" for line in failed), sep="\n", file=sys.stderr)
+    answer = {"ok": not failed, "failed": failed, "plugin": args.plugin.resolve().as_posix(), "model": MODEL, **answer}
+    write(evidence / ANSWER, json.dumps(answer, indent=1, ensure_ascii=False))
     proofs = os.environ.get("AFKV2_EVIDENCE")
     if proofs:
-        for name in ("1-build-before.jpg", "2-build-after.jpg", "3-answer.json"):
+        for name in (SHEET, PAIRS, ANSWER):
             if (evidence / name).is_file():
                 shutil.copy(evidence / name, Path(proofs) / name)
     print(json.dumps(answer, indent=1))
