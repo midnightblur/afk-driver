@@ -28,6 +28,9 @@ _FIELDS = {
     "ci-status": ("id",),
     "ci-wait": ("id", "budget", "interval"),
     "change-list": ("branch",),
+    "job-view": ("id", "job", "budget", "interval"),
+    "job-start": ("id", "job"),
+    "change-draft": ("id",),
 }
 
 

@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -53,6 +54,14 @@ PROOF_FOLDER = "afkv2-proof"
 PARTS_FOLDER = "afkv2-change"
 SHIP_ORDER = ("code-before-go", *gate_record.SHIP_CODES, "proof-not-posted")
 SMALL_LANE = PLUGIN / "skills" / "small-change" / "scripts"
+READY_RULE = ".afkv2/ready.json"
+RULE_REFS = "refs/afkv2/ready-rule"
+RULE_LIMIT = 60
+SSH_LOOKUP_LIMIT = 10
+SSH_OVER_HTTPS = ("ssh.", "altssh.")  # the hosts of GitHub and GitLab.com that take SSH on port 443
+CHANGE_PAGE = re.compile(r"(https?://([^/:]+)(?::\d+)?/(.+?))/(?:-/merge_requests|pull)/\d+(?:[/?#].*)?")
+URL_REMOTE = re.compile(r"(https?|ssh|git)://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?")
+SSH_REMOTE = re.compile(r"(?:[^@/:]+@)?([^/:]{2,}):(?!/)(.+?)(?:\.git)?/?")
 
 
 def _call(script, verb, payload, limit):
@@ -418,6 +427,142 @@ def _refuse_unless_green(payload, change):
         raise Refusal(CI_REFUSALS.get(word, "ci-none"), f"CI on change {change} is not green: {word or 'no checks'}", status=word, url=ci.get("url") or "")
 
 
+# ---------------------------------------------------------------- the Ready rule
+
+
+def _rule_git(*args):
+    """The output of one git step of the rule read; a step that fails is never "no rule"."""
+    # Files, not pipes: a network helper of git outlives a killed git and holds its pipes open past the limit.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            code = subprocess.run(["git", *args], stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=RULE_LIMIT).returncode
+        except subprocess.TimeoutExpired:
+            raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git {args[0]} ran past {RULE_LIMIT} s") from None
+        except OSError as error:
+            raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git did not start: {error}") from None
+        out.seek(0)
+        err.seek(0)
+        if code != 0:
+            reason = err.read().decode("utf-8", "replace").strip()[:500]
+            raise Refusal("rule-unreadable", f"the Ready rule cannot be read: git {args[0]}: {reason or f'exit {code}'}")
+        return out.read().decode("utf-8", "replace")
+
+
+def _remotes():
+    """`(name, host, path, over_ssh)` of each remote that names a repository on a host, `origin` first."""
+    found = []
+    for name, address in re.findall(r"^(\S+)\t(.+) \(fetch\)", _rule_git("remote", "-v"), re.MULTILINE):
+        if match := URL_REMOTE.fullmatch(address):
+            found.append((name, match[2].lower(), match[3].lower(), match[1] == "ssh"))
+        elif match := SSH_REMOTE.fullmatch(address):
+            found.append((name, match[1].lower(), match[2].lower(), True))
+    return sorted(found, key=lambda remote: remote[0] != "origin")
+
+
+def _ssh_host(name):
+    """The host that `name` stands for in the SSH config of this user; `name` itself when it is no alias. Makes no connection."""
+    try:
+        done = subprocess.run(["ssh", "-G", "--", name], stdin=subprocess.DEVNULL, capture_output=True, timeout=SSH_LOOKUP_LIMIT)
+    except (OSError, subprocess.TimeoutExpired):
+        return name
+    found = re.search(r"^hostname (\S+)", done.stdout.decode("utf-8", "replace"), re.MULTILINE)
+    return found[1].lower() if done.returncode == 0 and found else name
+
+
+def _rule_source(view):
+    """What git fetches the rule from: the remote of the repository of the change, else the address of that repository.
+
+    `origin` can be a fork, whose default branch does not hold the rule of the repository that takes the change.
+    """
+    page = CHANGE_PAGE.fullmatch(view.get("url") or "")
+    if not page:
+        raise Refusal("rule-unreadable", f"the Ready rule cannot be read: the address of the change names no repository: {view.get('url') or '(none)'}")
+    host, path = page[2].lower(), page[3].lower()
+    same_path = [remote for remote in _remotes() if remote[2] == path]
+    exact = [name for name, at, _, _ in same_path if at == host]
+    if exact:
+        return exact[0]
+    same_host = (host, *(prefix + host for prefix in SSH_OVER_HTTPS))
+    return next((name for name, at, _, over_ssh in same_path if over_ssh and _ssh_host(at) in same_host), f"{page[1]}.git")
+
+
+def _rule_text(source):
+    """The text of the rule file at the newest default branch commit of `source`; None when that commit has no such file.
+
+    The fetch writes a ref of its own, because a parallel fetch can move FETCH_HEAD and the tracking refs.
+    """
+    ref = f"{RULE_REFS}/{uuid.uuid4().hex}"
+    try:
+        _rule_git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance",
+                  "--no-write-fetch-head", source, f"+HEAD:{ref}")
+        entry = _rule_git("ls-tree", "--full-tree", ref, "--", READY_RULE).split()
+        if not entry:
+            return None
+        if entry[1] != "blob":
+            raise _broken_rule("it is not a file")
+        return _rule_git("cat-file", "blob", entry[2])
+    finally:
+        try:
+            _rule_git("update-ref", "-d", ref)
+        except Refusal:
+            pass
+
+
+def _broken_rule(why):
+    return Refusal("rule-broken", f"{READY_RULE} of the default branch must be exactly {{\"jobs\": [\"<CI job name>\", ...]}}: {why}")
+
+
+def _object(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("a field stands twice")
+    return fields
+
+
+def read_ready_rule(view):
+    """The CI job names that must succeed before the change of `view` goes Ready; empty when the repository has no rule."""
+    if view.get("cross_fork"):
+        raise Refusal("rule-unreadable", "the change comes from a fork, which does not show the Ready rule of the target "
+                                         "repository: the developer marks it Ready by hand")
+    text = _rule_text(_rule_source(view))
+    if text is None:
+        return []
+    try:
+        rule = json.loads(text, object_pairs_hook=_object)
+    except ValueError as error:
+        raise _broken_rule(f"it is not valid JSON: {error}") from None
+    if not isinstance(rule, dict) or set(rule) != {"jobs"}:
+        raise _broken_rule("it is not an object with the one field `jobs`")
+    jobs = rule["jobs"]
+    if not isinstance(jobs, list) or not jobs:
+        raise _broken_rule("`jobs` is not a list of 1 or more names")
+    if not all(isinstance(name, str) and name.strip() for name in jobs):
+        raise _broken_rule("`jobs` holds an entry that is not a name")
+    return jobs
+
+
+def _read_required_jobs(payload, change, view):
+    """`(head_sha, jobs)`: the commit the forge read, and `{name, state, url}` of each job of the rule. No rule: `("", [])`."""
+    names = read_ready_rule(view)
+    if not names:
+        return "", []
+    answer = forge_answer("job-view", payload, id=change, job=names)
+    found = {job["name"]: job for job in answer.get("jobs") or []}
+    jobs = [found.get(name) or {"name": name, "state": "missing", "url": ""} for name in names]
+    return answer.get("head_sha") or "", jobs
+
+
+def check_required_jobs(payload, change, view):
+    """The required jobs, when each one succeeded on the head commit of `view`; else the refusal."""
+    head, jobs = _read_required_jobs(payload, change, view)
+    if jobs and head != view.get("head_sha"):
+        raise Refusal("head-differs", f"the required jobs are of commit {head or '(none)'}, not of the head {view.get('head_sha')} that was checked: mark again")
+    waiting = [f"{job['name']}: {job['state']}" for job in jobs if job["state"] != "success"]
+    if waiting:
+        raise Refusal("job-not-green", f"required jobs of change {change} have not succeeded: {', '.join(waiting)}", jobs=jobs)
+    return jobs
+
+
 # ---------------------------------------------------------------- the gate record at ship
 
 
@@ -498,12 +643,13 @@ def build_preview(payload, view, path, record):
 
 
 def proof_preview(payload):
-    """The proof comment that mark-ready posts, for the ship page. Posts nothing."""
+    """The proof comment that mark-ready posts and the state of each required job, for the ship page. Posts nothing."""
     change = change_ref(payload)
     view = forge_answer("change-view", payload, id=change)
     path = Path(str(need(payload, "gate")))
     preview = build_preview(payload, view, path, _read_gate(path))
-    return ok(**{key: value for key, value in preview.items() if key != "post"})
+    _, jobs = _read_required_jobs(payload, change, view)
+    return ok(**{key: value for key, value in preview.items() if key != "post"}, jobs=jobs)
 
 
 def _gate_failures(payload, view, path):
@@ -602,12 +748,12 @@ def _mark_posted(path, posted):
 
 
 def mark_ready_if_green(payload):
-    """Mark the change Ready on the local head of an open change, a verified gate record, settled reviews and green
-    CI; the proof comment goes out just before Ready. The CI answer names no commit.
+    """Mark the change Ready on the local head of an open change, a verified gate record, settled reviews, green CI
+    and the required jobs of the Ready rule; the proof comment goes out just before Ready. The CI answer names no commit.
 
     The gate record is verified first, so a ship that cannot pass stops before the reviews. `finish` stops a review,
     so a wrong change or head refuses first. The reviews can take minutes, so the change and its head are read again,
-    and CI last. A plan of the old rules ships with no gate record, on the review check alone.
+    then CI, and the required jobs last. A plan of the old rules ships with no gate record, on the review check alone.
     """
     change = change_ref(payload)
     plan = Path(str(payload["plan"])) if payload.get("plan") else None
@@ -626,7 +772,7 @@ def mark_ready_if_green(payload):
             raise Refusal("review-open", f"{len(open_reviews)} review(s) are not settled", reviews=open_reviews)
         view = _head_view(payload, change)
     _refuse_unless_green(payload, change)
-    fields = {}
+    fields = {"jobs": check_required_jobs(payload, change, view)}
     if preview is not None:
         posted = _post(payload, view, preview)
         _mark_posted(path, posted)

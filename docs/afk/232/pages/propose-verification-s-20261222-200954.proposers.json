@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "count": 2,
+  "tools": [
+    "claude",
+    "codex"
+  ],
+  "reason": null,
+  "stage": "failed",
+  "proposers": [
+    {
+      "tool": "claude",
+      "agent": "verifier-ea149a1d-claude",
+      "pane": null,
+      "worktree": null,
+      "created": true
+    },
+    {
+      "tool": "codex",
+      "agent": "verifier-ea149a1d-codex",
+      "pane": null,
+      "worktree": null,
+      "created": true
+    }
+  ],
+  "cleaned": true,
+  "brief": "e0fbeba44381d89b2d0b1977e8d6a6d967b3c78bbd84f223aa8878d35e169841",
+  "failed": {
+    "stage": "drafting",
+    "code": "pane-gone"
+  }
+}

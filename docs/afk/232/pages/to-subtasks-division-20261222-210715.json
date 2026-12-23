@@ -1,0 +1,144 @@
+{
+  "schema": "afkv2.page/2",
+  "session": {
+    "step": "Plan approval",
+    "private": false,
+    "takeovers": [],
+    "id": "division-20261222-210715",
+    "skill": "to-subtasks",
+    "feature": "232",
+    "ticket": "232",
+    "started": "2026-12-22T21:09:29Z"
+  },
+  "maps": [],
+  "notes": [],
+  "rounds": [
+    {
+      "n": 1,
+      "state": "current",
+      "banner": {
+        "settled": [],
+        "unlocks": [
+          "/afkv2:autopilot can start on this plan"
+        ],
+        "parked": []
+      },
+      "items": [
+        {
+          "id": "division-21c3e92f-1",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "division-21c3e92f-1-subtasks",
+            "props": {
+              "columns": [
+                "Subtask",
+                "Goal",
+                "Why the cut is here",
+                "Waits on",
+                "Gates",
+                "Low days",
+                "Likely days",
+                "High days"
+              ],
+              "rows": [
+                [
+                  "0001-forge-commands",
+                  "The forge port gains `job-view`, `job-start` and `change-draft` on GitLab and GitHub, with the same keys on both forges. The port knows no Ready rule.",
+                  "The port is 1 module with its own contract, and every other part calls it, so it comes first.",
+                  "—",
+                  "static, unit, contract, contract",
+                  "0.02",
+                  "0.03",
+                  "0.05"
+                ],
+                [
+                  "0002-ready-check",
+                  "`mark-ready` refuses while a job that `.afkv2/ready.json` of the default branch names has not succeeded on the head commit. `proof-preview` answers the same jobs with state and link. 1 function reads the rule for both.",
+                  "This is the only guard in code, so it gets its own review and a test with a real git.",
+                  "0001-forge-commands",
+                  "static, unit, integration",
+                  "0.02",
+                  "0.03",
+                  "0.05"
+                ],
+                [
+                  "0003-ship-steps",
+                  "The Ship section tells the agent how to propose, start and retry a required job, and what to do in each job state. The core behaviors gain 1 line: set a Ready change to Draft before a push. No code.",
+                  "These are the few instructions you had in mind: text only, 1 section in the ship skill and 1 line in the core behaviors.",
+                  "0001-forge-commands, 0002-ready-check",
+                  "static",
+                  "0.01",
+                  "0.01",
+                  "0.03"
+                ],
+                [
+                  "0004-command-tests",
+                  "The real ship and forge commands run as processes against 1 scripted forge that keeps state, and the forge round trip runs the 3 new commands on a real GitHub pull request. The scripted forge is a `.py` file with a `.cmd` launcher, never an executable.",
+                  "The tests that prove the guard from outside also build the scripted forge that the sessions need.",
+                  "0001-forge-commands, 0002-ready-check",
+                  "static, api, api, api",
+                  "0.02",
+                  "0.03",
+                  "0.05"
+                ],
+                [
+                  "0005-session-journeys",
+                  "A live script drives real Claude sessions with the plugin of this branch against the scripted forge, plays the developer, and checks what the forge and `origin` recorded. 6 journeys, 1 row per run. No journey needs Codex, and the script puts the installed plugin back as it was.",
+                  "Only a real Claude session can prove an instruction, and it needs the text and the scripted forge first.",
+                  "0003-ship-steps, 0004-command-tests",
+                  "static, acceptance, acceptance, acceptance, acceptance, acceptance, ui-e2e",
+                  "0.02",
+                  "0.03",
+                  "0.05"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "division-21c3e92f-1-ask",
+                "props": {
+                  "text": "Sign to approve this division: 5 subtasks, plan digest 21c3e92f, app: none. Ask for changes to get another division."
+                }
+              },
+              {
+                "type": "text",
+                "id": "division-21c3e92f-1-estimate",
+                "props": {
+                  "text": "Agent run time in days, in total: low 0.09, likely 0.13, high 0.23. Basis: past run times from 4 earlier runs."
+                }
+              }
+            ]
+          },
+          "title": "Approve the division into 5 subtasks",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T21:13:08Z",
+          "raw": "[round R-1]\ndivision-21c3e92f-1 sign",
+          "signals": [
+            {
+              "target": "division-21c3e92f-1",
+              "item": "division-21c3e92f-1",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "876d3321fa0ad28d"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

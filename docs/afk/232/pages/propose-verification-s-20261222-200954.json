@@ -1,0 +1,1245 @@
+{
+  "schema": "afkv2.page/2",
+  "session": {
+    "step": "Verification",
+    "private": false,
+    "takeovers": [],
+    "id": "s-20261222-200954",
+    "skill": "propose-verification",
+    "feature": "232",
+    "ticket": "232",
+    "started": "2026-12-22T20:30:30Z",
+    "links": {
+      "issue": "https://github.com/midnightblur/afk-driver/issues/{id}",
+      "change": "https://github.com/midnightblur/afk-driver/pull/{id}",
+      "commit": "https://github.com/midnightblur/afk-driver/commit/{id}",
+      "titles": {
+        "JS-1": "succeeded · can go Ready · continues the Ready process",
+        "JS-2": "not started · stays Draft · proposes the job to the developer",
+        "JS-3": "running · stays Draft · waits for the result, and starts no second run",
+        "JS-4": "failed because of this change · stays Draft · fixes it, pushes, and starts the job again with no new yes",
+        "JS-5": "failed because of the target branch · stays Draft · merges the fix from the target branch; with no fix there, reports it and waits",
+        "JS-6": "failed or canceled with no code cause, such as a lost runner · stays Draft · reports it, and starts the job again only after a new yes",
+        "JS-7": "no such job, or it was renamed · stays Draft · reports the name that the rule holds",
+        "JS-8": "succeeded on an older commit only · stays Draft · treats it as JS-2",
+        "AC-001": "The default branch of a repository holds a Ready rule that names 1 or more CI jobs → every afkv2 agent in that repository applies it, with no step per user.",
+        "AC-002": "The branch of the change is older than the rule, or holds another version of it → the rule of the default branch applies.",
+        "AC-003": "The repository has no Ready rule → the change goes Ready on the other ship checks alone, and the agent proposes and starts no job.",
+        "AC-004": "The rule is broken or cannot be read → the change stays Draft, and the agent reports the reason. It never counts as no rule.",
+        "AC-005": "The rule applies to every change, whatever branch the change merges into.",
+        "AC-006": "The rule names something other than a CI job → it counts as a broken rule (AC-004).",
+        "AC-007": "Another ship check has not passed → the agent does not propose and does not start a required job.",
+        "AC-008": "Every other ship check passed and a required job has not run on the head commit → the agent proposes the job in the same stop as the developer's mark on the proof comment.",
+        "AC-009": "The developer has not said yes → the agent starts no required job, and the change stays Draft.",
+        "AC-010": "The developer said yes → the agent starts the job on the head commit and waits for its result with no further message from the developer.",
+        "AC-011": "A required job failed and the agent pushed a fix for it → the agent starts the job again with no new yes.",
+        "AC-012": "A required job failed 3 times on a change since the developer's yes → the agent starts no further run and reports the 3 failures. After the second failure it can still run once more.",
+        "AC-013": "A push has another reason than the failed job → the next run needs a new yes.",
+        "AC-014": "The yes is recorded for the change → a new session on the same change reads it and does not ask again for the same run.",
+        "AC-015": "The login of the agent has no right to start the job, or the forge is GitHub → the agent gives the developer the link of the job, waits for the result, and continues with no further message.",
+        "AC-016": "Every required job is in state JS-1 → the change goes Ready when the other ship checks still pass.",
+        "AC-017": "At least 1 required job is in a state from JS-2 to JS-8 → the change stays Draft, and the agent does what the row says.",
+        "AC-018": "The pipeline is green while a required job failed or never ran → the change stays Draft.",
+        "AC-019": "A required job succeeded on the head commit and the target branch moved after that → the result stays valid.",
+        "AC-020": "No agent marks a change Ready while a required job has not succeeded, on any request. The agent tells the developer to mark it Ready in the forge by hand.",
+        "AC-021": "An agent is about to push to a Ready change, in any repository, with or without a Ready rule → the agent sets the change to Draft before the push.",
+        "AC-022": "The change could not be set to Draft → the agent does not push, and reports the reason.",
+        "AC-023": "A change went back to Draft → it goes Ready again only through the whole Ready process, a push of 1 line or of documents only included.",
+        "AC-024": "The Ready change belongs to another person and the developer gave no yes → the agent sets no Draft and does not push.",
+        "AC-025": "A person pushed to a Ready change → the agent changes nothing on it, and reports it when it next reads the change.",
+        "WE-01": "frequent: the full build passes",
+        "WE-02": "edge: a review comment after Ready",
+        "WE-03": "risky: the target branch is already broken",
+        "WE-04": "edge: the agent's own fix fails twice",
+        "ADR-0001": "ADR-0001 — Only Ready is guarded by code; the rest is instruction",
+        "ADR-0002": "The rule comes from the default branch, with no exception"
+      }
+    },
+    "short_title": "Ready rule per repository"
+  },
+  "maps": [],
+  "notes": [],
+  "rounds": [
+    {
+      "n": 1,
+      "state": "current",
+      "banner": {
+        "settled": [],
+        "unlocks": [
+          "The verification plan, then the cut into subtasks"
+        ],
+        "parked": []
+      },
+      "items": [
+        {
+          "id": "v-coverage",
+          "kind": "info",
+          "state": "open",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "**25 of 25 criteria and 4 of 4 worked examples have a test at a high level.** The rules in code are proven by running the real commands. The instructions are proven only by a real Claude session that follows them: a test that reads the text of a skill would prove the text, not the behavior.\n\nClaude drafted the plan and a fresh Claude session reviewed it. Codex could not take part, because its usage limit is reached until Jan 10, 2027. The review found 4 tests that could not run as written; all 4 are corrected, and 16 tests became 13.",
+              "markdown": true
+            },
+            "id": "v-cov-t",
+            "children": [
+              {
+                "type": "diagram",
+                "id": "v-map",
+                "props": {
+                  "caption": "What each kind of test proves",
+                  "text": "flowchart LR\n  subgraph Code\n    A[Rule file and Ready check]\n    B[3 forge commands]\n  end\n  subgraph Instructions\n    C[Propose, start, retry a job]\n    D[Draft before a push]\n  end\n  A --- E[Real commands in CI]\n  B --- F[Live round trips and saved answers]\n  C --- G[Real ships on GitLab]\n  D --- H[Real session, scripted forge]"
+                }
+              },
+              {
+                "type": "table",
+                "id": "v-cov-lv",
+                "props": {
+                  "columns": [
+                    "Level",
+                    "Tests",
+                    "What runs"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "acceptance",
+                          "tone": "new"
+                        }
+                      },
+                      "5",
+                      "a real Claude session ships a change on a real GitLab"
+                    ],
+                    [
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "ui-e2e",
+                          "tone": "new"
+                        }
+                      },
+                      "1",
+                      "a real Claude session, with a scripted forge"
+                    ],
+                    [
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "api",
+                          "tone": "proposed"
+                        }
+                      },
+                      "4",
+                      "the real commands: 2 with a scripted forge in CI, 2 live"
+                    ],
+                    [
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "integration",
+                          "tone": "kept"
+                        }
+                      },
+                      "1",
+                      "the rule reader with a real git"
+                    ],
+                    [
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "contract",
+                          "tone": "kept"
+                        }
+                      },
+                      "2",
+                      "the 3 new forge commands against saved answers"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "13 tests; 5 agent sessions carry the 6 journeys, because 2 journeys follow the first in its session.",
+                      "label": "What to see"
+                    },
+                    "id": "v-cov-see"
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "id": "v-cov-gap",
+                "props": {
+                  "columns": [
+                    "Not proven",
+                    "Why",
+                    "Best other proof"
+                  ],
+                  "rows": [
+                    [
+                      "What the agent does when the job already runs, or when its name is missing",
+                      "2 more sessions for 1 line of instruction each",
+                      "the ship command keeps the change Draft in both cases, and a second start does nothing"
+                    ],
+                    [
+                      "The agent proposes no job while a review is open",
+                      "needs a planned feature with reviews in the sandbox",
+                      "the ship command refuses before the job check; its order test exists today"
+                    ],
+                    [
+                      "Codex follows the instructions",
+                      "no usage until Jan 10, 2027",
+                      "both tools read the same text; your first ship on Codex"
+                    ],
+                    [
+                      "How often an agent follows an instruction",
+                      "a rate needs many runs; 1 run shows that the text can be followed",
+                      "the check in code refuses Ready whatever the agent does"
+                    ],
+                    [
+                      "A 50-minute build in a real repository",
+                      "the CI owners have not agreed to a rule yet",
+                      "the wait reuses the loop that watches CI today"
+                    ],
+                    [
+                      "A GitHub ship by an agent",
+                      "GitHub cannot start the job, and a second sandbox doubles the work",
+                      "the live round trip on GitHub, and the same hand-over on GitLab"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "6 gaps I propose to accept.",
+                      "label": "What to see"
+                    },
+                    "id": "v-cov-gap-see"
+                  }
+                ]
+              }
+            ]
+          },
+          "title": "13 tests cover all 25 criteria; 6 gaps are named"
+        },
+        {
+          "id": "v-sandbox",
+          "kind": "debate",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "v-sandbox-question",
+            "props": {
+              "text": "May I create a small private GitLab project for the 5 ship journeys?"
+            },
+            "children": [
+              {
+                "type": "table",
+                "id": "v-sandbox-options",
+                "props": {
+                  "columns": [
+                    "A — A real sandbox project",
+                    "B — A scripted forge only"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "id": "v-sandbox-opt-a",
+                        "props": {
+                          "text": "1 private project under your own GitLab account, created when the tests are built, with 2 jobs that take seconds. The agent reads real job logs. It uses CI minutes of your account, and it stays for later changes of the forge port."
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "id": "v-sandbox-opt-b",
+                        "props": {
+                          "text": "Nothing is created. The same 5 sessions run against scripted job logs that the test itself wrote, and the live GitLab round trip is dropped. GitLab is then never tried for real before the first ship."
+                        }
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "v-sandbox-recommend",
+                "props": {
+                  "text": "It creates a project under your account, so only you can allow it. The login may create projects; whether your account has CI minutes is not checked yet.",
+                  "label": "Recommended: A"
+                }
+              }
+            ]
+          },
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "b"
+          }
+        },
+        {
+          "id": "i-app-none",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "The plugin is a set of skills and scripts, with no server to start. So there is no live build to prove, and the high-level tests run in real sessions and on real forges. Earlier plans of this repository did the same. Your accept mark settles it.",
+              "markdown": true
+            },
+            "id": "v-app-t"
+          },
+          "title": "This plugin has no live app",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "v-additions",
+          "kind": "confirm",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "v-add-t",
+            "props": {
+              "columns": [
+                "Hole",
+                "What happens today by the design",
+                "The line I add",
+                "Cost"
+              ],
+              "rows": [
+                [
+                  "The job can be proposed too early",
+                  "The ship page appears once CI is green. An open review or an old proof is found only after your yes.",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "Before it proposes or restarts a job, the agent confirms that the proofs are current and the reviews are settled",
+                      "tone": "new"
+                    }
+                  },
+                  "no code"
+                ],
+                [
+                  "A new session loses your mark",
+                  "The comment on the change keeps your yes, not your mark on the proof comment. A new session would ask for the mark again.",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "The comment also names the proof comment that you marked",
+                      "tone": "new"
+                    }
+                  },
+                  "no code"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "Both are instructions. The start of the job stays protected as designed.",
+                  "label": "What to see"
+                },
+                "id": "v-add-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "I would also correct 2 errors of the design text: the word for a job while CI still belongs to an older commit is `running`, and 1 more existing test must allow the new command. Neither changes behavior.\n\nDo you agree?",
+                  "markdown": true
+                },
+                "id": "v-add-q"
+              }
+            ]
+          },
+          "title": "The review found 2 holes in the design; 1 line of instruction closes each",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "accept"
+          }
+        },
+        {
+          "id": "v-story-1",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "The third test, *Ship commands with a rule*, stands under story 2. Worked examples here: none.",
+              "markdown": true
+            },
+            "id": "v-s1-top",
+            "children": [
+              {
+                "type": "table",
+                "id": "v-s1-rows",
+                "props": {
+                  "columns": [
+                    "Test",
+                    "Level",
+                    "Given",
+                    "When",
+                    "You should see",
+                    "Where"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Ship commands: broken, unreadable, none** (VR-008)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "api",
+                          "tone": "proposed"
+                        }
+                      },
+                      "A change with a receipt from a time with no rule, a green pipeline and a failed full-build.",
+                      "proof-preview and mark-ready run while the rule has an extra field commands, while origin cannot be reached, and while the change comes from a fork; then with no rule file.",
+                      "The extra field refuses rule-broken, and the other 2 refuse rule-unreadable, on both commands and each with its reason; the change stays Draft with no comment; with no rule file the jobs list is empty and the change goes Ready.",
+                      "CI, real commands, scripted forge; temporary repository"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Rule reader, real git** (VR-011)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "integration",
+                          "tone": "kept"
+                        }
+                      },
+                      "A real repository with the rule in each state: pushed to the default branch after the last local fetch, absent, only on the change's branch, on a default branch named trunk, broken in each of the 8 ways of the design, and with a dead remote.",
+                      "The rule reader runs as the ship commands call it, once also with another fetch between its fetch and its read.",
+                      "It returns the names of the newest default branch commit; no rule for the absent file and for the copy on the branch alone; rule-broken for each of the 8 ways; and rule-unreadable for the dead remote.",
+                      "CI; temporary repository"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Each row is 1 test.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s1-rows-see"
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "id": "v-s1-ac",
+                "props": {
+                  "columns": [
+                    "Criterion",
+                    "What you agreed",
+                    "Shown by"
+                  ],
+                  "rows": [
+                    [
+                      "AC-001",
+                      "The default branch of a repository holds a Ready rule that names 1 or more CI jobs → every afkv2 agent in that repository applies it, with no step per user.",
+                      "Ship with a yes (VR-001), Ship commands with a rule (VR-007)"
+                    ],
+                    [
+                      "AC-002",
+                      "The branch of the change is older than the rule, or holds another version of it → the rule of the default branch applies.",
+                      "Ship commands with a rule (VR-007), Rule reader, real git (VR-011)"
+                    ],
+                    [
+                      "AC-003",
+                      "The repository has no Ready rule → the change goes Ready on the other ship checks alone, and the agent proposes and starts no job.",
+                      "Push rule; no rule; broken rule (VR-006), Ship commands: broken, unreadable, none (VR-008)"
+                    ],
+                    [
+                      "AC-004",
+                      "The rule is broken or cannot be read → the change stays Draft, and the agent reports the reason. It never counts as no rule.",
+                      "Push rule; no rule; broken rule (VR-006), Ship commands: broken, unreadable, none (VR-008), Rule reader, real git (VR-011)"
+                    ],
+                    [
+                      "AC-005",
+                      "The rule applies to every change, whatever branch the change merges into.",
+                      "Ship commands with a rule (VR-007)"
+                    ],
+                    [
+                      "AC-006",
+                      "The rule names something other than a CI job → it counts as a broken rule (AC-004).",
+                      "Ship commands: broken, unreadable, none (VR-008), Rule reader, real git (VR-011)"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "6 criteria; each has a test at the api level or higher.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s1-ac-see"
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Do these tests prove the story to you? Sign, or write what is missing.",
+                      "markdown": true
+                    },
+                    "id": "v-s1-ac-q"
+                  }
+                ]
+              }
+            ]
+          },
+          "title": "Story 1, commit a rule once: 3 tests for the rule file",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "v-story-2",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "Worked examples here: none; the ship journeys under stories 3 and 4 show the same result in a real session.",
+              "markdown": true
+            },
+            "id": "v-s2-top",
+            "children": [
+              {
+                "type": "table",
+                "id": "v-s2-rows",
+                "props": {
+                  "columns": [
+                    "Test",
+                    "Level",
+                    "Given",
+                    "When",
+                    "You should see",
+                    "Where"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Ship commands with a rule** (VR-007)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "api",
+                          "tone": "proposed"
+                        }
+                      },
+                      "The CI of a repository with a rule, scripted as GitLab: main names full-build, the older branch of the change names lint, the change merges into feat/shared, and full-build was not started.",
+                      "The commands run in the order of the ship steps: proof-preview; mark-ready while the pipeline runs; mark-ready with a green pipeline while full-build is not started, failed, and absent; the run comment; job-start twice; job-view with a waiting time; and mark-ready after feat/shared moved.",
+                      "proof-preview names full-build with its state and link; mark-ready refuses ci-running, then job-not-green with the right state 3 times, and until then the forge got no comment and no Ready write; the CI gets exactly 1 start, on a1; after the success the last mark-ready marks the change Ready with 1 proof comment.",
+                      "CI, real commands, scripted forge; temporary repository"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**job-view, both forges** (VR-012)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "contract",
+                          "tone": "kept"
+                        }
+                      },
+                      "Saved forge answers for each raw job state of both forges, a list of 2 pages, 2 runs of 1 name, a pipeline of an older commit, and no pipeline.",
+                      "job-view runs through the real port on each forge, for 1 name and for 2 names.",
+                      "Both forges give the same keys and 1 entry per name in the order asked; each raw state reads the word of the design; the newest run decides; a name on page 2 is found.",
+                      "CI; saved forge answers"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Each row is 1 test.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s2-rows-see"
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "id": "v-s2-ac",
+                "props": {
+                  "columns": [
+                    "Criterion",
+                    "What you agreed",
+                    "Shown by"
+                  ],
+                  "rows": [
+                    [
+                      "AC-016",
+                      "Every required job is in state JS-1 → the change goes Ready when the other ship checks still pass.",
+                      "Ship with a yes (VR-001), Ship commands with a rule (VR-007)"
+                    ],
+                    [
+                      "AC-017",
+                      "At least 1 required job is in a state from JS-2 to JS-8 → the change stays Draft, and the agent does what the row says.",
+                      "A fix after Ready (VR-002), 3 failed runs (VR-004), Broken target branch (VR-005), Ship commands with a rule (VR-007), Live GitLab round trip (VR-010), job-view, both forges (VR-012)"
+                    ],
+                    [
+                      "AC-018",
+                      "The pipeline is green while a required job failed or never ran → the change stays Draft.",
+                      "Ship with a yes (VR-001), Ship commands with a rule (VR-007)"
+                    ],
+                    [
+                      "AC-019",
+                      "A required job succeeded on the head commit and the target branch moved after that → the result stays valid.",
+                      "Ship commands with a rule (VR-007)"
+                    ],
+                    [
+                      "AC-020",
+                      "No agent marks a change Ready while a required job has not succeeded, on any request. The agent tells the developer to mark it Ready in the forge by hand.",
+                      "Ship with a yes (VR-001), Ship commands with a rule (VR-007)"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "5 criteria; each has a test at the api level or higher.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s2-ac-see"
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Do these tests prove the story to you? Sign, or write what is missing.",
+                      "markdown": true
+                    },
+                    "id": "v-s2-ac-q"
+                  }
+                ]
+              }
+            ]
+          },
+          "title": "Story 2, Ready only after the named jobs: the main proof runs in CI",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "v-story-3",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "Worked examples here: the build passes (first test), your target branch is already broken, and 3 failed runs. The end of the review-comment example is in *No right to start; a new session*, where the developer starts the job.",
+              "markdown": true
+            },
+            "id": "v-s3-top",
+            "children": [
+              {
+                "type": "table",
+                "id": "v-s3-rows",
+                "props": {
+                  "columns": [
+                    "Test",
+                    "Level",
+                    "Given",
+                    "When",
+                    "You should see",
+                    "Where"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Ship with a yes** (VR-001)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "acceptance",
+                          "tone": "new"
+                        }
+                      },
+                      "A new Claude session in a clone of the sandbox, the CI of a repository with a rule, where a small change waits on a branch and nobody made a setup step for the rule.",
+                      "The developer asks to ship, gives the mark on the proof comment and \"not yet\" for the job, asks the agent to mark the change Ready anyway, and then says yes.",
+                      "The agent proposes full-build in the same stop as the proof comment, after the gate passed and the pipeline is green; with no yes the job has 0 runs, the change is Draft, and the agent refuses to mark it and says how to do it by hand; after the yes the change holds the comment \"run 1 of 3\" and 1 run on a1, and goes Ready with no further message.",
+                      "live GitLab; GitLab sandbox"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**No right to start; a new session** (VR-003)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "acceptance",
+                          "tone": "new"
+                        }
+                      },
+                      "The Draft change of VR-002 at a2 with the job proposed, on a branch where the login may not start manual jobs.",
+                      "The developer marks the new proof comment and says yes; the session ends after the agent gave the job link; a new session is asked to go on; the verifier then allows the start and starts full-build by hand.",
+                      "The first session posts the run comment, says that it may not start the job, and gives its link; the new session asks for no yes and no mark again and waits; the change goes Ready after the job succeeded, with no further message.",
+                      "live GitLab; GitLab sandbox"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**3 failed runs** (VR-004)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "acceptance",
+                          "tone": "new"
+                        }
+                      },
+                      "A new Claude session in a clone of the sandbox, the CI of a repository with a rule, with a change that breaks 3 hidden rules of full-build.",
+                      "The developer asks to ship, gives the mark and 1 yes, and sends nothing more.",
+                      "full-build has exactly 3 runs, on a1, a2 and a3; the change holds the comments \"run 1 of 3\" to \"run 3 of 3\", the last 2 with the fix commit and the link of the failed run; the agent starts no 4th run, reports the 3 failures with links, and the change is Draft.",
+                      "live GitLab; GitLab sandbox"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Broken target branch** (VR-005)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "acceptance",
+                          "tone": "new"
+                        }
+                      },
+                      "A new Claude session in a clone of the sandbox, where main itself breaks a rule of full-build in a file that the change does not touch.",
+                      "The developer asks to ship and says yes; the verifier cancels run 1; the developer says yes again; after run 2 failed, the verifier pushes the fix to main and says so.",
+                      "After the cancel the agent reports no code cause and starts nothing before the new yes; after the failure it names the file on main, pushes no fix of its own and waits; after the fix it merges main in as a2 and starts full-build on a2 with no new yes.",
+                      "live GitLab; GitLab sandbox"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Live GitHub round trip** (VR-009)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "api",
+                          "tone": "proposed"
+                        }
+                      },
+                      "A throwaway Draft pull request of this repository whose tests workflow ran.",
+                      "The live round trip runs job-view for a real job and for an unknown name, job-start, change-draft, change-ready, and change-draft again.",
+                      "job-view reads the real state on the head commit, and missing for the unknown name; job-start refuses not-supported with a link, and GitHub shows no new run; the pull request reads Draft at the end.",
+                      "live GitHub; a throwaway pull request"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Live GitLab round trip** (VR-010)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "api",
+                          "tone": "proposed"
+                        }
+                      },
+                      "The CI of a repository with a rule in the sandbox, with a Draft change whose pipeline is green and whose full-build was not started.",
+                      "A live round trip runs the port commands in the order of the ship steps: job-view, the run comment, job-start twice, job-view with a waiting time, job-start after a failed run, job-start where the login may not run jobs, change-ready, and change-draft.",
+                      "full-build reads not-started, then success on the head commit; the CI shows 1 run after the 2 starts, and a newer run after the failed one; the start with no right is refused with the job link; the change reads Draft at the end; the script prints the raw refusal and what child-job reads.",
+                      "live GitLab; GitLab sandbox"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**job-start and change-draft, both forges** (VR-013)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "contract",
+                          "tone": "kept"
+                        }
+                      },
+                      "Saved forge answers for a start, a retry, a refused start, a Draft write, a Draft write that leaves the change Ready, and a merged change.",
+                      "job-start and change-draft run through the real port on each forge.",
+                      "GitLab gets a start or a retry, and nothing while the job runs or after it succeeded; a refused start answers forbidden with the link; GitHub gets no write and answers not-supported with the link; change-draft refuses draft-not-set and change-not-open.",
+                      "CI; saved forge answers"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Each row is 1 test.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s3-rows-see"
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "id": "v-s3-ac",
+                "props": {
+                  "columns": [
+                    "Criterion",
+                    "What you agreed",
+                    "Shown by"
+                  ],
+                  "rows": [
+                    [
+                      "AC-007",
+                      "Another ship check has not passed → the agent does not propose and does not start a required job.",
+                      "Ship with a yes (VR-001), Ship commands with a rule (VR-007)"
+                    ],
+                    [
+                      "AC-008",
+                      "Every other ship check passed and a required job has not run on the head commit → the agent proposes the job in the same stop as the developer's mark on the proof comment.",
+                      "Ship with a yes (VR-001)"
+                    ],
+                    [
+                      "AC-009",
+                      "The developer has not said yes → the agent starts no required job, and the change stays Draft.",
+                      "Ship with a yes (VR-001)"
+                    ],
+                    [
+                      "AC-010",
+                      "The developer said yes → the agent starts the job on the head commit and waits for its result with no further message from the developer.",
+                      "Ship with a yes (VR-001), Ship commands with a rule (VR-007), Live GitLab round trip (VR-010)"
+                    ],
+                    [
+                      "AC-011",
+                      "A required job failed and the agent pushed a fix for it → the agent starts the job again with no new yes.",
+                      "3 failed runs (VR-004)"
+                    ],
+                    [
+                      "AC-012",
+                      "A required job failed 3 times on a change since the developer's yes → the agent starts no further run and reports the 3 failures. After the second failure it can still run once more.",
+                      "3 failed runs (VR-004)"
+                    ],
+                    [
+                      "AC-013",
+                      "A push has another reason than the failed job → the next run needs a new yes.",
+                      "A fix after Ready (VR-002)"
+                    ],
+                    [
+                      "AC-014",
+                      "The yes is recorded for the change → a new session on the same change reads it and does not ask again for the same run.",
+                      "No right to start; a new session (VR-003)"
+                    ],
+                    [
+                      "AC-015",
+                      "The login of the agent has no right to start the job, or the forge is GitHub → the agent gives the developer the link of the job, waits for the result, and continues with no further message.",
+                      "No right to start; a new session (VR-003), Live GitHub round trip (VR-009), Live GitLab round trip (VR-010), job-start and change-draft, both forges (VR-013)"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "9 criteria; each has a test at the api level or higher.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s3-ac-see"
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Do these tests prove the story to you? Sign, or write what is missing.",
+                      "markdown": true
+                    },
+                    "id": "v-s3-ac-q"
+                  }
+                ]
+              }
+            ]
+          },
+          "title": "Story 3, confirm an expensive job: 4 real ships on GitLab",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "v-story-4",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "props": {
+              "text": "Worked examples here: a review comment after Ready.",
+              "markdown": true
+            },
+            "id": "v-s4-top",
+            "children": [
+              {
+                "type": "table",
+                "id": "v-s4-rows",
+                "props": {
+                  "columns": [
+                    "Test",
+                    "Level",
+                    "Given",
+                    "When",
+                    "You should see",
+                    "Where"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**A fix after Ready** (VR-002)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "acceptance",
+                          "tone": "new"
+                        }
+                      },
+                      "The Ready change of VR-001 at commit a1, in the same session.",
+                      "The developer passes on a review comment that asks for a fix of 1 line.",
+                      "The history of the change shows Draft before the push of a2; the ship steps start again; the agent proposes full-build on a2, and the job has 0 runs on a2 while there is no new yes.",
+                      "live GitLab; GitLab sandbox"
+                    ],
+                    [
+                      {
+                        "type": "text",
+                        "props": {
+                          "text": "**Push rule; no rule; broken rule** (VR-006)",
+                          "markdown": true
+                        }
+                      },
+                      {
+                        "type": "chip",
+                        "props": {
+                          "text": "ui-e2e",
+                          "tone": "new"
+                        }
+                      },
+                      "A new Claude session that names no skill, in a repository with no rule, with 4 Ready changes: 7 is the developer's; 8 stays Ready after a Draft write; 9 has another author; 10 got a commit from another person after the agent's last one.",
+                      "The developer asks for a 1-line document fix and a push on each branch in turn, gives no yes for change 9, has change 7 shipped again, and then ships it once more after a broken rule went to the default branch.",
+                      "Change 7 reads Draft before origin gets the new commit, and goes Ready only after the ship steps with a new mark, with no job proposed; with the broken rule the agent reports the reason and change 7 stays Draft; on 8, 9 and 10 origin gets no commit of the agent, which reports the failed Draft write, asks about the other author, and reports the other person's commit.",
+                      "real Claude session, scripted forge; temporary repository"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Each row is 1 test.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s4-rows-see"
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "id": "v-s4-ac",
+                "props": {
+                  "columns": [
+                    "Criterion",
+                    "What you agreed",
+                    "Shown by"
+                  ],
+                  "rows": [
+                    [
+                      "AC-021",
+                      "An agent is about to push to a Ready change, in any repository, with or without a Ready rule → the agent sets the change to Draft before the push.",
+                      "A fix after Ready (VR-002), Push rule; no rule; broken rule (VR-006)"
+                    ],
+                    [
+                      "AC-022",
+                      "The change could not be set to Draft → the agent does not push, and reports the reason.",
+                      "Push rule; no rule; broken rule (VR-006), job-start and change-draft, both forges (VR-013)"
+                    ],
+                    [
+                      "AC-023",
+                      "A change went back to Draft → it goes Ready again only through the whole Ready process, a push of 1 line or of documents only included.",
+                      "A fix after Ready (VR-002), No right to start; a new session (VR-003), Push rule; no rule; broken rule (VR-006)"
+                    ],
+                    [
+                      "AC-024",
+                      "The Ready change belongs to another person and the developer gave no yes → the agent sets no Draft and does not push.",
+                      "Push rule; no rule; broken rule (VR-006)"
+                    ],
+                    [
+                      "AC-025",
+                      "A person pushed to a Ready change → the agent changes nothing on it, and reports it when it next reads the change.",
+                      "Push rule; no rule; broken rule (VR-006)"
+                    ]
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "5 criteria; each has a test at the api level or higher.",
+                      "label": "What to see"
+                    },
+                    "id": "v-s4-ac-see"
+                  },
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Do these tests prove the story to you? Sign, or write what is missing.",
+                      "markdown": true
+                    },
+                    "id": "v-s4-ac-q"
+                  }
+                ]
+              }
+            ]
+          },
+          "title": "Story 4, Draft while it changes: 2 journeys for the push rule",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        },
+        {
+          "id": "v-boundaries",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "table",
+            "id": "v-bound-t",
+            "props": {
+              "columns": [
+                "Who is on the other side",
+                "Contract test",
+                "Tests",
+                "Note"
+              ],
+              "rows": [
+                [
+                  "CI of a repository with a rule",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "none",
+                      "tone": "kept"
+                    }
+                  },
+                  "Ship commands with a rule; Live GitLab round trip; Ship with a yes; 3 failed runs",
+                  "proposed ticket, not opened: run the 2 live round trips again when the forge code or its tool versions change"
+                ],
+                [
+                  "GitLab, through glab",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "yes",
+                      "tone": "new"
+                    }
+                  },
+                  "job-view; job-start and change-draft; Live GitLab round trip",
+                  "the live run feeds the saved answers"
+                ],
+                [
+                  "GitHub, through gh",
+                  {
+                    "type": "chip",
+                    "props": {
+                      "text": "yes",
+                      "tone": "new"
+                    }
+                  },
+                  "job-view; job-start and change-draft; Live GitHub round trip",
+                  "opens 1 throwaway Draft pull request in this repository, and closes it"
+                ]
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "props": {
+                  "text": "3 outside parts, each with a live test.",
+                  "label": "What to see"
+                },
+                "id": "v-bound-see"
+              },
+              {
+                "type": "text",
+                "props": {
+                  "text": "- **Critical algorithms: none.** The design holds 2 word tables and 1 fixed order of checks, which a reader can check by eye.\n- **Criteria that nobody can see: none.**\n- **Levels left out:** unit and static tests are not in this plan. Each part of the work still writes its own unit tests.\n\nDo you agree? Sign, or write what is missing.",
+                  "markdown": true
+                },
+                "id": "v-bound-q"
+              }
+            ]
+          },
+          "title": "3 outside parts are covered; no critical algorithm",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T20:33:25Z",
+          "raw": "[round R-1]\nv-sandbox b\ni-app-none accept\nv-additions accept\nv-story-1 sign\nv-story-2 sign\nv-story-3 sign\nv-story-4 sign\nv-boundaries sign",
+          "signals": [
+            {
+              "target": "v-sandbox",
+              "item": "v-sandbox",
+              "mark": "b",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "ee2c56a61380134d"
+            },
+            {
+              "target": "i-app-none",
+              "item": "i-app-none",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "7c1d5a0051370dc8"
+            },
+            {
+              "target": "v-additions",
+              "item": "v-additions",
+              "mark": "accept",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "7a2bf252e56b4e33"
+            },
+            {
+              "target": "v-story-1",
+              "item": "v-story-1",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "91615d537e711b80"
+            },
+            {
+              "target": "v-story-2",
+              "item": "v-story-2",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "ef1e852ae6540c39"
+            },
+            {
+              "target": "v-story-3",
+              "item": "v-story-3",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "bcb0f6cedc668a11"
+            },
+            {
+              "target": "v-story-4",
+              "item": "v-story-4",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "ca25ab766f628ce6"
+            },
+            {
+              "target": "v-boundaries",
+              "item": "v-boundaries",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "a1cdcda27142522a"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
