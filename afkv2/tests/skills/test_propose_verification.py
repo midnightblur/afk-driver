@@ -526,6 +526,19 @@ def test_a_block_proven_at_the_branch_point_passes_once_the_feature_wrote_it(rep
     assert vf.live_state(repo, "main")["proven_here"] is False
 
 
+def test_a_block_proven_at_the_branch_point_counts_in_a_config_that_git_ignores(repo):
+    git(repo, "checkout", "-q", "main")
+    commit(repo, ".gitignore", "/.afkv2/\n")
+    git(repo, "checkout", "-q", "-b", "feat/fresh")
+    (repo / ".afkv2").mkdir(exist_ok=True)
+    (repo / ".afkv2" / "config.json").write_text(json.dumps({"spec_folder": "docs"}), encoding="utf-8")
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    commit(repo, "first-of-the-feature.txt")
+    assert vf.live_state(repo, "main") == {"block": True, "proven_here": True}
+    set_live(repo, repo.old_head)
+    assert vf.live_state(repo, "main")["proven_here"] is False
+
+
 def test_start_resumes_a_session_that_stopped_in_the_proposers(repo, monkeypatch):
     monkeypatch.chdir(repo)
     first = vf.start(["--ticket", TICKET])

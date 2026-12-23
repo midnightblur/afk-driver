@@ -350,6 +350,16 @@ class Base:
         target = Path(where) / path if kind else None
         return target.read_text("utf-8", "replace") if target and target.is_file() else None
 
+    def read_ignored(self, path):
+        """The text of a file that git ignores in the worktree of the feature branch, or None. No branch holds such a file."""
+        for block in (self._line("worktree", "list", "--porcelain") or "").split("\n\n"):
+            lines = block.splitlines()
+            if f"branch {self.name}" in lines:
+                target = Path(lines[0].removeprefix("worktree ")) / path
+                ignored = target.is_file() and _git(target.parent, "check-ignore", "-q", target.name) is not None
+                return target.read_text("utf-8", "replace") if ignored else None
+        return None
+
 
 def _anchor_failures(where, path, anchor, base):
     failures = []
@@ -554,13 +564,13 @@ def _unproven_live(app, base):
     if app != APP_CONFIG:
         return None
     try:
-        live = json.loads(base.read(CONFIG_FILE) or "{}").get("live")
+        live = json.loads(base.read(CONFIG_FILE) or base.read_ignored(CONFIG_FILE) or "{}").get("live")
     except (ValueError, AttributeError):
         live = None
     if isinstance(live, dict) and live.get("proven_head"):
         return None
     return (f"the `{APP_MARK} {APP_CONFIG}` line needs a proven live block (`live` with `proven_head`) in {CONFIG_FILE} "
-            f"on {base.name or 'the repository'}")
+            f"on {base.name or 'the repository'}, or in the worktree of that branch when git ignores the file")
 
 
 def _chain_of(subtask, by_id):
@@ -579,7 +589,7 @@ def live_not_applicable(where):
     return failure("live-not-applicable", where, f"a `> Rules: 2` plan never skips a live level with `{NOT_APPLICABLE}`; only the developer accepts a lower level, as a `lower:` row of VERIFICATION.md")
 
 
-def _row_failures(where, tier, cell, app, owners, base, rules=1, no_app=None):
+def _row_failures(where, tier, cell, app, unproven, owners, base, rules=1, no_app=None):
     if is_not_applicable(cell):
         return [live_not_applicable(where)] if rules == 2 and tier in LIVE_TIERS else []
     if _means_not_applicable(cell):
@@ -589,8 +599,7 @@ def _row_failures(where, tier, cell, app, owners, base, rules=1, no_app=None):
     if tier in LIVE_TIERS and not app and not (rules == 2 and no_app):
         failures.append(failure("gate-cannot-run", where, f"this tier needs a running app, and the `{APP_MARK}` line of PLAN.md names none",
                                 next=f"{fix}, or name the app in the `{APP_MARK}` line"))
-    unproven = _unproven_live(app, base) if tier in LIVE_TIERS else None
-    if unproven:
+    if unproven and tier in LIVE_TIERS:
         failures.append(failure("gate-cannot-run", where, unproven, next="prove the live build with `/afkv2:propose-verification`"))
     failures += [failure("gate-cannot-run", where, f"the command `{program}` is not on the PATH", next=fix)
                  for program in dict.fromkeys(_programs(cell)) if not shutil.which(program)]
@@ -603,7 +612,7 @@ def _row_failures(where, tier, cell, app, owners, base, rules=1, no_app=None):
 
 def _gate_failures(subtasks, plan_text, base):
     app, by_id, rules = _app_of(plan_text), {subtask.id: subtask for subtask in subtasks}, rules_of(plan_text)
-    no_app = no_app_card(plan_text)
+    no_app, unproven = no_app_card(plan_text), _unproven_live(app, base)
     finished = {subtask for subtask, status in read_rows(plan_text) or [] if status == "done"}
     failures = []
     for subtask in subtasks:
@@ -612,7 +621,7 @@ def _gate_failures(subtasks, plan_text, base):
         owners = [glob for item in _chain_of(subtask, by_id) for glob in item.scope]
         for row in verification_rows(subtask) or []:
             tier = row["tier"].strip("` ").lower()
-            failures += _row_failures(f"{subtask.id} tier {tier}", tier, row["check"], app, owners, base, rules, no_app)
+            failures += _row_failures(f"{subtask.id} tier {tier}", tier, row["check"], app, unproven, owners, base, rules, no_app)
     return failures
 
 

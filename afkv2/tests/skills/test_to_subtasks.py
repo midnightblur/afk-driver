@@ -1793,6 +1793,40 @@ def test_an_app_line_of_config_with_no_proven_live_block_cannot_run_a_live_tier(
     assert "live block" in failures[0]["reason"]
 
 
+def live_plan(world):
+    """A plan on the run branch whose first subtask runs a live tier on the app of the repository config."""
+    plan = world.cut(world.start())
+    header = (plan / "PLAN.md").read_text("utf-8")
+    (plan / "PLAN.md").write_text(re.sub(r"^> App:.*\n", "", header, flags=re.M).replace("\n> ", "\n> App: config\n> ", 1), "utf-8")
+    (plan / "0001-export-rows.md").write_text(contract("0001-export-rows", rows=api_row("`git --version`")), "utf-8")
+    return plan
+
+
+def untrack_config(repo, ignore=True):
+    if ignore:
+        (repo / ".gitignore").write_text("/.afkv2/\n", "utf-8")
+        git(repo, "add", ".gitignore")
+    git(repo, "rm", "-q", "--cached", ".afkv2/config.json")
+    git(repo, "commit", "-qm", "the config is a file of each developer")
+
+
+PROVEN = {"start": "serve", "address": "http://127.0.0.1:9", "proven_at": "2026-01-05", "proven_head": "a" * 40}
+
+
+def test_a_config_that_git_ignores_is_read_from_the_worktree_of_the_feature_branch(world):
+    untrack_config(world.repo)
+    with_config(world.repo, PROVEN)
+    assert "gate-cannot-run" not in codes_of(cp.check_plan(live_plan(world)))
+
+
+@pytest.mark.parametrize("tracked", [True, False])
+def test_a_live_block_that_waits_for_its_commit_is_no_proof(world, tracked):
+    if not tracked:
+        untrack_config(world.repo, ignore=False)
+    with_config(world.repo, PROVEN)
+    assert "gate-cannot-run" in codes_of(cp.check_plan(live_plan(world)))
+
+
 def test_the_start_gate_proves_the_live_block_of_an_app_line_of_config(tmp_path):
     gate = load_by_path(START_GATE)
     rules_2_check(tmp_path, header=APP_CONFIG)

@@ -104,7 +104,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/../../scripts/live_build.py" prove --live '<block JSON>'
    ```
 
-   A green `live-prove` writes the block into `.afkv2/config.json`: commit that file on the feature branch. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
+   A green `live-prove` writes the block into `.afkv2/config.json`: commit that file on the feature branch, unless git ignores it. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
 
 6. **Build and show the round.** Done when `present` answers ok.
 

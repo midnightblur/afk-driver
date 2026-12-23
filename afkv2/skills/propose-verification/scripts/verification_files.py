@@ -129,6 +129,11 @@ def _proven_head_at(repo_root, commit):
     return live.get("proven_head") if isinstance(live, dict) else None
 
 
+def _config_ignored(repo_root):
+    """Git ignores the config, so no commit can hold its live block."""
+    return _git(repo_root, "check-ignore", "-q", f"{afkv2_config.CONFIG_DIR}/{afkv2_config.CONFIG_FILE}") is not None
+
+
 def _config(repo_root):
     config = afkv2_config.read_config(repo_root, with_frontends=False)
     if not config["ok"]:
@@ -138,7 +143,8 @@ def _config(repo_root):
 
 def live_state(repo_root, target=None):
     """{block, proven_here}: the config holds a live block, and its proof ran at a commit of this feature. A proof at
-    the branch point counts when the first commit of the feature's first-parent line wrote it (decision D-15)."""
+    the branch point counts when the first commit of the feature's first-parent line wrote it (decision D-15), or when git
+    ignores the config."""
     live = _config(repo_root).get("live")
     if live is None:
         return {"block": False, "proven_here": False}
@@ -152,7 +158,7 @@ def live_state(repo_root, target=None):
     own = (_git(repo_root, "rev-list", "--reverse", "--first-parent", f"{ref}..HEAD") or "").split()
     first = own[0] if own else None
     return {"block": True, "proven_here": first is not None and _git(repo_root, "rev-parse", f"{first}^") == full
-            and _proven_head_at(repo_root, first) == head}
+            and (_config_ignored(repo_root) or _proven_head_at(repo_root, first) == head)}
 
 
 # --- start and sync -----------------------------------------------------------------------------------------------
@@ -506,7 +512,7 @@ def _app_line(app, doc, repo_root, target):
     if app == "config":
         if not live_state(repo_root, target)["proven_here"]:
             raise Refusal("live-unproven", "the live block of the repository config was not proven at a commit of "
-                                           "this feature: run live_build.py prove, and commit the config")
+                                           "this feature: run live_build.py prove, and commit the config unless git ignores it")
         live = _config(repo_root)["live"]
         return f"config · proven at {live['proven_head']} on {live['proven_at']}"
     if isinstance(app, dict) and set(app) == {"none"} and _text(app["none"]):
