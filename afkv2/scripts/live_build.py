@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -416,7 +417,8 @@ def _write(record: Path, block: dict) -> None:
         temporary.write_text(json.dumps(block, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         os.replace(temporary, record)
     except OSError as error:
-        temporary.unlink(missing_ok=True)
+        with suppress(OSError):
+            temporary.unlink()
         raise Refusal("proof-write-failed", f"{record}: {error}") from None
 
 

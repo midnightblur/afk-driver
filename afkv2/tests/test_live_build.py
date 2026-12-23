@@ -368,6 +368,14 @@ def test_a_failed_write_of_the_proof_refuses_and_leaves_no_temporary_file(repo, 
     assert list(live_record(repo).parent.iterdir()) == []
 
 
+def test_a_branch_name_too_long_for_a_file_name_refuses_and_names_the_file(repo):
+    """Each of these letters takes 9 characters in the name of the proof file."""
+    write_config(repo, server_block(repo))
+    git(repo, "checkout", "-q", "-b", "feature/" + "\u754c" * 28)
+    error = live_build.prove(repo)["error"]
+    assert error["code"] == "proof-write-failed" and "feature%2F" in error["reason"]
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="the job object holds a detached process on Windows")
 def test_a_detached_server_is_stopped_with_the_build(repo):
     port = free_port()
