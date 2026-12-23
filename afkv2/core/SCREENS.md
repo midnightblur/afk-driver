@@ -54,13 +54,13 @@ Repeat until a whole pass finds nothing new.
 | `same` | the move does the same on both sides; or you opened both pictures, and see no difference |
 | `fixed <commit>` | the build differed; you made the move or took the pair again, and now it does not |
 | `overruled by <id>` | the PRD, the SDD, an ADR or a decision of the developer says the opposite: quote the words. A document that is silent overrules nothing. A decision of an agent overrules nothing |
-| `limit of <component>: <what it cannot show>` | only in a row `look`: you tried, and a standard component cannot show it by its props, its slots or a style of this screen that the repository allows |
+| `limit of <component>: <what it cannot show>` | only in a row `look`: you tried, and a standard component cannot show it by its props, its slots, a new optional prop or a style of this screen that the repository allows |
 
 Any other difference is not done. The fix sits outside your Scope: `CALL` of kind `scope`. 2 documents disagree, or no fix works: park.
 
 - A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: write `Later: <part> · <subtask>` under the table. The look of a part that you build is never `Later:`.
 - The PRD rules behaviour, rules, data, access and flows. The mockup rules the look, the layout, the text and the UX details.
-- A standard component is where the look starts, and no excuse for another look: set its colours, sizes, spacing and icons to those of the mockup. Do not build your own control to come closer.
+- A standard component is where the look starts, and no excuse for another look: set its colours, sizes, spacing and icons to those of the mockup. Do not build your own control to come closer. A change in the component itself is a new optional prop, with the look of today as its default: no other screen changes.
 - The mockup itself hides how to make a move, or does 2 things for 1 move: write `Fault: <what a user meets>` under the table. The developer reads it in the report of the run, and in the change as a bug found along the way.
 - A report to the developer names each `overruled` and each `limit` in the words of a user. Never call a pair the same when you can see a difference.
 
