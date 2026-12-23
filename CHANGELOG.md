@@ -12,6 +12,29 @@ release page.
 
 The 1.x history of the retired `afk` plugin is in `CHANGELOG.md` on the branch `v1`.
 
+## [2.2.0] - 2026-12-23
+
+### Added
+
+- The Ready rule: a repository can commit `.afkv2/ready.json` on its default branch, with the
+  CI jobs that must succeed on the head commit before an agent marks a change Ready. The rule
+  of the repository that takes the change counts, also when `origin` is a fork. A broken or
+  unreadable rule refuses. With no rule file, no job is required.
+- `/afkv2:create-change-request`: the ship steps propose each required job, start it after the
+  developer's yes, and stop after 3 failed runs. On GitHub the agent starts no job and gives
+  its link.
+- The forge port: the commands `job-view`, `job-start` and `change-draft`.
+
+### Changed
+
+- Core behaviors: before a push to a Ready change, the agent sets it back to Draft, then runs
+  the ship steps again. About 20 other lines are shorter.
+
+### Fixed
+
+- The ticket reader took each GitHub issue for a Jira ticket, so the skills saw no title, text
+  or comments.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added
