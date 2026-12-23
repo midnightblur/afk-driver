@@ -19,6 +19,7 @@ import forge_round_trip
 TIME_LIMIT = 1500
 INTERVAL = 15
 WORKFLOW = "tests"
+NO_BRANCH = "Reference does not exist"
 QUICK_CI = "[pytest]\naddopts = --collect-only\n"
 
 
@@ -56,7 +57,8 @@ def remove(repo, number, branch):
     try:
         gh("DELETE", f"repos/{repo}/git/refs/heads/{branch}")
     except (RuntimeError, subprocess.SubprocessError) as error:
-        left.append(f"branch {branch}: {error}")
+        if NO_BRANCH not in str(error):
+            left.append(f"branch {branch}: {error}")
     return left
 
 
@@ -67,8 +69,8 @@ def main():
     pushed = gh("GET", f"repos/{repo}/git/ref/heads/{base}")["object"]["sha"]
     assert pushed == start, f"push {base} first: the forge has {pushed}, not {start}"
     branch, number = f"tmp/forge-round-trip-{uuid.uuid4().hex[:8]}", None
-    gh("POST", f"repos/{repo}/git/refs", ref=f"refs/heads/{branch}", sha=start)
     try:
+        gh("POST", f"repos/{repo}/git/refs", ref=f"refs/heads/{branch}", sha=start)
         head = gh("PUT", f"repos/{repo}/contents/pytest.ini", message="test: throwaway commit of the forge round trip", branch=branch,
                   content=base64.b64encode(QUICK_CI.encode("utf-8")).decode("ascii"))["commit"]["sha"]
         number = str(gh("POST", f"repos/{repo}/pulls", title="Throwaway: forge round trip", head=branch, base=base, draft=True,
