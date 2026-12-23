@@ -415,6 +415,17 @@ def test_start_picks_the_named_frontend_and_answers_the_catalog_and_live_anchors
     expect(ran.answer["catalog_unchecked"], [], ran.given)
 
 
+def test_start_on_a_new_branch_anchors_on_the_app_that_another_branch_proved(repo):
+    record = repo / ".git" / "afkv2" / "live" / "feat%2Fearlier.json"
+    record.parent.mkdir(parents=True)
+    record.write_text(json.dumps({**LIVE, "proven_at": "2026-01-05", "proven_head": "a" * 40}), encoding="utf-8")
+    note("the branch feat/earlier proved a live block")
+    ran = run(repo, "start", "--ticket", TICKET)
+    expect(ran.code, 0, f"{ran.given} (answer {ran.answer!r})")
+    expect(ran.answer["anchor"], "live", ran.given)
+    expect((ran.answer["live"] or {}).get("address"), LIVE["address"], ran.given)
+
+
 CARDS = """# Design catalog — web
 
 ## Cards

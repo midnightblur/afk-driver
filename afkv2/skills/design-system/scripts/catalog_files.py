@@ -144,8 +144,9 @@ def cmd_start(argv):
     config, frontend, catalog_dir = _catalog(argv)
     readme = catalog_dir / README
     exists = readme.is_file()
+    live = config.get("live") or config.get("live_draft")  # a draft that does not start only leaves the cards unchecked
     return {"ok": True, "frontend": frontend, "catalog_dir": catalog_dir.as_posix(), "catalog_exists": exists,
-            "cards": cards_of(prototype_files._read(readme)) if exists else [], "live": config.get("live")}
+            "cards": cards_of(prototype_files._read(readme)) if exists else [], "live": live}
 
 
 def _card_problems(card, catalog_dir):
