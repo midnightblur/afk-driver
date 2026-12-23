@@ -17,7 +17,7 @@ How to build, compare and review a screen. The mockup is the settled prototype o
 
 ## Make the same moves on both
 
-Use the mockup first. List each move that a user can make there, then make it on the build, with the pointer and the keyboard. Stay in 1 session with no reload, and look at the whole screen after each move: some faults show only after an earlier move.
+Use the mockup first. List each move that a user can make there, then make it on the build. A move is a `click`, a `drag` or a key press of the browser driver. The code of a side, or an event that a script sends, is not a move: it hides the faults that only use shows. Stay in 1 session with no reload, and look at the whole screen after each move: some faults show only after an earlier move.
 
 | On | Moves |
 |----|-------|
@@ -70,5 +70,7 @@ Any other difference is not done. The fix sits outside your Scope: `CALL` of kin
 
 ## When the browser driver cannot make a move
 
-- The element list lacks the thing to drag: give it a `role` and an `aria-label` by script, take a new list, and drag it by its id. A script may name an element; it never acts for the user. A thing that only a script can find has no visible handle: question 3 is no.
+- A picture of a tab in the background can hang: bring the tab of a side to the front before you use it (`select_page` with `bringToFront`).
+- The element list lacks the thing to drag: give it a `role` and an `aria-label` by script, take a new list, and drag it by its id. A thing that only a script can find has no visible handle: question 3 is no.
+- `fill` with an empty text tells the page nothing: select the text and press Backspace.
 - A message shows for a few seconds: take the screenshot right after the move.
