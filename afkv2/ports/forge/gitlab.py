@@ -222,6 +222,15 @@ def change_ready(payload):
     return ok(id=change, draft=False)
 
 
+def change_draft(payload):
+    """GitLab does not take a `WIP:` title for a Draft, so its own flag comes before the title."""
+    def read(change):
+        data = _view(change, payload)
+        flag = data.get("draft")
+        return flag if isinstance(flag, bool) else _draft(data), _open_state(data)
+    return common.change_draft(payload, read, lambda change: shell.checked("glab", ["mr", "update", change, *_flag(payload), "--draft"]))
+
+
 def _note_url(change_url, ident):
     return f"{change_url}#note_{ident}" if change_url and ident else ""
 
@@ -373,13 +382,17 @@ def _own(item):
     return not (source and target and source != target)
 
 
-def change_list(payload):
+def _open_state(item):
     """A `locked` change is not final: it reads `opened`."""
+    return "opened" if item.get("state") == "locked" else item.get("state") or ""
+
+
+def change_list(payload):
     args = ["mr", "list", "--source-branch", common.branch(payload), "--all", "--per-page", str(common.PAGE), *_flag(payload),
             "-F", "json"]
     return common.change_list(shell.as_items(shell.json_answer("glab", args)), _own,
                               lambda item: {"id": str(item.get("iid") or ""), "url": item.get("web_url") or "",
-                                            "state": "opened" if item.get("state") == "locked" else item.get("state") or "",
+                                            "state": _open_state(item),
                                             "head_sha": item.get("sha") or "", "target": item.get("target_branch") or ""})
 
 
@@ -390,6 +403,69 @@ def ci_status(payload):
 
 def ci_wait(payload):
     return common.ci_wait(payload, lambda change: _ci_word(_view(change, payload)))
+
+
+_JOB_STATES = {"success": "success", "failed": "failed", "canceled": "canceled", "manual": "not-started", "skipped": "not-started"}
+
+
+def _job_runs(items):
+    return common.job_runs(items, lambda job: _JOB_STATES.get(job.get("status"), "running"), "web_url")
+
+
+def _pipeline_project(pipeline, payload):
+    """The pipeline of a change from a fork can run in the fork: only that project knows its jobs."""
+    return pipeline.get("project_id") or _project(payload)
+
+
+def _merge_commit_is_older(pipeline, items, head):
+    """GitLab can still name the pipeline of an older merge commit after a push: the head commit is then no parent of it."""
+    parents = [((item.get("commit") or {}).get("parent_ids") or []) for item in items if isinstance(item, dict)]
+    return bool(parents) and _runs_on_a_merge_commit(pipeline) and not any(head in found for found in parents)
+
+
+def _jobs(data, payload):
+    pipeline = _pipeline(data)
+    head = data.get("sha") or (data.get("diff_refs") or {}).get("head_sha")
+    if not head:
+        raise Refusal("bad-answer", "glab mr view named no head commit")
+    if not pipeline.get("id"):
+        return common.JobList(head, [], f"{data['web_url']}/pipelines" if data.get("web_url") else "")
+    url = pipeline.get("web_url") or ""
+    if _of_another_commit(pipeline, data):
+        return common.JobList(head, [], url, absent="running")
+    path = f"projects/{_pipeline_project(pipeline, payload)}/pipelines/{pipeline['id']}/jobs?per_page=100"
+    items = shell.as_items(shell.json_answer("glab", ["api", "--paginate", path]))
+    if _merge_commit_is_older(pipeline, items, head):
+        return common.JobList(head, [], url, absent="running")
+    return common.JobList(head, _job_runs(items), url)
+
+
+def job_view(payload):
+    return common.job_view(payload, lambda change: _jobs(_view(change, payload), payload))
+
+
+def _start(run, project):
+    """GitLab plays a job that never ran, and retries a finished one as a new job. A refusal gives the link of the job."""
+    action = "play" if run.state == "not-started" else "retry"
+    try:
+        answer = shell.json_answer("glab", ["api", "-X", "POST", f"projects/{project}/jobs/{run.id}/{action}"])
+        return _job_runs([answer])[0]
+    except Refusal as refusal:
+        raise Refusal(refusal.code, refusal.reason, url=run.url) from None
+
+
+def job_start(payload):
+    change, name = common.ref(payload), common.job_name(payload.get("job"))
+    data = _view(change, payload)
+    found = _jobs(data, payload)
+    run, entry = found.newest(name), found.entry(name)
+    if entry["state"] == "missing":
+        raise Refusal("not-found", f"the pipeline of the head commit has no job `{name}`", url=entry["url"])
+    answer = {"id": change, "head_sha": found.head_sha, "job": name}
+    if entry["state"] in ("running", "success"):
+        return ok(**answer, started=False, state=entry["state"], url=entry["url"])
+    new = _start(run, _pipeline_project(_pipeline(data), payload))
+    return ok(**answer, started=True, state=new.state, url=new.url or run.url)
 
 
 VERBS = {
@@ -405,4 +481,7 @@ VERBS = {
     "ci-status": ci_status,
     "ci-wait": ci_wait,
     "change-list": change_list,
+    "job-view": job_view,
+    "job-start": job_start,
+    "change-draft": change_draft,
 }

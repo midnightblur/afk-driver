@@ -48,10 +48,12 @@ def commit(cwd, name, text, message="change"):
 def repo(tmp_path, monkeypatch):
     """A real git repository as the working directory, with a remote that holds `main`."""
     remote, work = tmp_path / "remote.git", tmp_path / "work"
-    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote))
     work.mkdir()
     git(work, "init", "-q", "-b", "main")
     git(work, "remote", "add", "origin", str(remote))
+    for site in ("https://f.test", "https://github.com"):
+        git(work, "config", "--add", f"url.{remote.as_posix()}.insteadOf", f"{site}/acme/widget.git")
     commit(work, "a.txt", "one\n")
     git(work, "push", "-q", "origin", "main")
     git(work, "switch", "-qc", "feat/x")
@@ -285,12 +287,12 @@ def test_a_change_with_no_open_has_no_kept_parts(repo):
 # --- open: create or update, one change per branch
 
 
-VIEW = {"ok": True, "id": "7", "url": "https://f.test/7", "state": "opened", "draft": True, "head_sha": "abc"}
+VIEW = {"ok": True, "id": "7", "url": "https://f.test/acme/widget/pull/7", "state": "opened", "draft": True, "head_sha": "abc"}
 NOT_FOUND = {"ok": False, "error": {"code": "not-found", "reason": "no pull requests found"}}
 
 
 def test_open_creates_a_draft_with_the_people_when_the_branch_has_no_change(repo, forge, capsys):
-    forge.answers = {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/7", "draft": True}}
+    forge.answers = {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/acme/widget/pull/7", "draft": True}}
     code, answer = run(change_request, capsys, "open", **PARTS)
     assert code == 0 and answer["created"] is True and answer["draft"] is True and answer["id"] == "7"
     assert forge.verbs() == ["change-view", "change-create-draft", "change-view"]
@@ -311,7 +313,7 @@ def tracker(monkeypatch):
 
 
 def created():
-    return {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/7", "draft": True}}
+    return {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/acme/widget/pull/7", "draft": True}}
 
 
 def test_open_with_a_ticket_links_the_new_change_from_the_ticket(repo, forge, tracker, capsys):
@@ -319,7 +321,7 @@ def test_open_with_a_ticket_links_the_new_change_from_the_ticket(repo, forge, tr
     tracker.answers = {"link-put": {"ok": True, "link_id": "1", "url": "https://j.test/browse/PROJ-1", "posted": True}}
     code, answer = run(change_request, capsys, "open", **parts(ticket="PROJ-1"))
     assert code == 0 and answer["created"] is True
-    assert tracker.calls == [("link-put", {"key": "PROJ-1", "url": "https://f.test/7", "title": "Add the widget"})]
+    assert tracker.calls == [("link-put", {"key": "PROJ-1", "url": "https://f.test/acme/widget/pull/7", "title": "Add the widget"})]
     assert answer["ticket_link"] == {"key": "PROJ-1", "linked": True, "posted": True, "url": "https://j.test/browse/PROJ-1"}
 
 
@@ -1067,7 +1069,7 @@ def test_the_draft_flag_is_read_after_the_reviews(ship, capsys):
 
 
 def test_a_change_given_as_a_url_matches_the_review_of_its_number(ship, capsys):
-    code, answer = run(ci_watch, capsys, "mark-ready", id="https://f.test/7", plan=str(ship["plan"]))
+    code, answer = run(ci_watch, capsys, "mark-ready", id="https://f.test/acme/widget/pull/7", plan=str(ship["plan"]))
     assert code == 0 and answer["marked"] is True
 
 
@@ -1378,7 +1380,7 @@ def test_without_a_ticket_a_github_change_gets_the_comment_with_its_pictures(gat
 def test_without_a_ticket_another_forge_gets_the_comment_as_a_note_once(gated, capsys):
     preview = _preview(capsys, gated)
     gated["forge"].answers["note-list"] = {"ok": True, "notes": [], "count": 0}
-    gated["forge"].answers["change-comment"] = {"ok": True, "url": "https://f.test/7#note-1"}
+    gated["forge"].answers["change-comment"] = {"ok": True, "url": "https://f.test/acme/widget/pull/7#note-1"}
     assert _mark(capsys, gated, receipt=preview["receipt"])[0] == 0
     sent = [payload for verb, payload in gated["forge"].calls if verb == "change-comment"]
     assert sent == [{"id": "7", "text": preview["body"]}] and gated["tracker"].calls == []
@@ -1521,6 +1523,132 @@ def test_a_review_command_that_crashes_refuses_the_gate(ship, tmp_path, capsys, 
     assert "change-ready" not in ship["forge"].verbs()
 
 
+# --- the required jobs of the Ready rule
+
+
+def push_rule(repo, *names):
+    """Put the rule on the default branch of origin only: the branch of the change does not hold it."""
+    git(repo, "switch", "-q", "main")
+    (repo / ".afkv2").mkdir(exist_ok=True)
+    commit(repo, ".afkv2/ready.json", json.dumps({"jobs": list(names)}), "rule")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "switch", "-q", "feat/x")
+
+
+def jobs_at(head, **states):
+    jobs = [{"name": name.replace("_", "-"), "state": state, "url": f"https://f.test/{name}"} for name, state in states.items()]
+    return {"ok": True, "id": "7", "head_sha": head, "jobs": jobs, "count": len(jobs)}
+
+
+@pytest.fixture
+def ruled(gated, repo):
+    """A gated change whose repository requires the jobs `full-build` and `lint`; both succeeded on its head."""
+    push_rule(repo, "full-build", "lint")
+    gated["forge"].answers["job-view"] = jobs_at(gated["head"], full_build="success", lint="success")
+    return gated
+
+
+def test_with_no_rule_the_change_ships_with_no_job_and_no_job_read(gated, capsys):
+    assert _preview(capsys, gated, ticket="ABC-12")["jobs"] == []
+    code, answer = _mark(capsys, gated, ticket="ABC-12")
+    assert code == 0 and answer["marked"] is True and answer["jobs"] == []
+    assert "job-view" not in gated["forge"].verbs()
+
+
+def test_the_preview_answers_each_required_job_with_its_state_and_link(ruled, capsys):
+    ruled["forge"].answers["job-view"] = jobs_at("another-commit", full_build="not-started", lint="success")
+    assert _preview(capsys, ruled, ticket="ABC-12")["jobs"] == [
+        {"name": "full-build", "state": "not-started", "url": "https://f.test/full_build"},
+        {"name": "lint", "state": "success", "url": "https://f.test/lint"}]
+    assert ruled["forge"].calls[-1] == ("job-view", {"id": "7", "job": ["full-build", "lint"]})
+
+
+def test_the_required_jobs_are_checked_after_ci_and_before_the_comment(ruled, capsys, monkeypatch):
+    order = []
+
+    def then(name, answer):
+        return lambda _payload: order.append(name) or answer
+    receipt = _preview(capsys, ruled, ticket="ABC-12")["receipt"]
+    verify = gate_record.verify
+    monkeypatch.setattr(gate_record, "verify", lambda *a, **k: order.append("gate") or verify(*a, **k))
+    monkeypatch.setattr(ci_watch, "call_review", lambda _plan, _subtask: order.append("review") or SETTLED)
+    answers = ruled["forge"].answers
+    answers.update({"ci-status": then("ci", answers["ci-status"]), "job-view": then("jobs", answers["job-view"]),
+                    "change-ready": then("ready", answers["change-ready"])})
+    ruled["tracker"].answers["comment-put"] = then("comment", ruled["tracker"].answers["comment-put"])
+    code, answer = _mark(capsys, ruled, ticket="ABC-12", plan=str(ruled["plan"]), receipt=receipt)
+    assert code == 0 and order == ["gate", "review", "review", "ci", "jobs", "comment", "ready"]
+    assert [job["name"] for job in answer["jobs"]] == ["full-build", "lint"]
+
+
+def refused_job_mark(ruled, capsys):
+    code, answer = _mark(capsys, ruled, ticket="ABC-12")
+    assert code == 1 and ruled["tracker"].calls == [] and "change-ready" not in ruled["forge"].verbs()
+    return answer["error"]
+
+
+@pytest.mark.parametrize("state", ["failed", "canceled", "not-started", "running", "missing"])
+def test_ready_is_refused_unless_each_required_job_succeeded(ruled, capsys, state):
+    ruled["forge"].answers["job-view"] = jobs_at(ruled["head"], full_build="success", lint=state)
+    error = refused_job_mark(ruled, capsys)
+    assert error["code"] == "job-not-green" and f"lint: {state}" in error["reason"]
+    assert [(job["name"], job["state"], job["url"]) for job in error["jobs"]] == [
+        ("full-build", "success", "https://f.test/full_build"), ("lint", state, "https://f.test/lint")]
+
+
+def test_an_answer_without_a_required_job_refuses_job_not_green(ruled, capsys):
+    ruled["forge"].answers["job-view"] = jobs_at(ruled["head"], full_build="success")
+    error = refused_job_mark(ruled, capsys)
+    assert error["code"] == "job-not-green" and "lint" in error["reason"]
+
+
+def test_jobs_of_another_commit_refuse_head_differs(ruled, capsys):
+    ruled["forge"].answers["job-view"] = jobs_at("another-commit", full_build="failed", lint="success")
+    assert refused_job_mark(ruled, capsys)["code"] == "head-differs"
+
+
+@pytest.mark.parametrize("verb", ["mark-ready", "proof-preview"])
+def test_a_failed_job_read_keeps_the_code_of_the_port(ruled, capsys, verb):
+    receipt = _preview(capsys, ruled, ticket="ABC-12")["receipt"]
+    ruled["forge"].answers["job-view"] = {"ok": False, "error": {"code": "auth", "reason": "no login"}}
+    error = refused(ci_watch, capsys, verb, id="7", gate=str(ruled["gate"]), ticket="ABC-12", receipt=receipt)
+    assert error["code"] == "auth" and ruled["tracker"].calls == [] and "change-ready" not in ruled["forge"].verbs()
+
+
+@pytest.mark.parametrize("verb", ["mark-ready", "proof-preview"])
+@pytest.mark.parametrize("damage", ["broken", "dead-remote", "fork"])
+def test_a_rule_that_cannot_count_refuses_both_ship_commands(ruled, repo, capsys, verb, damage):
+    receipt = _preview(capsys, ruled, ticket="ABC-12")["receipt"]
+    if damage == "broken":
+        push_rule(repo)
+    elif damage == "dead-remote":
+        git(repo, "config", f"url.{(repo / 'no-such-remote').as_posix()}.insteadOf", "https://f.test/acme/widget.git")
+        git(repo, "config", "--remove-section", f"url.{(repo.parent / 'remote.git').as_posix()}")
+    else:
+        ruled["forge"].answers["change-view"] = {**ruled["forge"].answers["change-view"], "cross_fork": True}
+    error = refused(ci_watch, capsys, verb, id="7", gate=str(ruled["gate"]), ticket="ABC-12", receipt=receipt)
+    assert error["code"] == ("rule-broken" if damage == "broken" else "rule-unreadable")
+    assert ruled["tracker"].calls == [] and "change-ready" not in ruled["forge"].verbs()
+
+
+@pytest.mark.parametrize("target", ["main", "feat/shared"])
+def test_the_target_branch_plays_no_part_in_the_job_check(ruled, repo, capsys, target):
+    git(repo, "push", "-q", "origin", "main~1:refs/heads/feat/shared")
+    ruled["forge"].answers["change-view"] = {**ruled["forge"].answers["change-view"], "target": target}
+    ruled["forge"].answers["job-view"] = jobs_at(ruled["head"], full_build="failed", lint="success")
+    assert refused_job_mark(ruled, capsys)["code"] == "job-not-green"
+
+
+def test_a_plan_of_the_old_rules_ships_only_with_its_required_jobs(ship, repo, capsys):
+    push_rule(repo, "full-build")
+    head = git(repo, "rev-parse", "HEAD")
+    ship["forge"].answers["job-view"] = jobs_at(head, full_build="not-started")
+    error = refused(ci_watch, capsys, "mark-ready", id="7", plan=str(ship["plan"]))
+    assert error["code"] == "job-not-green" and "change-ready" not in ship["forge"].verbs()
+    ship["forge"].answers["job-view"] = jobs_at(head, full_build="success")
+    assert mark(ship, capsys)[1]["marked"] is True
+
+
 # --- no merge, and the same behaviour on both forges
 
 
@@ -1536,7 +1664,7 @@ def test_no_merge_command_and_no_forge_tool_is_reachable_from_the_scripts(script
     assert not re.search(r"""["'](gh|glab)["']""", source)
     named = set(re.findall(r"""(?:call_forge|forge_answer)\(\s*["']([a-z-]+)["']""", source))
     assert named and named <= {"change-view", "change-create-draft", "change-update-body", "change-ready", "ci-status", "ci-wait",
-                              "note-list", "change-comment"}
+                              "note-list", "change-comment", "job-view"}
 
 
 class Tools:
@@ -1553,9 +1681,9 @@ class Tools:
             return shell.Done(1, "", "no pull requests found" if self.kind == "github" else "no open merge request available")
         if self.kind == "github":
             rollup = [{"conclusion": {"success": "SUCCESS", "failed": "FAILURE", "running": ""}[self.ci], "status": "COMPLETED"}]
-            return shell.Done(0, json.dumps({"number": 7, "url": "https://f.test/7", "title": "t", "state": "OPEN", "isDraft": self.draft, "body": self.body,
+            return shell.Done(0, json.dumps({"number": 7, "url": "https://f.test/acme/widget/pull/7", "title": "t", "state": "OPEN", "isDraft": self.draft, "body": self.body,
                                              "headRefOid": self.head, "statusCheckRollup": rollup}), "")
-        return shell.Done(0, json.dumps({"iid": 7, "web_url": "https://f.test/7", "title": "t", "state": "opened", "draft": self.draft, "description": self.body,
+        return shell.Done(0, json.dumps({"iid": 7, "web_url": "https://f.test/acme/widget/pull/7", "title": "t", "state": "opened", "draft": self.draft, "description": self.body,
                                          "sha": self.head, "head_pipeline": {"status": self.ci, "web_url": "https://f.test/ci"}}), "")
 
     def _gitlab_api(self, args, stdin_text):

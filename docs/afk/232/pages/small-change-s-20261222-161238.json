@@ -1,0 +1,293 @@
+{
+  "schema": "afkv2.page/2",
+  "session": {
+    "step": "Small change",
+    "private": false,
+    "takeovers": [],
+    "id": "s-20261222-161238",
+    "skill": "small-change",
+    "feature": "232",
+    "ticket": "232",
+    "started": "2026-12-22T16:13:42Z",
+    "links": {
+      "issue": "https://github.com/midnightblur/afk-driver/issues/{id}",
+      "change": "https://github.com/midnightblur/afk-driver/pull/{id}",
+      "commit": "https://github.com/midnightblur/afk-driver/commit/{id}",
+      "titles": {
+        "JS-1": "succeeded · can go Ready · continues the Ready process",
+        "JS-2": "not started · stays Draft · proposes the job to the developer",
+        "JS-3": "running · stays Draft · waits for the result, and starts no second run",
+        "JS-4": "failed because of this change · stays Draft · fixes it, pushes, and starts the job again with no new yes",
+        "JS-5": "failed because of the target branch · stays Draft · merges the fix from the target branch; with no fix there, reports it and waits",
+        "JS-6": "failed or canceled with no code cause, such as a lost runner · stays Draft · reports it, and starts the job again only after a new yes",
+        "JS-7": "no such job, or it was renamed · stays Draft · reports the name that the rule holds",
+        "JS-8": "succeeded on an older commit only · stays Draft · treats it as JS-2",
+        "AC-001": "The default branch of a repository holds a Ready rule that names 1 or more CI jobs → every afkv2 agent in that repository applies it, with no step per user.",
+        "AC-002": "The branch of the change is older than the rule, or holds another version of it → the rule of the default branch applies.",
+        "AC-003": "The repository has no Ready rule → the change goes Ready on the other ship checks alone, and the agent proposes and starts no job.",
+        "AC-004": "The rule is broken or cannot be read → the change stays Draft, and the agent reports the reason. It never counts as no rule.",
+        "AC-005": "The rule applies to every change, whatever branch the change merges into.",
+        "AC-006": "The rule names something other than a CI job → it counts as a broken rule (AC-004).",
+        "AC-007": "Another ship check has not passed → the agent does not propose and does not start a required job.",
+        "AC-008": "Every other ship check passed and a required job has not run on the head commit → the agent proposes the job in the same stop as the developer's mark on the proof comment.",
+        "AC-009": "The developer has not said yes → the agent starts no required job, and the change stays Draft.",
+        "AC-010": "The developer said yes → the agent starts the job on the head commit and waits for its result with no further message from the developer.",
+        "AC-011": "A required job failed and the agent pushed a fix for it → the agent starts the job again with no new yes.",
+        "AC-012": "A required job failed 3 times on a change since the developer's yes → the agent starts no further run and reports the 3 failures. After the second failure it can still run once more.",
+        "AC-013": "A push has another reason than the failed job → the next run needs a new yes.",
+        "AC-014": "The yes is recorded for the change → a new session on the same change reads it and does not ask again for the same run.",
+        "AC-015": "The login of the agent has no right to start the job, or the forge is GitHub → the agent gives the developer the link of the job, waits for the result, and continues with no further message.",
+        "AC-016": "Every required job is in state JS-1 → the change goes Ready when the other ship checks still pass.",
+        "AC-017": "At least 1 required job is in a state from JS-2 to JS-8 → the change stays Draft, and the agent does what the row says.",
+        "AC-018": "The pipeline is green while a required job failed or never ran → the change stays Draft.",
+        "AC-019": "A required job succeeded on the head commit and the target branch moved after that → the result stays valid.",
+        "AC-020": "No agent marks a change Ready while a required job has not succeeded, on any request. The agent tells the developer to mark it Ready in the forge by hand.",
+        "AC-021": "An agent is about to push to a Ready change, in any repository, with or without a Ready rule → the agent sets the change to Draft before the push.",
+        "AC-022": "The change could not be set to Draft → the agent does not push, and reports the reason.",
+        "AC-023": "A change went back to Draft → it goes Ready again only through the whole Ready process, a push of 1 line or of documents only included.",
+        "AC-024": "The Ready change belongs to another person and the developer gave no yes → the agent sets no Draft and does not push.",
+        "AC-025": "A person pushed to a Ready change → the agent changes nothing on it, and reports it when it next reads the change.",
+        "WE-01": "frequent: the full build passes",
+        "WE-02": "edge: a review comment after Ready",
+        "WE-03": "risky: the target branch is already broken",
+        "WE-04": "edge: the agent's own fix fails twice",
+        "ADR-0001": "A Ready rule names CI jobs only",
+        "ADR-0002": "The rule comes from the default branch, with no exception"
+      }
+    },
+    "short_title": "GitHub issues read empty"
+  },
+  "maps": [],
+  "notes": [],
+  "rounds": [
+    {
+      "n": 1,
+      "state": "current",
+      "banner": {
+        "settled": [],
+        "unlocks": [
+          "The fix, after your go"
+        ],
+        "parked": [
+          "I drafted this alone: Codex has no usage left until January 10"
+        ]
+      },
+      "items": [
+        {
+          "id": "i-ticket",
+          "kind": "info",
+          "title": "What the ticket says",
+          "state": "open",
+          "body": {
+            "type": "text",
+            "id": "i-ticket-title",
+            "props": {
+              "text": "#232: afkv2: each repository can define what must pass before a change goes Ready"
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "i-ticket-description",
+                "props": {
+                  "text": "## Why\n\nSome repositories have an expensive CI job that is optional, so the pipeline is green even when that job failed or never ran. Today afkv2 checks only the pipeline status, so it can mark such a change Ready.\n\n## Requirements\n\n- A repository can commit its own Ready rule. afkv2 holds only the generic mechanism.\n- The agent does what the rule names once every other ship check has passed. The change stays Draft until that succeeds on the head commit.\n- The rule is read from the default branch, so older branches follow it too.\n- In every repository, the agent sets a Ready change back to Draft before it pushes again. The change then repeats the whole Ready process.\n- A repository with no rule ships as today, apart from the return to Draft.\n\n## Open question\n\nCan a rule name only CI jobs, or also commands and written steps?\n",
+                  "markdown": true
+                },
+                "fold": "The ticket text"
+              }
+            ]
+          }
+        },
+        {
+          "id": "b-why",
+          "kind": "info",
+          "state": "open",
+          "body": {
+            "type": "run-strip",
+            "id": "b-run",
+            "props": {
+              "current": [
+                {
+                  "label": "read the GitHub issue"
+                },
+                {
+                  "label": "the answer holds description_hash"
+                },
+                {
+                  "label": "taken for Jira",
+                  "tone": "removed"
+                },
+                {
+                  "label": "title, text and comments empty"
+                }
+              ],
+              "proposed": [
+                {
+                  "label": "read the GitHub issue",
+                  "tone": "kept"
+                },
+                {
+                  "label": "the answer holds no Jira fields object",
+                  "tone": "new"
+                },
+                {
+                  "label": "read as GitHub",
+                  "tone": "new"
+                },
+                {
+                  "label": "title, text and comments filled",
+                  "tone": "new"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "b-see",
+                "props": {
+                  "text": "1 wrong check sends the issue to the wrong reader.",
+                  "label": "What to see"
+                }
+              },
+              {
+                "type": "text",
+                "id": "b-cause",
+                "props": {
+                  "text": "read_ticket.py accepts 2 signs of Jira: a fields object, or description_hash. Commit 010fbd20 made the GitHub reader answer description_hash too. The tests stayed green, because their fake GitHub issue lacks that field.",
+                  "label": "Cause"
+                }
+              },
+              {
+                "type": "table",
+                "id": "b-probe",
+                "props": {
+                  "columns": [
+                    "Probe on issue 232",
+                    "Title",
+                    "Description"
+                  ],
+                  "rows": [
+                    [
+                      "As it is",
+                      "empty",
+                      "0 characters"
+                    ],
+                    [
+                      "The answer without description_hash",
+                      "correct",
+                      "837 characters"
+                    ],
+                    [
+                      "The check looks at the fields object only",
+                      "correct",
+                      "837 characters"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "id": "b-who",
+                "props": {
+                  "text": "grill-requirements and propose-solution both read tickets with this script.",
+                  "label": "Who is affected"
+                }
+              }
+            ]
+          },
+          "title": "A GitHub issue is mistaken for a Jira ticket, so every field reads empty"
+        },
+        {
+          "id": "b-fix",
+          "kind": "info",
+          "state": "open",
+          "body": {
+            "type": "diff",
+            "id": "b-diff",
+            "props": {
+              "path": "afkv2/skills/grill-requirements/scripts/read_ticket.py",
+              "text": "@@ -46,2 +46,2 @@\n def _is_jira(answer):\n-    return \"fields\" in answer or \"description_hash\" in answer\n+    return \"fields\" in answer\n"
+            },
+            "children": [
+              {
+                "type": "text",
+                "id": "b-safe",
+                "props": {
+                  "text": "The Jira reader always answers a fields object (ports/tracker/jira.py:404), so Jira tickets read as before.",
+                  "label": "Why it is safe"
+                }
+              }
+            ]
+          },
+          "title": "The fix: 1 condition removed"
+        },
+        {
+          "id": "b-tests",
+          "kind": "info",
+          "state": "open",
+          "body": {
+            "type": "table",
+            "id": "b-tt",
+            "props": {
+              "columns": [
+                "Test",
+                "Level"
+              ],
+              "rows": [
+                [
+                  "THE PROOF: the real read_ticket.py with the real GitHub reader, against a stub gh command. The file holds the title, the text and the comment. It fails today.",
+                  "api"
+                ],
+                [
+                  "The fake GitHub issue of the grill tests gets the fields that the real reader answers, so those tests catch this fault too",
+                  "integration"
+                ],
+                [
+                  "The existing Jira tests stay green",
+                  "integration"
+                ]
+              ]
+            }
+          },
+          "title": "The test plan: 1 proof and 1 corrected fake"
+        },
+        {
+          "id": "b-go",
+          "kind": "signoff",
+          "state": "settled_by_mark",
+          "body": {
+            "type": "text",
+            "id": "b-go-t",
+            "props": {
+              "text": "I write the 2 tests first, then change the 1 line. The fix goes on the branch of 232, as its own commits, because you asked for it here."
+            }
+          },
+          "title": "Go: fix this bug on this branch",
+          "settled": {
+            "by": "mark",
+            "round": 1,
+            "signal": "sign"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "received": "2026-12-22T16:14:25Z",
+          "raw": "[round R-1]\nb-go sign",
+          "signals": [
+            {
+              "target": "b-go",
+              "item": "b-go",
+              "mark": "sign",
+              "note": null,
+              "text": null,
+              "conflict": false,
+              "state": "settled_by_mark",
+              "reopened": false,
+              "stamp": "d632cda46065317c"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
