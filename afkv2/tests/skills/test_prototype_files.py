@@ -448,7 +448,7 @@ def test_settle_refuses_fidelity_catalog_on_a_catalog_with_an_unchecked_card(rep
     expect_refusal(ran, 1, "bad-prototype")
     expect_problem("fidelity catalog: the catalog has 1 unchecked card: cards/button.html", ran)
     write_catalog(repo, "checked")
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
 
 
@@ -465,6 +465,13 @@ def spec(repo):
 def prototype_row(repo):
     lines = (spec(repo) / "INDEX.md").read_text(encoding="utf-8").splitlines()
     return next(line for line in lines if line.startswith("| Prototype |"))
+
+
+def settle(repo):
+    """Settle after the commit of the prototype, as step 6 of the skill does it, with the date pinned."""
+    git(repo, "add", "-A", "docs")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "--allow-empty", "-m", "the prototype")
+    return run(repo, "settle", "--ticket", TICKET, pinned=True)
 
 
 def edit(path, old, new):
@@ -488,11 +495,23 @@ def test_settle_refuses_bad_prototype_for_a_story_with_no_coverage_row_then_sets
     expect(after.decode("utf-8"), before.decode("utf-8"), f"{ran.given}: INDEX.md unchanged")
     edit(spec(repo) / "PROTOTYPE.md", "| 3 | nav Orders → order → Cancel | gap |",
          "| 2 | nav Orders → status filter → Open | reachable |\n| 3 | nav Orders → order → Cancel | gap |")
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
     expect(ran.answer["index_state"], "chosen 2026-03-14", ran.given)
     expect(prototype_row(repo), PINNED_ROW, ran.given)
     expect(sorted(ran.answer["scanned"]), ["PROTOTYPE.md", "prototype/orders.html"], ran.given)
+
+
+def test_settle_refuses_a_prototype_that_the_last_commit_does_not_hold(repo):
+    ran = run(repo, "settle", "--ticket", TICKET)
+    expect_refusal(ran, 1, "not-committed")
+    expect(ran.answer["error"]["files"], ["docs/PROJ-7/PROTOTYPE.md", "docs/PROJ-7/prototype/orders.html"], ran.given)
+    expect(prototype_row(repo), FIXTURE_ROW, ran.given)
+    expect_ok(settle(repo))
+    edit(spec(repo) / "prototype" / "orders.html", "</body>", "<!-- the next round of notes -->\n</body>")
+    ran = run(repo, "settle", "--ticket", TICKET)
+    expect_refusal(ran, 1, "not-committed")
+    expect(ran.answer["error"]["files"], ["docs/PROJ-7/prototype/orders.html"], ran.given)
 
 
 def test_settle_refuses_a_coverage_row_for_a_story_the_prd_does_not_hold(repo):
@@ -537,7 +556,7 @@ def test_settle_takes_live_verified_with_named_screenshots_and_refuses_it_withou
     set_config(repo, frontends=[WEB], live=LIVE)
     edit(spec(repo) / "PROTOTYPE.md", "> Fidelity: source-only",
          "> Fidelity: live-verified · screenshots: shell.png, orders.png")
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
     expect(prototype_row(repo), PINNED_ROW, ran.given)
     edit(spec(repo) / "PROTOTYPE.md", " · screenshots: shell.png, orders.png", "")
@@ -549,13 +568,13 @@ def test_settle_takes_live_verified_with_named_screenshots_and_refuses_it_withou
 def test_settle_takes_live_verified_on_an_app_the_developer_named_with_no_live_block(repo):
     edit(spec(repo) / "PROTOTYPE.md", "> Fidelity: source-only",
          "> Fidelity: live-verified · screenshots: shell.png")
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
     expect(prototype_row(repo), PINNED_ROW, ran.given)
 
 
 def test_settle_takes_source_only_with_no_live_block(repo):
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
     expect(prototype_row(repo), PINNED_ROW, ran.given)
 
@@ -611,7 +630,7 @@ def test_settle_runs_the_mockup_checks_on_every_mockup_and_keeps_the_index(repo,
 
 def test_settle_takes_a_mockup_cell_with_a_hash_route(repo):
     edit(spec(repo) / "PROTOTYPE.md", "| prototype/orders.html |", "| prototype/orders.html#/orders |")
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
 
 
@@ -644,7 +663,7 @@ def test_settle_refuses_a_mockup_outside_the_mockup_folder(repo):
 def test_settle_keeps_a_retired_row_of_a_story_the_prd_dropped(repo):
     edit(spec(repo) / "PROTOTYPE.md", "| 2 | nav Orders → status filter → Open | reachable |",
          "| 2 | nav Orders → status filter → Open | reachable |\n| 3 | nav Orders → order → Cancel | retired |")
-    ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
+    ran = settle(repo)
     expect_ok(ran)
     expect(prototype_row(repo), PINNED_ROW, ran.given)
     expect_in("| 3 | nav Orders → order → Cancel | retired |",
@@ -654,7 +673,7 @@ def test_settle_keeps_a_retired_row_of_a_story_the_prd_dropped(repo):
 def test_settle_counts_only_top_level_stories(repo):
     edit(spec(repo) / "PRD.md", "so that I know what I bought.\n",
          "so that I know what I bought.\n   1. a note under story 1\n   7. another note\n")
-    ran = run(repo, "settle", "--ticket", TICKET)
+    ran = settle(repo)
     expect_ok(ran)
 
 
@@ -671,7 +690,7 @@ def test_settle_refuses_a_file_too_large_to_scan(repo):
 def test_settle_numbers_bullet_stories_by_their_position(repo):
     edit(spec(repo) / "PRD.md", "1. As a buyer, I want to see", "- As a buyer, I want to see")
     edit(spec(repo) / "PRD.md", "2. As a buyer, I want to filter", "* As a buyer, I want to filter")
-    ran = run(repo, "settle", "--ticket", TICKET)
+    ran = settle(repo)
     expect_ok(ran)
     edit(spec(repo) / "PROTOTYPE.md", "| 2 | nav Orders → status filter → Open | reachable |\n", "")
     ran = run(repo, "settle", "--ticket", TICKET)
@@ -698,7 +717,7 @@ def test_settle_lets_prototype_md_describe_the_calls_of_the_live_app(repo):
     edit(spec(repo) / "PROTOTYPE.md", "- The status filter sits above the list",
          "- The live app loads the rows with fetch() from the orders API; the mockup inlines them.\n"
          "- The status filter sits above the list")
-    ran = run(repo, "settle", "--ticket", TICKET)
+    ran = settle(repo)
     expect_ok(ran)
 
 
@@ -774,4 +793,4 @@ def test_settle_refuses_while_the_grill_is_live_or_holds_an_unread_note(repo, tm
     ran = run(repo, "settle", "--ticket", TICKET, pinned=True)
     expect_refusal(ran, 1, "notes-unread")
     _parallel("take-notes", "--ticket", TICKET)
-    expect_ok(run(repo, "settle", "--ticket", TICKET, pinned=True))
+    expect_ok(settle(repo))

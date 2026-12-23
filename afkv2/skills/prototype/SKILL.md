@@ -100,7 +100,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
    Also map the neighbours of each screen: the screens a story enters from, and the screens the new screen links to.
 
-3. **Draft.** Write 1 mockup file with every screen into `mockup_dir`, by [MOCKUP.md](MOCKUP.md) and by "Bound to the PRD", with made-up data only: copy the look of the app, and never copy a record from a screenshot, the live screen or its database. A mockup of an earlier run is already in `mockup_dir`: keep it and its edits, and change it instead of a new draft. It has 1 file per screen: merge the screens and their edits into 1 file, and delete the other files. The direction is unclear: give 2 to 3 variants in the file. Run `check` on the mockup, and fix each line it names. Done when `check` answers ok.
+3. **Draft.** Write 1 mockup file with every screen into `mockup_dir`, by [MOCKUP.md](MOCKUP.md) and by "Bound to the PRD", with made-up data only: copy the look of the app, and never copy a record from a screenshot, the live screen or its database. Only this file is the mockup: a version that you build from parts elsewhere goes into it before you show it. A mockup of an earlier run is already in `mockup_dir`: keep it and its edits, and change it instead of a new draft. It has 1 file per screen: merge the screens and their edits into 1 file, and delete the other files. The direction is unclear: give 2 to 3 variants in the file. Run `check` on the mockup, and fix each line it names. Done when `check` answers ok.
 
 4. **Take the notes.** By "Notes loop".
 
@@ -113,7 +113,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    4. **Data-shape walk.** For each element that shows data, find the record of each shape by MOCKUP.md "Data shapes" and look at it on its screen. Add a missing record to the made-up data, and fix each cut value, overflow or broken layout.
    5. **Fidelity pass.** With the app running, put each mockup side by side with the live screenshots, and fix each difference in the shell, the spacing, the type and the components. Record what you compared and each difference left. With no app running, mark the fidelity by the anchor: `catalog` when `catalog_unchecked` is empty, else `source-only`.
    6. Write `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). The fidelity mark comes from the anchor and the fidelity pass.
-   7. Run `settle`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
+   7. Commit the mockup and `PROTOTYPE.md`, run `settle`, then commit `INDEX.md`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
 
 7. **Close the run.** At the end of each run, also after a stop or a refusal:
    1. Run `end` when lavish shows a mockup.
@@ -161,7 +161,7 @@ In parallel mode, a grill of the same ticket is live: a note that contradicts a 
 
 Show the mockup in lavish only when the developer did not ask for chat only. Else, or when `show` refuses, take the notes in chat. lavish shows the entry screen; the developer clicks through to the others, all in the 1 file.
 
-Each note names its element by the `selector`, the `tag` and the `text` that lavish pins on it; a note in chat names it in words. Give each note an edit of the mockup or a reply, never neither. Run `check` after each edit. Repeat the loop until the developer settles a direction or stops.
+Each note names its element by the `selector`, the `tag` and the `text` that lavish pins on it; a note in chat names it in words. Give each note an edit of the mockup or a reply, never neither. Run `check` after each edit, and commit the mockup after each round of notes: the later steps read the commit. Repeat the loop until the developer settles a direction or stops.
 
 ### In lavish
 

@@ -906,6 +906,7 @@ def test_a_citation_that_does_not_resolve_is_refused(world, old, new, code):
 def test_a_mockup_design_ref_resolves_to_a_file_of_the_spec_folder(world):
     (world.spec / "prototype").mkdir(exist_ok=True)
     (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
+    commit_all(world.repo, "the mockup")
 
     def edit(text):
         return text.replace("the one module\n", "the one module\n- Mockup: prototype/mockup.html#/list — the list screen\n", 1)
@@ -954,6 +955,10 @@ def with_prototype(world):
     (world.spec / "prototype").mkdir(exist_ok=True)
     (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
     (world.spec / "PROTOTYPE.md").write_text(PROTOTYPE, "utf-8")
+    commit_all(world.repo, "the settled mockup")
+
+
+SCREENS = ["prototype/mockup.html#/list", "prototype/mockup.html#/dialog"]
 
 
 def mockup_plan(world, refs):
@@ -999,6 +1004,47 @@ def test_an_excerpt_cites_a_decision_line_of_prototype_md_by_its_words(world):
     assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
     path.write_text(path.read_text("utf-8").replace("loses focus\")", "is typed in\")", 1), "utf-8")
     assert "C-UNRESOLVED" in codes_of(world.run("citations", expect=1, plan=plan, spec_dir=world.spec))
+
+
+@pytest.mark.parametrize("quote, resolves", [
+    ("The list shows the newest export first, with its day in bold.", True),
+    ("- The list shows the newest export\n> first, with its day in bold.", True),
+    ('"The list shows the newest export first"', True),
+    ("The list shows the newest export first, with its day in italics.", False),
+    ("The list shows the newest export first.\n> A click on a row opens its menu.", False),
+    ("", False),
+])
+def test_the_whole_text_of_a_prototype_excerpt_is_in_the_decisions_section(world, quote, resolves):
+    with_prototype(world)
+    _, plan, path = mockup_plan(world, SCREENS)
+    excerpt = f'> (PROTOTYPE "The list shows the newest export") {quote}\n\n> a note of its own\n'
+    path.write_text(path.read_text("utf-8").replace("## Context excerpts\n", "## Context excerpts\n" + excerpt, 1), "utf-8")
+    answer = world.run("citations", expect=0 if resolves else 1, plan=plan, spec_dir=world.spec)
+    assert resolves or [item["code"] for item in failures_of(answer)] == ["C-UNRESOLVED"]
+
+
+def test_a_mockup_that_the_last_commit_does_not_hold_is_refused(world):
+    """The contracts quote what the builder checks out: a mockup that is new, changed or ignored by git is not there."""
+    record, mockup = "specs/PROJ-1/PROTOTYPE.md", "specs/PROJ-1/prototype/mockup.html"
+
+    def uncommitted():
+        answer = world.run("citations", expect=1, plan=plan, spec_dir=world.spec)
+        failures = failures_of(answer)
+        assert {item["code"] for item in failures} == {"C-UNCOMMITTED"}, failures
+        return [item["where"] for item in failures]
+    with_prototype(world)
+    _, plan, _ = mockup_plan(world, SCREENS)
+    (world.repo / mockup).write_text("<html>round 2</html>", "utf-8")
+    assert uncommitted() == [mockup]
+    (world.repo / record).write_text(PROTOTYPE.replace("bold", "bold and blue"), "utf-8")
+    assert uncommitted() == [record, mockup]
+    git(world.repo, "rm", "-q", "--cached", mockup)
+    (world.repo / ".gitignore").write_text("*.html\n", "utf-8")
+    commit_all(world.repo, "the record, without the mockup that git ignores")
+    assert uncommitted() == [mockup]
+    git(world.repo, "add", "-f", mockup)
+    git(world.repo, "commit", "-q", "-m", "the mockup")
+    assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
 
 
 def test_a_contract_with_no_sdd_citation_is_refused(world):

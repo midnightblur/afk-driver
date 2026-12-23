@@ -7,7 +7,7 @@
   with no element that shows the key of the reviewer-note style; `unreadable` for a file it cannot read.
 `prototype_files.py settle --ticket KEY`: checks PROTOTYPE.md against PROTOTYPE-FORMAT.md, checks and scans every
   file of the prototype, then sets the INDEX.md Prototype row. Refuses `bad-prototype`, `network-call`,
-  `afkv2-runtime`, `page-leave`, `no-note-key`, `secrets`; INDEX.md stays as it is on each refusal.
+  `afkv2-runtime`, `page-leave`, `no-note-key`, `secrets`, `not-committed`; INDEX.md stays as it is on each refusal.
 
 Each answer is one JSON object; exit 0 ok, 1 refused, 2 unreadable input.
 """
@@ -393,6 +393,10 @@ def cmd_settle(argv):
     if hits:
         where = ", ".join(f"{hit['file']}:{hit['line']} ({hit['shape']})" for hit in hits)
         raise Refusal("secrets", f"a secret shape at {where}: a prototype holds made-up data only", hits=hits)
+    uncommitted = prd_files.uncommitted_prototype(spec_dir)
+    if uncommitted:
+        raise Refusal("not-committed", f"the last commit does not hold {', '.join(uncommitted)} as on disk, and the later "
+                                       "steps read the commit: commit the newest mockup and its PROTOTYPE.md first", files=uncommitted)
     state = f"chosen {date.today().isoformat()}"
     prd_files.set_row(index, INDEX_ROW, FILE_NAME, state)
     return {"ok": True, "scanned": [name for _, name in files], "index_state": state}
