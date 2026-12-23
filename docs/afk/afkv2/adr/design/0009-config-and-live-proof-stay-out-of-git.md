@@ -12,9 +12,9 @@
 ## Decision
 
 1. **Ignore rule.** Setup adds the line `/.afkv2/config.json` to `.git/info/exclude` when no rule covers the file. The git manual gives this file for "auxiliary files that live inside the repository but are specific to one user's workflow" (gitignore, "Description"). The line names the file and not the folder, because a repository may commit another file of `.afkv2/`.
-2. **Settings.** 1 file, in the main checkout. A linked worktree with no file of its own reads and writes that one. A worktree that has the file keeps it.
-3. **Live proof.** 1 file per branch, `<common git folder>/afkv2/live/<branch>.json`. `live_build.py prove` writes it, and the config reader answers it as `live`. A branch with no proof reads the `live` block of an older config, else none.
-4. **New branch.** The newest proof of another branch is a draft for propose-verification, with no proof fields. No gate starts it.
+2. **Settings.** 1 file, in the main checkout. A linked worktree with no file of its own reads and writes that one. A worktree that has the file keeps it. A linked worktree of a submodule or of a bare repository `x.git` finds no main checkout, so it needs its own file.
+3. **Live proof.** 1 file per branch, `<common git folder>/afkv2/live/<branch>.json`. `live_build.py prove` writes it, and the config reader answers it as `live`. A branch with no proof reads the `live` block of the config in its own checkout, which an older version committed there. Nothing deletes a proof file: the newest one is the draft of the next branch.
+4. **New branch.** The block proven last on another branch is a draft, `live_draft`, with no proof fields. No gate starts it: propose-verification and the small lane prove it on the new branch first. prototype and design-system do start it, because they only copy the look of the app, and go on without it when the start fails.
 5. **Plan check.** `> App: config` needs the line `config · proven at <commit>` of VERIFICATION.md, which is committed anyway.
 6. **A tracked file.** Setup reports it with the commands that untrack it, and runs none of them.
 
@@ -48,5 +48,6 @@ The reader takes the branch from the `HEAD` file and starts no process. In a rep
 ## Consequences
 
 - **Positive** — nothing to commit or to take out of a change; parallel features keep separate proofs; a worktree that is removed and made again keeps its proof.
-- **Negative** — a second clone runs `/afkv2:setup` and proves the live build once itself. A pull of the untrack commit deletes the file in the other checkouts; the report gives the command that brings it back. A switch of the main checkout to a branch that still tracks the file overwrites it with no question, and the switch back deletes it (git's default for an ignored file; tried on git 2.53): setup then writes it again.
+- **Negative** — a second clone runs `/afkv2:setup` and proves the live build once itself. Setup asks for the spec folder and the ownership only, so the other settings need a copy of the file. A pull of the untrack commit deletes the file in the other checkouts; the report gives the command that brings it back, also in a new clone. A switch of the main checkout to a branch that still tracks the file replaces the settings with no question, and the switch back deletes them (git's default for an ignored file; tried on git 2.53). `frontends` is 1 list for all branches, so it can name a folder that a branch does not have.
+- **Changed sources** — the `live` block of #185 design ADR-0007 and of #207 AN-2, AC-004 and AC-005 is no key of the config any more.
 - **Follow-ups** — none.

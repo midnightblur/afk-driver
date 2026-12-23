@@ -41,14 +41,14 @@ An agent declared a change done that it never ran through its real entry point, 
 
 ## §2 L1 — System Topology
 
-Inherited: skills plus Python scripts in a local worktree of the developer's machine. New runtime parts: the browser driver, the judge as 1 headless call of the other provider, the live build of the repository config, and 1 proof comment on the ticket per ship.
+Inherited: skills plus Python scripts in a local worktree of the developer's machine. New runtime parts: the browser driver, the judge as 1 headless call of the other provider, the live build proven on the branch, and 1 proof comment on the ticket per ship.
 
 ```mermaid
 flowchart LR
   subgraph machine[developer machine]
     agent[Claude or Codex session]
     mcp[Chrome DevTools MCP, stdio]
-    app[live build from the config]
+    app[live build of the branch]
     judge[other provider CLI, 1 headless call]
   end
   subgraph remote[remote]
@@ -69,7 +69,7 @@ flowchart LR
 |---|----------|-----|-----------|
 | L1-1 | Chrome DevTools MCP, global npm install at an exact pin, started by each harness from its MCP entry | requirement ADR-0004; same install path as the diagram renderer; no executable in a temp folder (AC-044) | npx at start: unpacks into the npm cache on each cold start |
 | L1-2 | The judge and the grill's devil pass: 1 headless call of the other provider's CLI, read-only, verdict on stdout (design ADR-0001) | AC-015, AC-019; works hands-off and outside herdr | a herdr pane, as the proposers use |
-| L1-3 | High-level tests run on the developer's machine at the end gate, against the live build of the config | requirement ADR-0001; the forge gives 1 overall CI status (fork f-ci, design ADR-0004) | a CI job with an app in CI for every served repository |
+| L1-3 | High-level tests run on the developer's machine at the end gate, against the live build proven on the branch | requirement ADR-0001; the forge gives 1 overall CI status (fork f-ci, design ADR-0004) | a CI job with an app in CI for every served repository |
 | L1-4 | The live build is a `live` block, 1 per branch in the git folder, proven before plan approval (design ADR-0007, amended 2026-12-22) | the developer's round 3 note; today the app line is free text no step proves | a start line per plan |
 | L1-5 | The proof comment goes to the ticket through the tracker port (design ADR-0005) | the developer's round 3 note: the ticket is the source of truth | a link to the run branch, which is local and deleted by gc |
 
@@ -348,10 +348,12 @@ Domain events: none.
 
 ```mermaid
 flowchart TD
-  A{live block of the branch?} -- no --> B[draft from another branch, else the agent proposes start, address, stop]
-  B --> C[1 page round with the developer]
-  C --> D[prove: start, wait for an answer, stop]
-  A -- yes --> D
+  A{live block of the branch?} -- yes --> D[prove: start, wait for an answer, stop]
+  A -- no --> B{block proven on another branch?}
+  B -- yes --> D
+  B -- no --> P[the agent proposes start, address, stop]
+  P --> C[1 page round with the developer]
+  C --> D
   D -- green --> E[write proven_at, proven_head]
   D -- red --> C
   E --> F[plan approval can go on]
