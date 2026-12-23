@@ -268,7 +268,15 @@ def before(payload):
         raise Refusal("not-red", "the test passes before the fix: it proves nothing about the bug", output=_tail(log))
     lane["before"] = {"command": command, "exit": code, "head": _git(repo, "rev-parse", "HEAD"), "log": str(log), "at": _now()}
     _save_lane(repo, lane)
-    return ok(exit=code, log=str(log), output=_tail(log))
+    return ok(exit=code, log=str(log), output=_tail(log), notice=_no_app(repo))
+
+
+def _no_app(repo):
+    """Why a failed test proves nothing when it needs the app: the lane started none, because only another branch has a
+    proven live build. None in any other case."""
+    draft = afkv2_config.read_config(repo, with_frontends=False).get("live_draft")
+    return draft and ("no app was started: no live build is proven on this branch. When the test needs the app, run live-prove, "
+                      f"then this verb again. The block proven last on another branch: {json.dumps(draft)}")
 
 
 @contextmanager
@@ -363,19 +371,21 @@ def gate(payload, judge=None):
             before_log = Path(lane["before"]["log"]) if lane.get("before") else None
             with _live(repo) as waiting:
                 runs = [] if waiting else _run_row(command, repo, folder, before_log)
+            if runs and runs[-1]["exit"] != 0:
+                waiting = _no_app(repo)
             row = {"row": ROW, "behavior": behavior, "level": level, "ran": command, "runs": runs, "waiting": waiting}
             written = gate_record.write_run(path, lane="small", head=head, verification=lane_dir / TEST_PLAN,
                                             rows=[row], go=go)
         record = gate_record.read(path)
     except afkv2_config.Refusal as error:
         raise Refusal(error.code, error.reason) from None
-    result = record["rows"][0]["result"]
+    result, waiting = record["rows"][0]["result"], record["rows"][0]["waiting"]
     problem = None
     if result == "pass" and record["rows"][0]["verdict"] is None:
         problem = _judge(record, payload, repo, path, session, judge)
         record = gate_record.read(path)
     verdict = record["rows"][0]["verdict"]
-    return ok(path=str(path), written=written["written"], result=result, judge=problem,
+    return ok(path=str(path), written=written["written"], result=result, waiting=waiting, judge=problem,
               verdict=verdict["result"] if verdict else None)
 
 
