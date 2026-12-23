@@ -14,6 +14,7 @@ PLUGIN = Path(__file__).resolve().parents[2]
 PRODUCERS = ["use-lavish/scripts/round_document.py", "propose-solution/scripts/design_round.py"]
 TIPS = {"terms": [{"term": "batch", "definition": "A group of records."}],
         "ids": [{"id": "t-export", "title": "Export the selected records."}]}
+CONFIG = {"spec_folder": "docs", "forge": "github", "tracker": {"kind": "github-issues", "repo": "o/r"}}  # gives the session its links
 
 
 def run_build(tmp_path, producer, content, replace=False):
@@ -21,10 +22,12 @@ def run_build(tmp_path, producer, content, replace=False):
     if producer.startswith("propose-solution/"):
         content = living_design(tmp_path / "page.json", content, replace)
     source.write_text(json.dumps(content), "utf-8")
+    (tmp_path / ".afkv2").mkdir(exist_ok=True)
+    (tmp_path / ".afkv2" / "config.json").write_text(json.dumps(CONFIG), "utf-8")
     args = [sys.executable, str(PLUGIN / "skills" / producer), "build",
             "--doc", str(tmp_path / "page.json"), "--session", "s-test", "--ticket", "1",
             "--round-input", str(source)]
-    result = subprocess.run(args + (["--replace"] if replace else []), capture_output=True, text=True)
+    result = subprocess.run(args + (["--replace"] if replace else []), capture_output=True, text=True, cwd=tmp_path)
     return result.returncode, json.loads(result.stdout)
 
 

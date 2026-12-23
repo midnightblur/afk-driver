@@ -204,8 +204,10 @@ class World:
 
 
 @pytest.fixture(autouse=True)
-def gitlab_project(monkeypatch):
+def allowed_projects(tmp_path, monkeypatch):
+    """The 1 project the script may write to on each forge."""
     monkeypatch.setattr(live, "GITLAB_PROJECT_SHA256", hashlib.sha256(GITLAB_PROJECT.encode()).hexdigest())
+    plugin_config(tmp_path, monkeypatch, {"kind": "github-issues", "repo": "midnightblur/afk-driver"})
 
 
 def round_trip(world, stamp="20261104-120000-abcdef"):
@@ -435,7 +437,7 @@ def test_the_refusal_of_another_project_shows_no_secret_of_its_address(tmp_path)
 
 def plugin_config(tmp_path, monkeypatch, tracker):
     repo = tmp_path / "plugin"
-    (repo / ".afkv2").mkdir(parents=True)
+    (repo / ".afkv2").mkdir(parents=True, exist_ok=True)
     config = {"spec_folder": "docs/specs", "tracker": tracker, "forge": "github"}
     (repo / ".afkv2" / "config.json").write_text(json.dumps(config), encoding="utf-8")
     monkeypatch.setattr(live, "PLUGIN_REPOSITORY", repo)
