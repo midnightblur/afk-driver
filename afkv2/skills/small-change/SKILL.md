@@ -15,7 +15,7 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 <python> "<this skill's folder>/scripts/small_lane.py" <verb>
 ```
 
-`live-prove` starts the app with a live block, waits for its answer and stops it. It keeps the block as the proof of this branch in the git folder: commit nothing.
+`live-prove` starts the app with a live block, waits for its answer and stops it. It keeps the block as the proof of this branch in the git folder: commit nothing. Write a `'` inside the JSON as `\u0027`, or the shell changes the block.
 
 ```sh step=live-prove
 <python> "<this skill's folder>/../../scripts/live_build.py" prove --live '<block JSON>'

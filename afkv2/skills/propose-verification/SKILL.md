@@ -105,7 +105,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/../../scripts/live_build.py" prove --live '<block JSON>'
    ```
 
-   A green `live-prove` keeps the block for this branch in the git folder of the repository, outside every checkout: commit nothing. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
+   Write a `'` inside the JSON as `\u0027`, or the shell changes the block. A green `live-prove` keeps the block for this branch in the git folder of the repository, outside every checkout: commit nothing. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
 
 6. **Build and show the round.** Done when `present` answers ok.
 
