@@ -45,7 +45,7 @@ Take a pair of each state that the moves reach: 1 picture of each side. States a
 2. Open both pictures and look at them: a picture that you only saved shows you nothing. Go from the top to the bottom, part by part, and name what each side shows: layout, order, spacing, size, colour, icon, badge, text, state. Take a small part alone, by its `uid`.
 3. Fix each difference, and take the pair again.
 
-Repeat until a whole pass shows only the differences that the record names. Between 2 whole passes, take only the pairs that show what you fixed. With many states, make each pass after the first 1 command: a script in scratch, on the end-to-end tool that the repository already has, makes the moves with a real pointer and real keys, takes both pictures of each state, and prints each measure that differs. Install nothing for it. Open and look at each pair all the same.
+Repeat until a whole pass shows only the differences that the record names. Between 2 whole passes, take only the pairs that show what you fixed. Make the first pass with the browser driver: a script shows only what you thought of. With many states, make each later pass 1 command: a script in scratch makes the moves with a real pointer and real keys, takes both pictures of each state, and prints each measure that differs. It runs on the end-to-end tool of the repository, or on a browser tool that this machine already has: install nothing. Open and look at each pair all the same.
 
 ## Close each difference
 
@@ -61,7 +61,7 @@ Any other difference is not done. A fix sits outside your Scope: finish the pass
 - A subtask compares what the `Mockup:` line of its contract says that it builds. A difference in a part that a later subtask of the plan builds gets no row: write `Later: <part> · <subtask>` under the table. The look of a part that you build is never `Later:`.
 - The PRD rules behaviour, rules, data, access and flows. The mockup rules the look, the layout, the text and the UX details, unless a line of the PRD, the SDD or an ADR names another.
 - A standard component is where the look starts, and no excuse for another look: set its colours, sizes, spacing and icons to those of the mockup. Do not build your own control to come closer. A change in the component itself is a new optional prop, with the look of today as its default: no other screen changes.
-- The mockup itself hides how to make a move, or does 2 things for 1 move: write `Fault: <what a user meets>` under the table. The developer reads it in the report of the run, and in the change as a bug found along the way.
+- The mockup itself hides how to make a move, or does 2 things for 1 move: write `Fault: <what a user meets>` under the table. The developer reads it in the report of the run, and in the change as a bug found along the way: send no `CALL` for it.
 - A report to the developer names each `overruled` and each `limit` in the words of a user. Never call a pair the same when you can see a difference.
 
 ## The record

@@ -57,8 +57,7 @@ def test_no_step_leaves_the_look_to_a_later_one():
 
 
 def test_a_script_for_the_later_passes_brings_no_new_program():
-    assert "the end-to-end tool that the repository already has" in text_of(GUIDE)
-    assert "Install nothing for it" in text_of(GUIDE)
+    assert "a browser tool that this machine already has: install nothing" in text_of(GUIDE)
 
 
 def test_only_the_card_of_the_developer_excuses_the_comparison():
