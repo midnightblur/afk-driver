@@ -49,9 +49,10 @@ class Refusal(Exception):
 
 def read_config(start: str | os.PathLike | None = None, *, with_live: bool = True, with_frontends: bool = True) -> dict:
     """Resolve the `.afkv2` values for the checkout that holds `start` (default: cwd). Each path is inside that checkout,
-    also when `config_file` is the file of the main checkout. `live` is the block proven on this branch, else the one in the config.
+    also when `config_file` is the file of the main checkout. `live` is the block proven on this branch. With none,
+    `live_draft` is the block proven last on another branch, without its proof: a start to try, not a proven build.
 
-    `with_live=False` skips the stored `live` block, so a caller can replace a bad one.
+    `with_live=False` skips both, so a caller can replace a bad block.
     `with_frontends=False` skips the `frontends` list, so a caller that never reads it is not refused by a bad one."""
     try:
         config_file, repo_root = _find_config(Path(start or os.getcwd()).resolve())
@@ -68,9 +69,8 @@ def read_config(start: str | os.PathLike | None = None, *, with_live: bool = Tru
         }
         if with_frontends:
             answer["frontends"] = _check_frontends(raw.get("frontends"))
-        live = _live(raw, repo_root) if with_live else None
-        if live is not None:
-            answer["live"] = live_block(live)
+        if with_live:
+            answer |= _live(raw.get("live"), repo_root, own=config_file.is_relative_to(repo_root))
         return answer
     except Refusal as refusal:
         return {"ok": False, "error": {"code": refusal.code, "reason": refusal.reason}}
@@ -96,8 +96,8 @@ def config_path(top: Path) -> Path:
 
 
 def main_checkout(start: Path) -> Path | None:
-    """The main checkout of the linked worktree that holds `start`. None for any other folder, and for a worktree of a
-    bare repository."""
+    """The main checkout of the linked worktree that holds `start`: the folder of the shared `.git`. None for any other
+    folder, and when the shared git folder has another name, as in a submodule or a bare repository."""
     own, shared = _git_folders(start)
     return shared.parent if shared != own and shared.name == ".git" else None
 
@@ -109,21 +109,22 @@ def live_record(start: Path) -> Path | None:
     return shared / DATA_FOLDER_NAME / LIVE_FOLDER / f"{quote(branch, safe='')}.json" if branch else None
 
 
-def live_draft(start: Path) -> dict | None:
-    """The live block proven last on any branch, without its proof: a start to try, not a proven build."""
-    records = (_git_folders(start)[1] / DATA_FOLDER_NAME / LIVE_FOLDER).glob("*.json")
-    for record in sorted(records, key=lambda path: path.stat().st_mtime, reverse=True):
-        try:
-            block = live_block(_load(record))
-        except Refusal:
-            continue
-        return {name: value for name, value in block.items() if name not in PROOF_FIELDS}
-    return None
-
-
-def _live(raw: dict, repo_root: Path) -> object:
+def _live(old_block: object, repo_root: Path, own: bool) -> dict:
+    """The `live` or `live_draft` of `read_config`. `old_block` is the one that an older version kept in the config: a
+    proof of this branch only when the file is the checkout's `own`."""
     record = live_record(repo_root)
-    return _load(record) if record is not None and record.is_file() else raw.get("live")
+    if record is not None and record.is_file():
+        return {"live": live_block(_load(record))}
+    if own and old_block is not None:
+        return {"live": live_block(old_block)}
+    records = (_git_folders(repo_root)[1] / DATA_FOLDER_NAME / LIVE_FOLDER).glob("*.json")
+    for other in [*sorted(records, key=lambda path: path.stat().st_mtime, reverse=True), None]:
+        try:
+            block = live_block(_load(other) if other else old_block)
+        except Refusal:  # a bad block of another branch never stops this one
+            continue
+        return {"live_draft": {name: value for name, value in block.items() if name not in PROOF_FIELDS}}
+    return {}
 
 
 def _git_folders(start: Path) -> tuple[Path, Path]:

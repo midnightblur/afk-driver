@@ -128,9 +128,10 @@ def _config(repo_root):
 def live_state(repo_root, target=None):
     """{block, proven_here, draft}: the branch has a live block, and its proof ran at a commit of this feature. With no
     block, `draft` is the one proven last on another branch, or None."""
-    live = _config(repo_root).get("live")
+    config = _config(repo_root)
+    live = config.get("live")
     if live is None:
-        return {"block": False, "proven_here": False, "draft": afkv2_config.live_draft(Path(repo_root))}
+        return {"block": False, "proven_here": False, "draft": config.get("live_draft")}
     head = live["proven_head"]
     full = _git(repo_root, "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}") if head else None
     return {"block": True, "draft": None,

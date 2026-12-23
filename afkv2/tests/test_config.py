@@ -333,24 +333,43 @@ def test_the_block_proven_on_this_branch_comes_before_the_one_in_the_config(tmp_
     repo = make_repo(tmp_path, {**FULL, "live": old})
     a = link_worktree(repo / ".git", tmp_path / "trees" / "a", "feat/a")
     b = link_worktree(repo / ".git", tmp_path / "trees" / "b", "feat/b")
+    assert afkv2_config.read_config(repo)["live"] == old
     kept = keep_live(repo, "feat%2Fa", LIVE)
     assert afkv2_config.live_record(a) == kept
     assert afkv2_config.read_config(a)["live"] == LIVE
+    (b / ".afkv2").mkdir()
+    (b / ".afkv2" / "config.json").write_text(json.dumps({**FULL, "live": old}), encoding="utf-8")
     assert afkv2_config.read_config(b)["live"] == old
-    assert "live" not in afkv2_config.read_config(a, with_live=False)
+    assert not {"live", "live_draft"} & set(afkv2_config.read_config(a, with_live=False))
+
+
+NO_PROOF = {name: LIVE[name] for name in ("start", "address", "ready_seconds", "stop", "needs")}
+
+
+@pytest.mark.parametrize("old, draft", [(LIVE, NO_PROOF), ({"start": ""}, None)])
+def test_a_block_in_the_config_of_the_main_checkout_is_only_a_draft_for_a_linked_worktree(tmp_path, old, draft):
+    """The block came with no branch of the worktree, and a bad one cannot stop the worktree."""
+    repo = make_repo(tmp_path, {**FULL, "live": old})
+    tree = link_worktree(repo / ".git", tmp_path / "trees" / "a", "feat/a")
+    answer = afkv2_config.read_config(tree)
+    assert answer["ok"] and "live" not in answer
+    assert answer.get("live_draft") == draft
+    keep_live(repo, "feat%2Fnew", {**LIVE, "start": "newer"})
+    assert afkv2_config.read_config(tree)["live_draft"]["start"] == "newer"
 
 
 def test_a_block_proven_on_another_branch_is_a_draft_and_never_the_live_block(tmp_path):
     repo = make_repo(tmp_path, FULL)
     tree = link_worktree(repo / ".git", tmp_path / "trees" / "a", "feat/a")
-    assert afkv2_config.live_draft(tree) is None
+    assert "live_draft" not in afkv2_config.read_config(tree)
     times = {"feat%2Fold": 1_000, "feat%2Fnew": 3_000, "feat%2Fbroken": 4_000}
     for name, when in times.items():
         os.utime(keep_live(repo, name, {**LIVE, "start": name}), (when, when))
     (repo / ".git" / "afkv2" / "live" / "feat%2Fbroken.json").write_text("{not json", encoding="utf-8")
-    assert "live" not in afkv2_config.read_config(tree)
-    draft = afkv2_config.live_draft(tree)
-    assert draft == {name: LIVE[name] for name in ("address", "ready_seconds", "stop", "needs")} | {"start": "feat%2Fnew"}
+    answer = afkv2_config.read_config(tree)
+    assert "live" not in answer and answer["live_draft"] == {**NO_PROOF, "start": "feat%2Fnew"}
+    keep_live(repo, "feat%2Fa", LIVE)
+    assert "live_draft" not in afkv2_config.read_config(tree)
 
 
 def test_a_checkout_on_no_branch_has_no_record(tmp_path):

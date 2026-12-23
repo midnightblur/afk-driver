@@ -162,7 +162,7 @@ def _block(repo_root, live: dict | None) -> tuple[Path, dict]:
     if live is not None:
         return root, live_block(live)
     if "live" not in config:
-        raise Refusal("live-undefined", f"no live block is proven on the branch of {root}, and {config['config_file']} has none")
+        raise Refusal("live-undefined", f"no live block is proven on the branch of {root}; /afkv2:propose-verification proves one")
     return root, config["live"]
 
 
