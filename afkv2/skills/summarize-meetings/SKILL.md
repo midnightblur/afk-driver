@@ -15,7 +15,7 @@ Write what 1 meeting settled onto each ticket it concerns: 1 comment per ticket,
 | the meeting date and title | the invocation, else the transcript | ask |
 | the ticket keys | the invocation, the keys the transcript names, and step 3 | ask for 1 key at least |
 | recordings and documents | the invocation | write "Transcript only, no recording link given" and "-" |
-| `.afkv2/config.json`, with a tracker kind | `/afkv2:setup` | stop and name `/afkv2:setup` |
+| `.afkv2/config.json`, here or in the main checkout, with a tracker kind | `/afkv2:setup` | stop and name `/afkv2:setup` |
 
 ## The commands
 

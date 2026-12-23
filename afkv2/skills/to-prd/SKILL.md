@@ -12,7 +12,7 @@ Write what the grill settled, then show the developer exactly what the ticket wi
 | Value | Source | When it is missing |
 |-------|--------|--------------------|
 | ticket key | the invocation | stop and name it |
-| `.afkv2/config.json`, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
+| `.afkv2/config.json`, here or in the main checkout, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
 | `GRILL-LOG.md` with a passed exit gate, and the page documents | written by `/afkv2:grill-requirements` | stop and name them and `/afkv2:grill-requirements` |
 | `mmdc` on the path and `%LOCALAPPDATA%\afkv2\puppeteer-config.json`, when the PRD has a diagram | `/afkv2:setup` | the preview refuses `no-renderer` and names `setup`; a publish downloads nothing |
 

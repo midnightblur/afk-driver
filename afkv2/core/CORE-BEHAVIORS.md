@@ -25,11 +25,11 @@
 - The command also finds untracked and hidden files.
 
 ## Ownership
-- Know the ownership grade (how freely you may change the code) of a file before you change it. The main checkout's `.afkv2/config.json` lists it.
+- Know the ownership grade (how freely you may change the code) of a file before you change it. `.afkv2/config.json` lists it, here or in the main checkout.
 - Own: change freely.
 - Shared: keep the diff minimal and tell the co-owners.
 - Not owned: keep the diff minimal, follow the standards of that code, and state the facts in the change.
-- Code it does not list counts as not owned. With no ownership config, ask at your first edit to a file the ticket does not name.
+- Unlisted code counts as not owned. With no ownership list, ask at your first edit to a file the ticket does not name.
 - In a change to another team, state the facts. Do not reference our plan. Do not link a ticket without a summary.
 
 ## Decisions

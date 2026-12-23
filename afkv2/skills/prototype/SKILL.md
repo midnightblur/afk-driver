@@ -70,7 +70,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    | Code | Next action |
    |------|-------------|
    | `missing-input` | the ticket has no PRD: stop, and name `/afkv2:to-prd` |
-   | `no-frontend` | the PRD exists: first check for a screen by "No screen, no mockup", in the `PRD.md` of the ticket folder under the `spec_folder` of the main checkout's `.afkv2/config.json`. Then stop, and give the developer the command of the reason |
+   | `no-frontend` | the PRD exists: first check for a screen by "No screen, no mockup", in the `PRD.md` of the ticket folder under the `spec_folder` of `.afkv2/config.json`, here or in the main checkout. Then stop, and give the developer the command of the reason |
    | `pick-frontend` | first check for a screen in the same way. Then ask the developer which of the listed names, and run `start` again with `--frontend` |
    | any other code | the repository config is missing or broken: stop, and give the developer the reason |
 

@@ -12,7 +12,7 @@ Two proposers draft the plan, each critiques the other, and you reconcile one pl
 | Value | Source | When it is missing |
 |-------|--------|--------------------|
 | ticket key | the invocation | stop and name it |
-| `.afkv2/config.json` | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
+| `.afkv2/config.json`, here or in the main checkout | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
 | `GRILL-LOG.md` and the page documents | written by `/afkv2:grill-requirements` | stop and name them and the writer |
 | `PRD.md` and the requirement ADRs | written by `/afkv2:to-prd` | stop and name them and the writer |
 | `SDD.md` and the design ADRs | written by `/afkv2:propose-solution` | stop and name them and the writer |

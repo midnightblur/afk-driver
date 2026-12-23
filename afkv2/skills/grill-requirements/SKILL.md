@@ -12,7 +12,7 @@ The team works first. Each round shows the human the whole picture at once: what
 | Value | Source | When it is missing |
 |-------|--------|--------------------|
 | ticket key | the invocation | stop and name it |
-| `.afkv2/config.json`, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
+| `.afkv2/config.json`, here or in the main checkout, with a tracker kind | written by `/afkv2:setup` | stop and name the file and `/afkv2:setup` |
 
 Read only what is on disk and in the tracker. A later session continues from `GRILL-LOG.md` and the page document alone.
 
