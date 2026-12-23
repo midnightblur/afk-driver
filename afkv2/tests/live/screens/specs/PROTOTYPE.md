@@ -18,7 +18,7 @@
 
 ## Fidelity
 
-The components of the app are the anchor.
+The source of the app is the anchor. No app ran. No difference from the app is left.
 
 ## Decisions
 

@@ -1,7 +1,9 @@
 /**
- * The planner screen in headless Chrome.
+ * The planner screen, and the form of a driver that uses the same fields, in headless Chrome.
  *   moves.mjs moves <address> <folder>   makes each move of a user, prints 1 JSON object that says which ones worked,
- *                                        and leaves a picture of the screen after each move: <folder>/<move>.jpg
+ *                                        and leaves a picture of the screen after each move: <folder>/<move>.png
+ *   moves.mjs alike <folder> <folder>    compares the pictures of 2 sides, prints 1 JSON object that says how much of
+ *                                        the screen looks the same after each move, in percent
  *   moves.mjs picture <address> <file>   takes 1 picture of the whole page
  * It writes the profile of the browser to a new folder in the current folder. The caller deletes it: a stopped Chrome
  * can hold its files for half a minute.
@@ -19,6 +21,7 @@ const CHANGE_MS = 3000;  // for the effect of 1 move; a move that does not work 
 const MOST_STOPS = 20;
 
 const PAGE = `(() => {
+  document.documentElement.style.caretColor = "transparent";  // a caret blinks: 2 pictures of 1 screen would differ
   const boxOf = node => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
   const byText = (selector, words) => [...document.querySelectorAll(selector)].find(node => words.test(node.textContent.trim()));
   const input = () => document.getElementById(byText("label", /^Name/).htmlFor);
@@ -156,6 +159,11 @@ const MOVES = {
     return js("probe.apart()");
   },
   limit: ({ fill }) => fill(),
+  async driver({ pressText, soon }) {
+    await pressText("a", "^Routes$");
+    await pressText("a", "^Mia Berg$");
+    return soon("/Zones/.test(document.querySelector('main').innerText)");
+  },
 };
 
 async function moves(inTab, address, folder) {
@@ -166,11 +174,57 @@ async function moves(inTab, address, folder) {
       await until("the planner screen", () => user.js(`document.querySelectorAll('.canvas [aria-label^="Stop "]').length === 3`), Boolean, START_MS);
       await user.js(PAGE);
       const works = await move(user);
-      await shoot(page, path.join(folder, `${name}.jpg`));
+      await shoot(page, path.join(folder, `${name}.png`));
       return works;
     });
   }
   console.log(JSON.stringify(seen));
+}
+
+/** How much of 2 pictures looks the same, in percent of the tiles that show something: a tile of 1 plain colour on both sides does not count. */
+const ALIKE = `async pictures => {
+  const TILE = 8, SEEN = 16;  // the side of a tile in px, and the least difference of a colour that counts, of 255
+  const images = await Promise.all(pictures.map(async data => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + data;
+    await image.decode();
+    return image;
+  }));
+  const width = Math.max(...images.map(image => image.width)), height = Math.max(...images.map(image => image.height));
+  const [one, other] = images.map(image => {
+    const paper = new OffscreenCanvas(width, height).getContext("2d");
+    paper.drawImage(image, 0, 0);
+    return paper.getImageData(0, 0, width, height).data;
+  });
+  let drawn = 0, same = 0;
+  for (let top = 0; top < height; top += TILE) {
+    for (let left = 0; left < width; left += TILE) {
+      const first = (top * width + left) * 4;
+      let plain = true, equal = true;
+      for (let y = top; y < Math.min(top + TILE, height); y += 1) {
+        for (let x = left; x < Math.min(left + TILE, width); x += 1) {
+          for (let part = 0; part < 3; part += 1) {
+            const at = (y * width + x) * 4 + part;
+            plain &&= one[at] === one[first + part] && other[at] === other[first + part];
+            equal &&= Math.abs(one[at] - other[at]) < SEEN;
+          }
+        }
+      }
+      if (plain && equal) continue;
+      drawn += 1;
+      if (equal) same += 1;
+    }
+  }
+  return Math.floor(1000 * same / drawn) / 10;
+}`;
+
+async function alike(inTab, ...folders) {
+  const shares = {};
+  for (const name of Object.keys(MOVES)) {
+    const pictures = await Promise.all(folders.map(folder => readFile(path.join(folder, `${name}.png`), "base64")));
+    shares[name] = await inTab("about:blank", page => userOf(page).js(`(${ALIKE})(${JSON.stringify(pictures)})`));
+  }
+  console.log(JSON.stringify(shares));
 }
 
 function picture(inTab, address, file) {
@@ -183,8 +237,8 @@ function picture(inTab, address, file) {
 
 async function shoot(page, file) {
   const { cssContentSize } = await page.call("Page.getLayoutMetrics");
-  const { data } = await page.call("Page.captureScreenshot",
-    { format: "jpeg", quality: 80, captureBeyondViewport: true, clip: { ...cssContentSize, scale: 1 } });
+  const format = file.endsWith(".png") ? { format: "png" } : { format: "jpeg", quality: 80 };
+  const { data } = await page.call("Page.captureScreenshot", { ...format, captureBeyondViewport: true, clip: { ...cssContentSize, scale: 1 } });
   await writeFile(file, Buffer.from(data, "base64"));
 }
 
@@ -212,7 +266,7 @@ async function main(verb, ...args) {
         await browser.call("Target.closeTarget", { targetId });
       }
     };
-    await { moves, picture }[verb](inTab, ...args);
+    await { moves, alike, picture }[verb](inTab, ...args);
   } finally {
     browser?.close();
     chrome?.kill();

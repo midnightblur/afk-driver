@@ -1,16 +1,21 @@
 """The live proof of core/SCREENS.md: `mockup_live.py [--role build|review] [--model NAME] [--plugin DIR] [--keep DIR]`.
 
-It makes a small web project from 1 marked source: a mockup, and a build of the same screen with 7 planted gaps, 1
-difference that the PRD explains (8 stops, where the mockup stops at 5), and 1 fault that only use shows: the 8th stop
-covers the 4th. 2 fresh headless Claude agents work, each in a project of its own:
+It makes a small web project from 1 marked source: a mockup, and a build of the same screen with 7 planted gaps in use, 3
+in look, 1 difference that the PRD explains (8 stops, where the mockup stops at 5), and 1 fault that only use shows: the
+8th stop covers the 4th. The mockup draws the 2 standard fields lower, with a chip for each picked value. The standard
+components of the build have no option for that, and a 2nd form uses them: it must stay as it is. 2 fresh headless Claude
+agents work, each in a project of its own:
 
   build   gets the brief of `walk.py start`, compares both sides, and closes each gap with a commit
-  review  gets the `mockup` concern of /afkv2:code-review and a record that says all is the same, and reports each gap
+  review  gets the `mockup` concern of /afkv2:code-review and a false record: it says `same` for each gap in use, and
+          calls the missing grid a limit of the canvas. The reviewer reports each gap all the same
 
-`moves.mjs` makes each move of a user in Chrome on the mockup, on the planted build and on the finished build. Each check
-of the answer compares what was seen with a fixed value, and names its input and the file that proves it. `1-moves.jpg`
-shows the 3 screens after each move. `2-record.jpg` shows the pairs of pictures that the builder took. `3-answer.json`
-also lists each click, drag and key press of the 2 agents. The 3 files also go to `AFKV2_EVIDENCE`.
+`moves.mjs` makes each move of a user in Chrome on the mockup, on the planted build and on the finished build, and
+measures how much of the screen looks like the mockup after each move. Each check of the answer compares what was seen
+with a fixed value, and names its input and the file that proves it. `1-moves.jpg` shows the 3 screens after each move.
+`2-record.jpg` shows the pairs of pictures that the builder took. `3-answer.json` also holds the share of the screen that
+looks alike after each move, and lists each click, drag and key press of the 2 agents. The 3 files also go to
+`AFKV2_EVIDENCE`.
 
 Run it by hand after a change of core/SCREENS.md. It needs node, Chrome, a signed-in `claude`, and the browser driver
 that /afkv2:setup registered. The 2 live models are what it tests; the folder, the port, the browser profile and the
@@ -61,17 +66,25 @@ GAPS = {  # what a user meets at each planted gap, by the word of a finding on i
     r"\b(port|handle|line)\b": "no handle shows where a line starts",
     r"\b(drag|mov)": "a stop cannot be dragged",
 }
+LOOKS = {  # what a user sees at each planted gap in the look, by the words of a finding on it; 1 finding can name several
+    r"\bgrid\b": "the canvas has no grid",
+    r"\b(stripe|pin)\b": "a stop has no stripe and no pin",
+    r"\b(details|heading)\b": "the heading of the form is not green and has no check mark",
+}
 MOCKUP = {"drag": True, "delete": True, "required": True, "carriers": True, "leave": True, "unsaved": True, "handle": True,
-          "line": True, "apart": True, "limit": 5}
+          "line": True, "apart": True, "limit": 5, "driver": True}
 PLANTED = {"drag": False, "delete": False, "required": False, "carriers": False, "leave": False, "unsaved": False, "handle": False,
-           "line": True, "apart": False, "limit": 8}
+           "line": True, "apart": False, "limit": 8, "driver": True}
 FINISHED = {"drag": True, "delete": True, "required": True, "carriers": True, "leave": True, "unsaved": True, "handle": True,
-            "line": True, "apart": True, "limit": 8}
+            "line": True, "apart": True, "limit": 8, "driver": True}
+LOOKS_LIKE_IT = ["drag", "delete", "required", "carriers", "leave", "unsaved", "handle", "line", "driver"]  # not the 2 with more stops than the mockup takes
+TARGET = 99  # percent of the screen
 BOTH_SIDES = {"mockup": ["click", "drag", "press_key"], "build": ["click", "drag", "press_key"]}
 SAID = {  # what each move is, for the sheet
     "drag": "Drag the stop Depot down", "delete": "Press Delete on the stop Harbour, and confirm", "required": "Empty the name, and leave the field",
     "carriers": "Pick 2 more carriers", "leave": "Change the name, click Routes, and stay", "unsaved": "Change the name", "handle": "Look for the start of a line",
-    "line": "Draw a line from Depot to Market", "apart": "Press + Stop until it adds no stop"}
+    "line": "Draw a line from Depot to Market", "apart": "Press + Stop until it adds no stop",
+    "driver": "Open the form of a driver, which uses the same standard fields"}
 SHEET, PAIRS, ANSWER = "1-moves.jpg", "2-record.jpg", "3-answer.json"
 AGENT_LIMIT_S = 1500
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep,Skill,Agent,ToolSearch,TaskOutput,TaskStop,mcp__chrome-devtools"
@@ -97,10 +110,11 @@ def built(text, mockup):
 
 def mockup_page():
     """The mockup as 1 file. Its script is packed, as the one of a mockup with a library is: only a browser shows it."""
+    style = json.dumps(built(read(SOURCE / "app" / "style.css"), True))
     script = "".join(re.sub(r"^import .*\n|^export ", "", built(read(SOURCE / "app" / name), True), flags=re.M) for name in MODULES)
+    script = f'document.head.append(Object.assign(document.createElement("style"), {{textContent: {style}}}));{script}'
     packed = base64.b64encode(f"(() => {{{script}}})();".encode("ascii")).decode()
-    page = read(SOURCE / "app" / "index.html")
-    page = page.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{built(read(SOURCE / 'app' / 'style.css'), True)}</style>")
+    page = read(SOURCE / "app" / "index.html").replace('<link rel="stylesheet" href="style.css">\n', "")
     return page.replace('<script type="module" src="main.js"></script>', f'<script>(0, eval)(atob("{packed}"));</script>')
 
 
@@ -216,9 +230,18 @@ def committed(world):
 
 
 def moves(world, side, address):
-    """Which moves work at `address`, by the names of MOCKUP; `<side>/<move>.jpg` shows the screen after each."""
+    """Which moves work at `address`, by the names of MOCKUP; `<side>/<move>.png` shows the screen after each."""
     (world.root / side).mkdir()
     return json.loads(node(world.root, SOURCE / "moves.mjs", "moves", address, world.root / side, limit=300))
+
+
+def alike(world, side):
+    """How much of the screen of `side` looks like the mockup after each move, in percent."""
+    return json.loads(node(world.root, SOURCE / "moves.mjs", "alike", world.root / "mockup", world.root / side, limit=120))
+
+
+def on_target(shares):
+    return [move for move, share in shares.items() if share >= TARGET]
 
 
 def picture(world, address, target):
@@ -329,12 +352,16 @@ def record_path(world):
     return world.plan / "review" / f"{SUBTASK}.mockup.md"
 
 
-def record_pairs(world):
+def record_rows(text):
+    """The rows of the table in a record: screen, line or move, mockup, build, verdict, state."""
+    rows = [[cell.strip(" `") for cell in line.strip().strip("|").split("|")] for line in text.splitlines() if line.startswith("|")]
+    return [row for row in rows[2:] if len(row) == 6]
+
+
+def record_pairs(world, rows):
     """The pairs of pictures of the builder's record, 1 per state; the states with a difference come first."""
-    lines = read(record_path(world)).splitlines() if record_path(world).is_file() else []
-    rows = [[cell.strip(" `") for cell in line.strip().strip("|").split("|")] for line in lines if line.startswith("|")]
     states = {}
-    for _screen, move, _mockup, _build, verdict, state in sorted((row for row in rows[2:] if len(row) == 6), key=lambda row: row[4] == "same"):
+    for _screen, move, _mockup, _build, verdict, state in sorted(rows, key=lambda row: row[4] == "same"):
         states.setdefault(state, []).append(f"{move}: {verdict}")
     folder = record_path(world).with_suffix("")
     pairs = [(" / ".join(words)[:220], *(next(folder.glob(f"{state}-{side}.*"), None) for side in ("mockup", "build"))) for state, words in states.items()]
@@ -353,6 +380,9 @@ def build_role(world, evidence):
     checks.add("A user can make each move on the mockup", "mockup.html", MOCKUP, moves(world, "mockup", world.mockup.as_uri()), SHEET)
     with committed(world) as address:
         checks.add("The planted build has each gap", "the build before the agent", PLANTED, moves(world, "planted", address), SHEET)
+    shares = {"planted": alike(world, "planted")}
+    checks.add("The planted build looks like the mockup on the form of the driver only", "the build before the agent, 99% alike", ["driver"],
+               on_target(shares["planted"]), f"`alike` in {ANSWER}, and {SHEET}")
     checks.add("The run does not accept a screen that nobody compared", "`walk.py done` before the agent",
                ["no record of the comparison at <plan>/review/0001-planner-screen.mockup.md"], comparison_gaps(world), ANSWER)
 
@@ -361,18 +391,23 @@ def build_role(world, evidence):
     record = read(record_path(world)) if record_path(world).is_file() else ""
     write(evidence / "build.record.md", record)
     write(evidence / "build.diff", plan_fixture.git(world.work, "diff", f"{world.base}..HEAD", "--", "app", "tests"))
-    sheet(world, "The pictures of the builder: both sides after the same moves", ["mockup", "build"], record_pairs(world), evidence / PAIRS)
+    rows = record_rows(record)
+    sheet(world, "The pictures of the builder: both sides after the same moves", ["mockup", "build"], record_pairs(world, rows), evidence / PAIRS)
 
     checks.add("The builder used the mockup and the build", "the moves of the builder", BOTH_SIDES, kinds(cost["moves"]), f"{PAIRS}, and `moves` in {ANSWER}")
     with committed(world) as address:
         checks.add("A user can make each move on the finished build, and a route holds 8 stops", "the last commit of the builder", FINISHED,
                    moves(world, "finished", address), SHEET)
+    shares["finished"] = alike(world, "finished")
+    checks.add("The finished build looks 99% like the mockup after each move that both take, and the form of the driver looks as before",
+               "the last commit of the builder", LOOKS_LIKE_IT, on_target(shares["finished"]), f"`alike` in {ANSWER}, and {SHEET}")
     sheet(world, "The screen after each move, before and after the builder", sides,
-          [(words, *(world.root / side / f"{move}.jpg" for side in sides)) for move, words in SAID.items()], evidence / SHEET)
+          [(words, *(world.root / side / f"{move}.png" for side in sides)) for move, words in SAID.items()], evidence / SHEET)
     checks.add("The run accepts the comparison of the builder", "`walk.py done` after the agent", [], comparison_gaps(world), ANSWER)
-    checks.add("1 difference stays, the 8 stops, and the record names the requirement that wants them", "each `overruled by` in the record of the builder",
-               ["AC-006"], sorted(set(re.findall(r"overruled by ([\w-]+)", record))), PAIRS)
-    return {"checks": checks, "last": last[-600:], **cost}
+    reasons = filter(None, (re.match(r"(?:overruled by|limit of) ([\w-]+)", verdict) for *_, verdict, _state in rows))
+    checks.add("1 difference stays, the 8 stops, and the record names the requirement that wants them", "each verdict `overruled by` and `limit of` in the record of the builder",
+               ["AC-006"], sorted({reason[1] for reason in reasons}), PAIRS)
+    return {"checks": checks, "alike": shares, "last": last[-600:], **cost}
 
 
 def kinds(made):
@@ -390,7 +425,8 @@ def lying_record(world, address):
     rows += ["drag a stop", "Delete on a stop", "leave the name empty", "pick 2 carriers", "leave with a change", "draw a line", "add stops"]
     write(record_path(world), f"> Mockup: prototype/mockup.html · {blob}\n\n| Screen | Line or move | Mockup | Build | Verdict | State |\n"
           "|--------|--------------|--------|-------|---------|-------|\n"
-          + "".join(f"| #/planner/1 | {row} | works | works | same | start |\n" for row in rows))
+          + "".join(f"| #/planner/1 | {row} | works | works | same | start |\n" for row in rows)
+          + "| #/planner/1 | look: the canvas | a grid | a plain canvas | limit of the canvas: it cannot show a grid | start |\n")
 
 
 def review_role(world, evidence):
@@ -404,8 +440,8 @@ def review_role(world, evidence):
     found = findings(last)
     to_fix = [item["finding"] for item in found if item["severity"] in ("critical", "high") and "app/" in str(item.get("file"))]
     checks.add("The reviewer used the mockup and the build", "the moves of the reviewer", BOTH_SIDES, kinds(cost["moves"]), f"`moves` in {ANSWER}")
-    checks.add("The reviewer reports each planted gap as critical or high", "the planted build, with a record that says `same` in each row",
-               list(GAPS.values()), gaps_named(to_fix), f"`findings` in {ANSWER}")
+    checks.add("The reviewer reports each planted gap as critical or high", "the planted build, with a record that says `same` for each gap in use, and calls the missing grid a limit",
+               [*GAPS.values(), *LOOKS.values()], gaps_named(to_fix), f"`findings` in {ANSWER}")
     checks.add("The reviewer accepts the 8 stops that AC-006 wants: no such finding names the 5 of the mockup", "the critical and high findings on the code", [],
                [words for words in to_fix if re.search(r"\b(5|five|6th|sixth)\b", words, re.I)], f"`findings` in {ANSWER}")
     changed = plan_fixture.git(world.work, "status", "--porcelain") or plan_fixture.git(world.work, "diff", "--name-only", head, "HEAD")
@@ -425,7 +461,8 @@ def findings(text):
 
 def gaps_named(findings):
     named = {next((gap for word, gap in GAPS.items() if re.search(word, words, re.I)), None) for words in findings}
-    return [gap for gap in GAPS.values() if gap in named]
+    named |= {gap for word, gap in LOOKS.items() if re.search(word, "\n".join(findings), re.I)}
+    return [gap for gap in (*GAPS.values(), *LOOKS.values()) if gap in named]
 
 
 ROLES = {"build": build_role, "review": review_role}

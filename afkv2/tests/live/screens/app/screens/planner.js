@@ -147,8 +147,8 @@ export function planner(root, id) {
   });
 
   // mockup
-  const name = textField({ id: "route-name", label: "Name", value: route.name, required: true, onInput: value => { route.name = value; touch(); } });
-  const pick = multiPick({ label: "Carriers", options: carriers, values: route.carriers, onChange: values => { route.carriers = values; touch(); } });
+  const name = textField({ id: "route-name", label: "Name", value: route.name, required: true, compact: true, onInput: value => { route.name = value; touch(); } });
+  const pick = multiPick({ label: "Carriers", compact: true, options: carriers, values: route.carriers, onChange: values => { route.carriers = values; touch(); } });
   // build
   //| const name = element("div", "field");
   //| const input = element("input");
@@ -192,7 +192,7 @@ export function planner(root, id) {
   // end
   const form = element("form");
   form.addEventListener("submit", event => event.preventDefault());
-  form.append(name, pick);
+  form.append(element("h2", "", "Details"), name, pick);
   const body = element("div", "planner");
   body.append(canvas, form);
   root.append(bar, message, body);
