@@ -38,7 +38,7 @@ def gaps(plan, contract):
     missing = [name for name in COLUMNS if name not in header]
     if missing:
         return [f"the table of {record} has no column {', '.join(missing)}"]
-    rows = [dict.fromkeys(header, "") | {name: " ".join(cell.replace("`", "").split()) for name, cell in zip(header, row)} for row in cells]
+    rows = [dict.fromkeys(header, "") | {name: _plain(cell) for name, cell in zip(header, row)} for row in cells]
     return [*_version_gaps(contract, {file for file, _ in screens}, text), *_row_gaps(contract, [route for _, route in screens], rows),
             *_verdict_gaps(rows), *_picture_gaps(rows, record.with_suffix(""))]
 
@@ -57,8 +57,13 @@ def _row_gaps(contract, routes, rows):
     cited = " ".join(contract.sections[name].replace("\n>", " ") for name in ("Context excerpts", "Acceptance"))
     return ([f"no row with a move on the screen {route}" for route in routes
              if not any(re.search(re.escape(route) + r"(?![\w/-])", screen) for screen in moved)]
-            + [f'no row for the line PROTOTYPE "{words}"' for words in dict.fromkeys(QUOTED_LINE.findall(" ".join(cited.split())))
+            + [f'no row for the line PROTOTYPE "{words}"' for words in dict.fromkeys(QUOTED_LINE.findall(_plain(cited)))
                if words not in compared])
+
+
+def _plain(text):
+    """The words with single spaces and no code marks: a record may mark a word that the contract leaves plain."""
+    return " ".join(text.replace("`", "").split())
 
 
 def _verdict_gaps(rows):

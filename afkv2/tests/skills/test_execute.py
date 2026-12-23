@@ -1052,6 +1052,15 @@ def test_done_asks_a_row_for_a_line_that_only_an_acceptance_bullet_cites(screen_
     assert mockup_gaps(screen_run) == []
 
 
+def test_a_code_mark_in_a_quoted_line_is_no_difference(screen_run):
+    contract = screen_run.plan / "0001-a.md"
+    contract.write_text(contract.read_text(encoding="utf-8").replace(
+        "## Acceptance\n", '## Acceptance\n- [ ] Save waits for a change (PROTOTYPE "the `Save` button is off")\n'), encoding="utf-8")
+    row = '| #/list | PROTOTYPE "the `Save` button is off" | off | off | same | start |\n'
+    screen_run.record.write_text(screen_run.record.read_text(encoding="utf-8") + row, encoding="utf-8")
+    assert mockup_gaps(screen_run) == []
+
+
 def test_done_refuses_a_state_that_lacks_a_picture_of_1_side(screen_run):
     (screen_run.record.with_suffix("") / "moved-build.png").unlink()
     gaps = mockup_gaps(screen_run)

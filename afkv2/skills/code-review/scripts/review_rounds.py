@@ -146,7 +146,7 @@ def begin(payload):
     _refuse_unless_running(state)
     if state.get("change", change) != change:
         raise Refusal("change-mismatch", f"this review posts on change {state['change']}, not {change}")
-    if _owes_mockup(payload, [*concerns, *(item for past in state["rounds"] for item in past.get("concerns", []))]):
+    if _owes_mockup(payload, [*concerns, *(item for past in state["rounds"] if past["recorded"] for item in past["concerns"])]):
         raise Refusal("mockup-owed", f"the contract names a screen of the mockup: put `{MOCKUP_CONCERN}` in `concerns`, never in `deferred`")
     current = _open_round(state)
     resumed = current is not None
