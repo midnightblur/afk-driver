@@ -19,7 +19,8 @@ sys.path.insert(0, str(AFKV2 / "skills" / "create-change-request" / "scripts"))
 import ci_watch  # noqa: E402
 
 RULE = ".afkv2/ready.json"
-SAME_REPOSITORY = {"id": "7", "cross_fork": False}
+ADDRESS = "https://forge.test/acme/widgets"
+SAME_REPOSITORY = {"id": "7", "cross_fork": False, "url": f"{ADDRESS}/pull/7"}
 
 
 def git(cwd, *args):
@@ -52,6 +53,13 @@ class World:
         git(self.other, "push", "-q", "origin", default)
         git(folder, "clone", "-q", str(self.remote), str(self.work))
         git(self.work, "switch", "-qc", "feat/x")
+        self.serve(self.remote)
+
+    def serve(self, address):
+        """Let git reach the repository of the change at `address`."""
+        subprocess.run(["git", "config", "--remove-section", f"url.{getattr(self, 'served', '')}"], cwd=self.work, capture_output=True, timeout=60)
+        self.served = str(address).replace("\\", "/")
+        git(self.work, "config", f"url.{self.served}.insteadOf", f"{ADDRESS}.git")
 
     def rule_on_default(self):
         """The rule text that the remote holds on its default branch; None when it has none."""
@@ -147,7 +155,7 @@ def test_a_folder_in_the_place_of_the_rule_is_broken(world, read):
 
 
 def test_a_dead_remote_is_unreadable_and_never_no_rule(world, read):
-    git(world.work, "remote", "set-url", "origin", str(world.work / "no-such-remote"))
+    world.serve(world.work / "no-such-remote")
     answer = read()
     assert answer["refused"] == "rule-unreadable" and "no-such-remote" in answer["reason"]
 
@@ -170,7 +178,7 @@ def test_a_remote_that_never_answers_ends_at_the_limit(world, read, monkeypatch)
     monkeypatch.setattr(ci_watch, "RULE_LIMIT", 3)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     with socket.create_server(("127.0.0.1", 0)) as silent:
-        git(world.work, "remote", "set-url", "origin", f"http://127.0.0.1:{silent.getsockname()[1]}/x.git")
+        world.serve(f"http://127.0.0.1:{silent.getsockname()[1]}/x.git")
         closes = threading.Timer(30, silent.close)
         closes.start()
         started = time.monotonic()
@@ -195,6 +203,38 @@ def test_a_submodule_with_a_dead_remote_does_not_stop_the_read(world, read, tmp_
     git(world.other, "add", "part")
     world.push_rule(names("full-build"))
     assert read() == {"jobs": ["full-build"]}
+
+
+def test_the_rule_of_the_repository_of_the_change_wins_over_origin(world, read, tmp_path):
+    fork = tmp_path / "fork.git"
+    git(tmp_path, "clone", "-q", "--bare", str(world.remote), str(fork))
+    git(world.work, "remote", "set-url", "origin", str(fork))
+    world.push_rule(names("full-build"))
+    assert read() == {"jobs": ["full-build"]}
+
+
+@pytest.mark.parametrize("remotes, page, source", [
+    ({"origin": "https://github.com/me/widgets.git", "upstream": "https://github.com/Acme/Widgets"}, "https://github.com/acme/widgets/pull/7", "upstream"),
+    ({"origin": "git@github.com:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
+    ({"origin": "ssh://git@gitlab.corp.test:2222/team/sub/app.git"}, "https://gitlab.corp.test:8443/team/sub/app/-/merge_requests/7", "origin"),
+    ({"origin": "git@github.com-work:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
+    ({"a": "https://github.com/acme/widgets", "origin": "git@github.com:acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "origin"),
+    ({"origin": "https://github.mirror.test/acme/widgets.git"}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
+    ({"origin": "https://github.com/me/widgets.git"}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
+    ({"origin": "C:/repos/widgets"}, "https://gitlab.test/team/app/-/merge_requests/7", "https://gitlab.test/team/app.git"),
+    ({}, "https://github.com/acme/widgets/pull/7", "https://github.com/acme/widgets.git"),
+], ids=["upstream", "ssh", "ssh-port", "ssh-alias", "origin-first", "mirror", "only-a-fork", "a-folder", "no-remote"])
+def test_the_rule_is_fetched_from_the_repository_of_the_change(tmp_path, monkeypatch, remotes, page, source):
+    git(tmp_path, "init", "-q")
+    monkeypatch.chdir(tmp_path)
+    for name, address in remotes.items():
+        git(tmp_path, "remote", "add", name, address)
+    assert ci_watch._rule_source({"url": page}) == source
+
+
+@pytest.mark.parametrize("page", ["", None, "https://forge.test/7"])
+def test_a_change_that_names_no_repository_is_unreadable(world, read, page):
+    assert read({**SAME_REPOSITORY, "url": page})["refused"] == "rule-unreadable"
 
 
 def test_a_change_from_a_fork_is_unreadable(world, read):

@@ -52,7 +52,7 @@ flowchart LR
   A[Agent, by the ship steps] -->|command| S[proof-preview and mark-ready]
   A -->|command| P[Forge port]
   S -->|command| P
-  S -->|git fetch and read| O[Default branch of origin]
+  S -->|git fetch and read| O[Default branch of the change's repository]
   P -->|gh or glab| F[GitLab or GitHub]
 ```
 
@@ -103,11 +103,13 @@ The order in `mark-ready`: gate record, reviews, CI, required jobs, proof commen
 | Step | Stops when | Refusal |
 |---|---|---|
 | 1 | the change comes from a fork | `rule-unreadable` |
-| 2 | the rule of the default branch cannot be read. No such file goes on as today | `rule-unreadable` |
+| 2 | the rule of the default branch cannot be read, or the address of the change names no repository. No such file goes on as today | `rule-unreadable` |
 | 3 | the file is not exactly the shape of §4 | `rule-broken` |
 | 4 | the job read fails | the port's code |
 | 5 | the jobs are of another commit than the head that `mark-ready` checked | `head-differs` |
 | 6 | a named job is absent from the answer, or its state is not `success` | `job-not-green` |
+
+Step 2 reads the repository that the address of the change names, never `origin` by its name: `origin` can be a fork with no rule. Git fetches through the remote with that host and path, else over an SSH host alias of that host, else from the web address of the repository. Decided by the developer on 2026-12-22, after the review of subtask 0002.
 
 `proof-preview` runs steps 1 to 4. A refusal posts nothing and leaves the change Draft. Existing callers: no field and no answer goes away.
 
@@ -186,7 +188,7 @@ Secrets: none new. Rate limit, feature flags: none. Observability: each refusal 
 
 | Read | Changes | Batched | Scope | Why |
 |---|---|---|---|---|
-| The Ready rule of the default branch, through git | rarely | single (1 file) | live each call | a stale rule could let a change go Ready |
+| The Ready rule of the default branch of the change's repository, through git | rarely | single (1 file) | live each call | a stale rule could let a change go Ready |
 | The jobs of the head commit, from the forge | while CI runs | 1 call, all | live each call | an old success could let a change go Ready |
 
 ## §6 L5 — Domain Model
@@ -472,7 +474,7 @@ The fork row also holds in a repository with no rule, because a fork does not sh
 
 | Requirement | Solution | Where | Fit |
 |---|---|---|---|
-| AC-001, AC-002, AC-005 | `mark-ready` and `proof-preview` read the committed file of the default branch at each call, and look at no target branch. | §3 | 1 function reads the rule for both commands, so a change to it stays in 1 place. Beat the file interface of each forge, which needs 2 versions; git also serves a third forge. |
+| AC-001, AC-002, AC-005 | `mark-ready` and `proof-preview` read the committed file of the default branch of the change's repository at each call, and look at no target branch. | §3 | 1 function reads the rule for both commands, so a change to it stays in 1 place. Beat the file interface of each forge, which needs 2 versions; git also serves a third forge. |
 | AC-003, AC-004, AC-006 | No file means no job. A failed read or a file that is not exactly a list of names refuses. | §4 | 1 field keeps the check short to read and test. Beat a version field: an unknown field already refuses, so a later format is safe to add. |
 | AC-016, AC-018, AC-019, AC-020 | `mark-ready` asks for each named job on the head commit, and only success passes. | §7 | The guard stands in the only caller of `change-ready`, so no second place can drift. Beat a guard in the port, which would tie generic code to 1 policy; more checks can join the same list. |
 | AC-007, AC-008, AC-009 | `proof-preview` gives the jobs for the ship page. The first start waits for your yes and for `job-not-green`. | §7 | It reuses the refusal order of `mark-ready` as proof, so the checks exist once. Beat a dry-run option, which would be a second path to keep equal. |

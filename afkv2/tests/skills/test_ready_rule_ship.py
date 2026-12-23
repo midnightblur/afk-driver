@@ -20,7 +20,7 @@ sys.path[:0] = [str(AFKV2 / "tests"), str(AFKV2 / "scripts"), str(CI_WATCH.paren
 
 import ci_watch  # noqa: E402
 import gate_record  # noqa: E402
-from scripted_forge import install_scripted_forge  # noqa: E402
+from scripted_forge import install_scripted_forge, serve_repository  # noqa: E402
 
 RULE = ".afkv2/ready.json"
 CONFIG = {"forge": "gitlab", "spec_folder": "docs/specs"}
@@ -177,10 +177,10 @@ def test_vr_008_ship_with_a_broken_an_unreadable_and_no_rule(world):
         assert error["code"] == "rule-broken" and "one field `jobs`" in error["reason"]
 
     world.push_rule({"jobs": ["full-build"]})
-    git(world.work, "remote", "set-url", "origin", str(world.work / "no-such-origin"))
+    serve_repository(world.environ, world.work / "no-such-origin")
     for error in refusals():
         assert error["code"] == "rule-unreadable" and "no-such-origin" in error["reason"]
-    git(world.work, "remote", "set-url", "origin", str(world.origin))
+    serve_repository(world.environ, world.origin)
 
     forge.edit_change("7", fork=True)
     for error in refusals():

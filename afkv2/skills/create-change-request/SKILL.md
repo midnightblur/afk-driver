@@ -112,7 +112,7 @@ Each push during ship goes back to step 1. A change that went back to Draft goes
 
 ### The Ready rule
 
-A repository can name CI jobs that must succeed before a change goes Ready, such as a full build that is optional in the pipeline. Its team commits the file `.afkv2/ready.json` to the default branch:
+A repository can name CI jobs that must succeed before a change goes Ready, such as a full build that is optional in the pipeline. Its team commits the file `.afkv2/ready.json` to the default branch. The rule of the repository that takes the change counts, also when `origin` is a fork:
 
 ```json
 {"jobs": ["full-build"]}

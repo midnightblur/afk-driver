@@ -52,6 +52,8 @@ def repo(tmp_path, monkeypatch):
     work.mkdir()
     git(work, "init", "-q", "-b", "main")
     git(work, "remote", "add", "origin", str(remote))
+    for site in ("https://f.test", "https://github.com"):
+        git(work, "config", "--add", f"url.{remote.as_posix()}.insteadOf", f"{site}/acme/widget.git")
     commit(work, "a.txt", "one\n")
     git(work, "push", "-q", "origin", "main")
     git(work, "switch", "-qc", "feat/x")
@@ -285,12 +287,12 @@ def test_a_change_with_no_open_has_no_kept_parts(repo):
 # --- open: create or update, one change per branch
 
 
-VIEW = {"ok": True, "id": "7", "url": "https://f.test/7", "state": "opened", "draft": True, "head_sha": "abc"}
+VIEW = {"ok": True, "id": "7", "url": "https://f.test/acme/widget/pull/7", "state": "opened", "draft": True, "head_sha": "abc"}
 NOT_FOUND = {"ok": False, "error": {"code": "not-found", "reason": "no pull requests found"}}
 
 
 def test_open_creates_a_draft_with_the_people_when_the_branch_has_no_change(repo, forge, capsys):
-    forge.answers = {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/7", "draft": True}}
+    forge.answers = {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/acme/widget/pull/7", "draft": True}}
     code, answer = run(change_request, capsys, "open", **PARTS)
     assert code == 0 and answer["created"] is True and answer["draft"] is True and answer["id"] == "7"
     assert forge.verbs() == ["change-view", "change-create-draft", "change-view"]
@@ -311,7 +313,7 @@ def tracker(monkeypatch):
 
 
 def created():
-    return {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/7", "draft": True}}
+    return {"change-view": [NOT_FOUND, VIEW], "change-create-draft": {"ok": True, "id": "7", "url": "https://f.test/acme/widget/pull/7", "draft": True}}
 
 
 def test_open_with_a_ticket_links_the_new_change_from_the_ticket(repo, forge, tracker, capsys):
@@ -319,7 +321,7 @@ def test_open_with_a_ticket_links_the_new_change_from_the_ticket(repo, forge, tr
     tracker.answers = {"link-put": {"ok": True, "link_id": "1", "url": "https://j.test/browse/PROJ-1", "posted": True}}
     code, answer = run(change_request, capsys, "open", **parts(ticket="PROJ-1"))
     assert code == 0 and answer["created"] is True
-    assert tracker.calls == [("link-put", {"key": "PROJ-1", "url": "https://f.test/7", "title": "Add the widget"})]
+    assert tracker.calls == [("link-put", {"key": "PROJ-1", "url": "https://f.test/acme/widget/pull/7", "title": "Add the widget"})]
     assert answer["ticket_link"] == {"key": "PROJ-1", "linked": True, "posted": True, "url": "https://j.test/browse/PROJ-1"}
 
 
@@ -1067,7 +1069,7 @@ def test_the_draft_flag_is_read_after_the_reviews(ship, capsys):
 
 
 def test_a_change_given_as_a_url_matches_the_review_of_its_number(ship, capsys):
-    code, answer = run(ci_watch, capsys, "mark-ready", id="https://f.test/7", plan=str(ship["plan"]))
+    code, answer = run(ci_watch, capsys, "mark-ready", id="https://f.test/acme/widget/pull/7", plan=str(ship["plan"]))
     assert code == 0 and answer["marked"] is True
 
 
@@ -1378,7 +1380,7 @@ def test_without_a_ticket_a_github_change_gets_the_comment_with_its_pictures(gat
 def test_without_a_ticket_another_forge_gets_the_comment_as_a_note_once(gated, capsys):
     preview = _preview(capsys, gated)
     gated["forge"].answers["note-list"] = {"ok": True, "notes": [], "count": 0}
-    gated["forge"].answers["change-comment"] = {"ok": True, "url": "https://f.test/7#note-1"}
+    gated["forge"].answers["change-comment"] = {"ok": True, "url": "https://f.test/acme/widget/pull/7#note-1"}
     assert _mark(capsys, gated, receipt=preview["receipt"])[0] == 0
     sent = [payload for verb, payload in gated["forge"].calls if verb == "change-comment"]
     assert sent == [{"id": "7", "text": preview["body"]}] and gated["tracker"].calls == []
@@ -1620,7 +1622,8 @@ def test_a_rule_that_cannot_count_refuses_both_ship_commands(ruled, repo, capsys
     if damage == "broken":
         push_rule(repo)
     elif damage == "dead-remote":
-        git(repo, "remote", "set-url", "origin", str(repo / "no-such-remote"))
+        git(repo, "config", f"url.{(repo / 'no-such-remote').as_posix()}.insteadOf", "https://f.test/acme/widget.git")
+        git(repo, "config", "--remove-section", f"url.{(repo.parent / 'remote.git').as_posix()}")
     else:
         ruled["forge"].answers["change-view"] = {**ruled["forge"].answers["change-view"], "cross_fork": True}
     error = refused(ci_watch, capsys, verb, id="7", gate=str(ruled["gate"]), ticket="ABC-12", receipt=receipt)
@@ -1678,9 +1681,9 @@ class Tools:
             return shell.Done(1, "", "no pull requests found" if self.kind == "github" else "no open merge request available")
         if self.kind == "github":
             rollup = [{"conclusion": {"success": "SUCCESS", "failed": "FAILURE", "running": ""}[self.ci], "status": "COMPLETED"}]
-            return shell.Done(0, json.dumps({"number": 7, "url": "https://f.test/7", "title": "t", "state": "OPEN", "isDraft": self.draft, "body": self.body,
+            return shell.Done(0, json.dumps({"number": 7, "url": "https://f.test/acme/widget/pull/7", "title": "t", "state": "OPEN", "isDraft": self.draft, "body": self.body,
                                              "headRefOid": self.head, "statusCheckRollup": rollup}), "")
-        return shell.Done(0, json.dumps({"iid": 7, "web_url": "https://f.test/7", "title": "t", "state": "opened", "draft": self.draft, "description": self.body,
+        return shell.Done(0, json.dumps({"iid": 7, "web_url": "https://f.test/acme/widget/pull/7", "title": "t", "state": "opened", "draft": self.draft, "description": self.body,
                                          "sha": self.head, "head_pipeline": {"status": self.ci, "web_url": "https://f.test/ci"}}), "")
 
     def _gitlab_api(self, args, stdin_text):

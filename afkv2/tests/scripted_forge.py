@@ -606,6 +606,14 @@ class ScriptedForge:
             state["may_start"] = allowed
 
 
+def serve_repository(environ, address, project="acme/widgets"):
+    """Make git reach the repository `project` of both forges at `address`, for each process that runs with `environ`."""
+    environ["GIT_CONFIG_COUNT"] = "2"
+    for number, site in enumerate((GITLAB, GITHUB)):
+        environ[f"GIT_CONFIG_KEY_{number}"] = f"url.{Path(address).as_posix()}.insteadOf"
+        environ[f"GIT_CONFIG_VALUE_{number}"] = f"{site}/{project}.git"
+
+
 def install_scripted_forge(folder, origin, environ, *, jobs=None, login="dev", project="acme/widgets", reads_of_a_run=2):
     """Make the forge of the bare repository `origin` in the new folder `folder`, put its gh and glab first on the PATH
     of `environ`, and answer its handle. `jobs`: job name to `automatic` (ends at once) or `manual` (optional)."""
@@ -618,6 +626,7 @@ def install_scripted_forge(folder, origin, environ, *, jobs=None, login="dev", p
              "jobs": jobs, "rules": [], "changes": {}, "pipelines": {}}
     (folder / "state.json").write_text(json.dumps(state), encoding="utf-8")
     environ["PATH"] = os.pathsep.join([str(_write_launchers(folder)), environ["PATH"]])
+    serve_repository(environ, origin, project)
     return ScriptedForge(folder)
 
 

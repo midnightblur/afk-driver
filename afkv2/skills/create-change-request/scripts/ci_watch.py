@@ -57,6 +57,9 @@ SMALL_LANE = PLUGIN / "skills" / "small-change" / "scripts"
 READY_RULE = ".afkv2/ready.json"
 RULE_REFS = "refs/afkv2/ready-rule"
 RULE_LIMIT = 60
+CHANGE_PAGE = re.compile(r"(https?://([^/:]+)(?::\d+)?/(.+?))/(?:-/merge_requests|pull)/\d+(?:[/?#].*)?")
+URL_REMOTE = re.compile(r"(https?|ssh|git)://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?")
+SSH_REMOTE = re.compile(r"(?:[^@/:]+@)?([^/:]{2,}):(?!/)(.+?)(?:\.git)?/?")
 
 
 def _call(script, verb, payload, limit):
@@ -443,15 +446,42 @@ def _rule_git(*args):
         return out.read().decode("utf-8", "replace")
 
 
-def _rule_text():
-    """The text of the rule file at the newest default branch commit of `origin`; None when that commit has no such file.
+def _remotes():
+    """`(name, host, path, over_ssh)` of each remote that names a repository on a host, `origin` first."""
+    found = []
+    for name, address in re.findall(r"^(\S+)\t(.+) \(fetch\)", _rule_git("remote", "-v"), re.MULTILINE):
+        if match := URL_REMOTE.fullmatch(address):
+            found.append((name, match[2].lower(), match[3].lower(), match[1] == "ssh"))
+        elif match := SSH_REMOTE.fullmatch(address):
+            found.append((name, match[1].lower(), match[2].lower(), True))
+    return sorted(found, key=lambda remote: remote[0] != "origin")
+
+
+def _rule_source(view):
+    """What git fetches the rule from: the remote of the repository of the change, else the address of that repository.
+
+    `origin` can be a fork, whose default branch does not hold the rule of the repository that takes the change.
+    """
+    page = CHANGE_PAGE.fullmatch(view.get("url") or "")
+    if not page:
+        raise Refusal("rule-unreadable", f"the Ready rule cannot be read: the address of the change names no repository: {view.get('url') or '(none)'}")
+    host, path = page[2].lower(), page[3].lower()
+    same_path = [remote for remote in _remotes() if remote[2] == path]
+    exact = [name for name, at, _, _ in same_path if at == host]
+    # An ssh host alias, such as `github.com-work`, keeps the first word of the host as a word of its own.
+    alias = [name for name, at, _, over_ssh in same_path if over_ssh and host.split(".")[0] in re.split(r"[.-]", at)]
+    return next(iter(exact + alias), f"{page[1]}.git")
+
+
+def _rule_text(source):
+    """The text of the rule file at the newest default branch commit of `source`; None when that commit has no such file.
 
     The fetch writes a ref of its own, because a parallel fetch can move FETCH_HEAD and the tracking refs.
     """
     ref = f"{RULE_REFS}/{uuid.uuid4().hex}"
     try:
         _rule_git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance",
-                  "--no-write-fetch-head", "origin", f"+HEAD:{ref}")
+                  "--no-write-fetch-head", source, f"+HEAD:{ref}")
         entry = _rule_git("ls-tree", "--full-tree", ref, "--", READY_RULE).split()
         if not entry:
             return None
@@ -481,7 +511,7 @@ def read_ready_rule(view):
     if view.get("cross_fork"):
         raise Refusal("rule-unreadable", "the change comes from a fork, which does not show the Ready rule of the target "
                                          "repository: the developer marks it Ready by hand")
-    text = _rule_text()
+    text = _rule_text(_rule_source(view))
     if text is None:
         return []
     try:
