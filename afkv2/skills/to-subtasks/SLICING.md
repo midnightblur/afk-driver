@@ -8,7 +8,8 @@
 - Number the files in rank order. A producer always comes before its consumer.
 - A public interface comes from SDD §8 word for word. A missing interface is a gap of the design: send it to `/afkv2:propose-solution`.
 - A staple the PRD accepted gets acceptance bullets on the subtask that owns it, and a `## Seams` row where the SDD names one.
-- Every acceptance bullet traces to the PRD, the SDD or an ADR.
+- Every acceptance bullet traces to the PRD, the SDD, an ADR or a Decisions line of the mockup.
+- An excerpt alone builds nothing. Each part that a quoted Decisions line shows (a menu, a button, a field, a mark, a message) and each move of the mockup is an acceptance bullet of 1 subtask, cited `PROTOTYPE "<words of the line>"`.
 
 ## The gates
 
