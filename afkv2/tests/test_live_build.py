@@ -368,6 +368,13 @@ def test_a_failed_write_of_the_proof_refuses_and_leaves_no_temporary_file(repo, 
     assert list(live_record(repo).parent.iterdir()) == []
 
 
+def test_a_block_that_no_file_can_hold_refuses_and_leaves_no_temporary_file(repo):
+    block = server_block(repo)
+    answer = live_build.prove(repo, live={**block, "start": block["start"] + " # \ud83d"})
+    assert answer["error"]["code"] == "proof-write-failed"
+    assert list(live_record(repo).parent.iterdir()) == []
+
+
 def test_a_branch_name_too_long_for_a_file_name_refuses_and_names_the_file(repo):
     """Each of these letters takes 9 characters in the name of the proof file."""
     write_config(repo, server_block(repo))

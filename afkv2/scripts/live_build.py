@@ -416,7 +416,7 @@ def _write(record: Path, block: dict) -> None:
         record.parent.mkdir(parents=True, exist_ok=True)
         temporary.write_text(json.dumps(block, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         os.replace(temporary, record)
-    except OSError as error:
+    except (OSError, ValueError) as error:  # ValueError: a text that UTF-8 cannot hold
         with suppress(OSError):
             temporary.unlink()
         raise Refusal("proof-write-failed", f"{record}: {error}") from None
