@@ -205,11 +205,11 @@ def prototype_chosen(spec_dir, prototype):
 def uncommitted_prototype(spec_dir):
     """Each file of the prototype, from the repository root, that HEAD does not hold as it is on disk: new, changed,
     deleted or ignored by git."""
-    run = subprocess.run(["git", "-C", str(spec_dir), "status", "--porcelain", "-z", "--ignored", "--untracked-files=all",
-                          "--no-renames", "--", "PROTOTYPE.md", "prototype"], capture_output=True, timeout=60)
-    if run.returncode:
-        raise Refusal("git-failed", f"git status in {spec_dir}: {run.stderr.decode('utf-8', 'replace').strip()}")
-    return sorted(entry[3:] for entry in run.stdout.decode("utf-8", "replace").split("\0") if entry)
+    status = subprocess.run(["git", "-C", str(spec_dir), "status", "--porcelain", "-z", "--ignored", "--untracked-files=all",
+                             "--no-renames", "--", "PROTOTYPE.md", "prototype"], capture_output=True, timeout=60)
+    if status.returncode:
+        raise Refusal("git-failed", f"git status in {spec_dir}: {status.stderr.decode('utf-8', 'replace').strip()}")
+    return sorted(entry[3:] for entry in status.stdout.decode("utf-8", "replace").split("\0") if entry)
 
 
 def _template(ticket):

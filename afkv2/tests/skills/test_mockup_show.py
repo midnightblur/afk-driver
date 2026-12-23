@@ -311,6 +311,8 @@ def test_start_show_and_settle_with_no_live_block_and_no_lavish_give_the_file_pa
     expect_in(mockup.resolve().as_uri(), shown.answer["error"].get("reason", ""), f"{shown.given} (the reason)")
     expect_in("> Fidelity: source-only", Path(start.answer["prototype_md"]).read_text("utf-8"),
               f"{start.given} (PROTOTYPE.md)")
+    git(repo, "add", "-A")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", "the mockup")
     settled = prototype_files(repo, "settle", "--ticket", TICKET)
     expect_ok(settled)
 
