@@ -1935,7 +1935,7 @@ def test_slicing_and_the_walk_name_the_after_merge_subtask():
     assert "`after_merge`" in walk_guide
 
 
-# the mockup reaches the build: execute reads it in the browser and compares, review checks it, the change proves it
+# the mockup reaches the build: execute reads it in the browser and compares, review checks it, the change shows the final build
 
 def test_the_mockup_reaches_the_build_the_review_and_the_change():
     skills = Path(__file__).resolve().parents[2] / "skills"
@@ -1943,5 +1943,7 @@ def test_the_mockup_reaches_the_build_the_review_and_the_change():
     assert "open the mockup at that route in the browser driver" in execute
     assert "<plan>/review/<subtask>.mockup.md" in execute
     assert "| mockup | Does each built screen match its `Mockup:` design ref" in (skills / "code-review" / "CONCERNS.md").read_text("utf-8")
-    assert "`ran` `side by side with the mockup`" in (skills / "create-change-request" / "SKILL.md").read_text("utf-8")
+    change = (skills / "create-change-request" / "SKILL.md").read_text("utf-8")
+    assert "`evidence` the pictures of the final build, `<state>-build.png`" in change
+    assert "side by side with the mockup" not in change
     assert "`prototype_exists` true: also read `prototype`" in (skills / "to-subtasks" / "SKILL.md").read_text("utf-8")
