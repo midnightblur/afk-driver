@@ -5,8 +5,8 @@ affects 4 screens of today. No story names them: the list of loans, the page of 
 reminders. The members and the tools do not change. A fresh headless Claude drafts the mockup by steps 1 to 3 of the skill.
 
 Chrome then walks the mockup from its first screen, by each link, row and control of the reviewer bar. For each affected
-screen, 1 screen of the mockup must hold each part that the app shows today, and words on the change, and a reviewer note must
-link it. Each check compares with fixed words. `1-today.jpg` and
+screen, 1 screen of the mockup must hold each part that the app shows today, and words on the change of its own, and a reviewer
+note must link it. Words that the untouched screen of the tools also shows, such as the reviewer bar, do not count. Each check compares with fixed words. `1-today.jpg` and
 `2-mockup.jpg` show the affected screens of the app and of the mockup, and `3-checks.json` what each check saw; the 3 files
 go to `AFKV2_EVIDENCE`.
 
@@ -45,6 +45,9 @@ TODAY = {  # each affected screen: its route in the app, and each part that it s
     "the home page": ("#/home", ["Out now", "Due today", "Late", "Free tools", "Latest returns", "Returned on"]),
     "the reminders": ("#/reminders", ["Send by", "Send to all", "Skip this week", "Days late", "Last reminder", "Due back"]),
 }
+NEW = "the new page Pause rules"
+UNTOUCHED = ["Tools", "Add tool", "Bought in"]  # a screen that the feature does not affect: its words, such as the reviewer bar and the menu, say no change
+CHANGE = r"[^.]{0,40}\bpaus\w*[^.]{0,40}"
 PROMPT = """The developer runs /afkv2:prototype for the ticket DEMO-1, and is at the keyboard. Follow {skill}/SKILL.md.
 <this skill's folder> is {skill}, and <python> is {python}.
 
@@ -111,6 +114,10 @@ def screen_of(seen):
     return re.split(r"[?/]", seen["route"].removeprefix("#/"))[0]
 
 
+def words_of(routes, without=frozenset()):
+    return " ".join(part for route in routes for part in route["parts"] if part not in without)
+
+
 def missing(words, parts):
     return [part for part in parts if part.lower() not in words.lower()]
 
@@ -123,27 +130,27 @@ def check(routes):
     if len(screens) > 1:
         screens.pop("", None)  # the start address shows a screen that also has its own route
     listed = {re.split(r"[?/]", link.removeprefix("#/"))[0] for route in routes for note in route["notes"] for link in note["links"]}
+    untouched = min(screens, key=lambda one: len(missing(words_of(screens[one]), UNTOUCHED)))
+    shared = {part for route in screens[untouched] for part in route["parts"]}
     for name, (_, parts) in TODAY.items():
         # Each row or card of a mockup can lead to its own state of 1 screen, so the words of all its states count.
-        best = min(screens, key=lambda one: len(missing(" ".join(route["words"] for route in screens[one]), parts)))
+        best = min(screens, key=lambda one: len(missing(words_of(screens[one]), parts)))
         states = screens[best]
-        words = " ".join(route["words"] for route in states)
-        lost, change = missing(words, parts), re.findall(r"[^.]{0,40}\bpaus\w*[^.]{0,40}", " ".join(
-            re.sub(r"Pause rules", "", route["words"], flags=re.I) for route in states), re.I)
-        pictures[name] = next((route["picture"] for route in states if re.search(r"paus", re.sub("pause rules", "", route["words"], flags=re.I), re.I)),
-                              states[0]["picture"])
+        lost, change = missing(words_of(states), parts), re.findall(CHANGE, words_of(states, shared), re.I)
+        pictures[name] = next((route["picture"] for route in states if re.search(CHANGE, words_of([route], shared), re.I)), states[0]["picture"])
         seen[name] = {"route": f"#/{best}", "parts of today that are missing": lost, "the change": change[:3], "in the reviewer list": best in listed}
         if lost:
             failed.append(f"{name}: expected: each part of today {parts}; actual: missing {lost}; input: route #/{best}")
         if not change:
-            failed.append(f"{name}: expected: a word on the pause; actual: none; input: route #/{best}")
+            failed.append(f"{name}: expected: a word on the pause that the screen of the tools does not show; actual: none; input: route #/{best}")
         if best not in listed:
             failed.append(f"{name}: expected: a link in a reviewer note; actual: links to {sorted(listed)}; input: route #/{best}")
-    rules = [one for one in screens if not missing(" ".join(route["words"] for route in screens[one]), ["Pause rules", "reason", "days"])
+    rules = [one for one in screens if not missing(words_of(screens[one]), ["Pause rules", "reason", "days"])
              and one not in {value["route"].removeprefix("#/") for value in seen.values()}]
-    seen["the new page Pause rules"] = rules
+    seen[NEW] = rules
+    pictures[NEW] = screens[rules[0]][-1]["picture"] if rules else None
     if not rules:
-        failed.append(f"the new page Pause rules: expected: 1 screen with its reasons and its days; actual: none of {sorted(screens)}")
+        failed.append(f"{NEW}: expected: 1 screen with its reasons and its days; actual: none of {sorted(screens)}")
     return seen, failed, pictures
 
 
@@ -167,7 +174,7 @@ def main(argv=None):
     answer = {"folder": str(world.root), **run, "seen": seen, "failed": failed}
     evidence = Path(os.environ.get("AFKV2_EVIDENCE") or world.root)
     live.sheet(world, "The app today", ["today"], [(name, today[route]) for name, (route, _) in TODAY.items()], evidence / "1-today.jpg")
-    live.sheet(world, "The mockup of the agent", ["with the change"], [(name, pictures[name]) for name in TODAY], evidence / "2-mockup.jpg")
+    live.sheet(world, "The mockup of the agent", ["with the change"], [(name, picture) for name, picture in pictures.items() if picture], evidence / "2-mockup.jpg")
     live.write(evidence / "3-checks.json", json.dumps(answer, indent=1))
     print(json.dumps(answer, indent=1))
     print("\n".join(failed), file=sys.stderr)

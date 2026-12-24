@@ -239,15 +239,15 @@ function picture(inTab, address, file) {
 
 const MOST_ROUTES = 60;
 const LOOK = `(() => {
-  const words = root => {
+  const partsOf = root => {
     const parts = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) if (!walker.currentNode.parentElement.closest("script, style, template")) parts.push(walker.currentNode.data);
     for (const node of root.querySelectorAll("[placeholder], [aria-label], [title]")) parts.push(node.placeholder ?? "", node.ariaLabel ?? "", node.title ?? "");
-    return parts.join(" ").replace(/\\s+/g, " ");
+    return parts.map(part => part.replace(/\\s+/g, " ").trim()).filter(Boolean);
   };
   const links = root => [...root.querySelectorAll('a[href*="#/"]')].map(node => node.getAttribute("href")).filter(link => link.startsWith("#/"));
-  return { route: location.hash, words: words(document.body), links: links(document),
-    notes: [...document.querySelectorAll(".mockup-note, [data-mockup-note-key]")].map(note => ({ words: words(note), links: links(note) })),
+  return { route: location.hash, parts: partsOf(document.body), links: links(document),
+    notes: [...document.querySelectorAll(".mockup-note, [data-mockup-note-key]")].map(note => ({ links: links(note) })),
     rows: document.querySelectorAll("tbody tr").length };
 })()`;
 
