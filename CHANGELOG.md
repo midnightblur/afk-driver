@@ -12,6 +12,37 @@ release page.
 
 The 1.x history of the retired `afk` plugin is in `CHANGELOG.md` on the branch `v1`.
 
+## [2.3.0] - 2026-12-24
+
+### Added
+
+- The screen guide `core/SCREENS.md`. An agent that builds a screen from a mockup uses the
+  mockup and the real build side by side in a browser: the same moves on both, pictures of
+  each state, then fixes until they work and look alike. Each difference that stays has a
+  named reason in a record.
+- `/afkv2:autopilot`: a screen subtask is done only with a complete record of the comparison
+  with the mockup of the last commit. An unfinished screen subtask of a running plan needs it
+  too. The report names each difference that stays.
+- `/afkv2:code-review`: a reviewer repeats the comparison for each subtask with a mockup.
+
+### Changed
+
+- `/afkv2:propose-verification` and `/afkv2:to-subtasks` use the mockup, and give each of its
+  moves to a test row and to a subtask. The subtask that builds a part gives it its look.
+- Agents look up the standard components, required marks and validation of the repository
+  before they build a screen.
+- `/afkv2:prototype`: a mockup settles only when it is committed. A run does not start on a
+  plan that quotes an outdated mockup.
+- `/afkv2:create-change-request`: a screen compared with a mockup gets a proof line with
+  pictures of its final build.
+- `/afkv2:dogfood`: a session starts from `main` with no question, unless the ask names
+  another branch.
+
+### Fixed
+
+- The plan check and the verification plan find a proven live build when git ignores
+  `.afkv2/config.json`.
+
 ## [2.2.0] - 2026-12-23
 
 ### Added
