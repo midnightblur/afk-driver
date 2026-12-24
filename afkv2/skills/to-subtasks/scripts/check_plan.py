@@ -350,6 +350,18 @@ class Base:
         target = Path(where) / path if kind else None
         return target.read_text("utf-8", "replace") if target and target.is_file() else None
 
+    def read_ignored(self, path):
+        """The text of a file that git ignores, from the worktree of the feature branch; None when there is none."""
+        kind, where = self.source
+        folder = None
+        for line in (self._line("worktree", "list", "--porcelain") or "").splitlines() if kind == "ref" else ():
+            if line.startswith("worktree "):
+                folder = line.removeprefix("worktree ")
+            elif line == f"branch {where}":
+                target = Path(folder) / path
+                return target.read_text("utf-8", "replace") if target.is_file() else None
+        return None
+
 
 def _anchor_failures(where, path, anchor, base):
     failures = []
@@ -554,13 +566,13 @@ def _unproven_live(app, base):
     if app != APP_CONFIG:
         return None
     try:
-        live = json.loads(base.read(CONFIG_FILE) or "{}").get("live")
+        live = json.loads(base.read(CONFIG_FILE) or base.read_ignored(CONFIG_FILE) or "{}").get("live")
     except (ValueError, AttributeError):
         live = None
     if isinstance(live, dict) and live.get("proven_head"):
         return None
     return (f"the `{APP_MARK} {APP_CONFIG}` line needs a proven live block (`live` with `proven_head`) in {CONFIG_FILE} "
-            f"on {base.name or 'the repository'}")
+            f"on {base.name or 'the repository'}, or in the worktree of that branch when git ignores the file")
 
 
 def _chain_of(subtask, by_id):
