@@ -870,6 +870,72 @@ def test_a_ruling_fix_can_close_a_finding_that_stayed_unfixed_and_a_reopen_opens
     assert [item["id"] for item in review("finish")[1]["left"]["blocking"]] == [ident]
 
 
+def rounds_file(review):
+    return review.plan / "review" / "0001-a.rounds.json"
+
+
+def parked_at_the_cap(review):
+    """A finding whose delta item failed its check twice, after the review stopped."""
+    ident = fixed_at_the_cap(review)
+    _, check = review("delta-begin")
+    review("delta-record", verdicts=verdicts(check, "reopened"))
+    review("delta-fix", id=ident, result="fixed", sha="again12")
+    _, second = review("delta-begin")
+    assert review("delta-record", verdicts=verdicts(second, "reopened"))[1]["next"] == "park"
+    review("finish")
+    return ident
+
+
+def ruling_check(review, verdict, **fix):
+    review("ruling-fix", ruling="the answer of the developer", shas=["rul1234"], **fix)
+    _, check = review("delta-begin")
+    return review("delta-record", verdicts=verdicts(check, verdict))[1]
+
+
+def test_a_confirmed_ruling_fix_replaces_the_parked_item_of_its_finding(review):
+    ident = parked_at_the_cap(review)
+    assert ruling_check(review, "confirmed", finding=ident)["next"] == "stop"
+    _, report = review("finish")
+    assert report["delta"]["parked"] == [] and report["delta"]["confirmed"] == ["r1"] and report["left"]["blocking"] == []
+    old = json.loads(rounds_file(review).read_text(encoding="utf-8"))["delta"]["items"][0]
+    assert (old["id"], old["status"], old["replaced_by"], old["checks"]) == (ident, "replaced", "r1", 2)
+
+
+def test_a_parked_item_stays_parked_until_the_ruling_fix_is_confirmed(review):
+    ident = parked_at_the_cap(review)
+    review("ruling-fix", ruling="the answer", shas=["rul1234"], finding=ident)
+    assert [item["id"] for item in review("finish")[1]["delta"]["parked"]] == [ident]
+    _, check = review("delta-begin")
+    review("delta-record", verdicts=verdicts(check, "reopened"))
+    assert [item["id"] for item in review("finish")[1]["delta"]["parked"]] == [ident]
+
+
+def test_a_confirmed_ruling_fix_of_no_finding_or_of_another_leaves_the_item_parked(review):
+    ident = parked_at_the_cap(review)
+    assert ruling_check(review, "confirmed")["next"] == "park"
+    assert [item["id"] for item in review("finish")[1]["delta"]["parked"]] == [ident]
+
+
+def test_an_item_that_parks_after_a_confirmed_one_stays_parked(review):
+    ident = parked_at_the_cap(review)
+    ruling_check(review, "confirmed", finding=ident)
+    ruling_check(review, "reopened", finding=ident)
+    review("delta-fix", id="r2", result="unfixed", reason="needs a ruling")
+    assert [item["id"] for item in review("finish")[1]["delta"]["parked"]] == ["r2"]
+
+
+def test_finish_replaces_the_parked_item_in_a_rounds_file_of_an_older_version(review):
+    ident = parked_at_the_cap(review)
+    ruling_check(review, "confirmed", finding=ident)
+    state = json.loads(rounds_file(review).read_text(encoding="utf-8"))
+    state["delta"]["items"][0]["status"] = "parked"
+    state["delta"]["items"][0].pop("replaced_by", None)
+    rounds_file(review).write_text(json.dumps(state), encoding="utf-8")
+    assert review("finish")[1]["delta"]["parked"] == []
+    old = json.loads(rounds_file(review).read_text(encoding="utf-8"))["delta"]["items"][0]
+    assert (old["status"], old["replaced_by"]) == ("replaced", "r1")
+
+
 def test_a_ruling_fix_names_a_finding_that_exists(review):
     stopped_clean(review)
     code, answer = review("ruling-fix", ruling="x", shas=["a"], finding="f9")

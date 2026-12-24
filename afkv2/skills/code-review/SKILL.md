@@ -38,7 +38,7 @@ The review is done when `finish` answers `ok: true` with an empty `delta.owed`.
 
 ## The delta check
 
-A critical or high fix made in round 3 owes this check. So does a fix made for a ruling after the review stopped: first `ruling-fix` with `ruling` (the ruling's words), `shas` (its fix commits) and optional `finding` (the id it closes).
+A critical or high fix made in round 3 owes this check. So does a fix made for a ruling after the review stopped: first `ruling-fix` with `ruling` (the ruling's words), `shas` (its fix commits) and optional `finding` (the id it closes). Always give `finding` when the ruling answers a parked item: only then does the confirmed fix replace that item, so it leaves `delta.parked`.
 
 1. **Open.** `delta-begin`. The answer holds `items`, each with `id`, `kind`, `answers` and `commits`.
 2. **Read.** Start one fresh read-only subagent. Give it `git show` of only these commits and each item's `answers`. Ask for one verdict per item: `confirmed` when the commits do what `answers` asks, `reopened` when they do not, with one `why`. It raises no new finding.

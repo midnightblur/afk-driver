@@ -403,6 +403,19 @@ def _reopen(state, item, why):
         entry.update(outcome=None, sha=None, reason=why)
 
 
+def _replace_parked(state):
+    """A confirmed item replaces each earlier parked item of its finding. Answers whether one changed."""
+    changed, items = False, _delta(state)["items"]
+    for index, item in enumerate(items):
+        if item["status"] != "confirmed" or item["finding"] is None:
+            continue
+        for old in items[:index]:
+            if old["status"] == "parked" and old["finding"] == item["finding"]:
+                old.update(status="replaced", replaced_by=item["id"])
+                changed = True
+    return changed
+
+
 def delta_record(payload):
     """A delta check only confirms or reopens what its commits answer: a verdict on anything else is refused."""
     path = _state_path(payload)
@@ -423,6 +436,7 @@ def delta_record(payload):
             item["checks"] += 1
             item.update(status="confirmed", why=verdict["why"])
     delta["open"] = None
+    _replace_parked(state)
     _save(path, state)
     parked, reopened = _delta_items(state, "parked"), _delta_items(state, "reopened")
     return ok(next="park" if parked else "fix" if reopened else "stop",
@@ -524,6 +538,8 @@ def finish(payload):
     state = _started(path, payload["subtask"])
     if _open_round(state) is not None:
         raise Refusal("round-open", "a round has no findings yet: run `record`")
+    if _replace_parked(state):  # a rounds file that 2.4.0 or older wrote
+        _save(path, state)
     if state["stopped_by"] is None:
         state["stopped_by"] = _stop_reason(state)
         _save(path, state)
