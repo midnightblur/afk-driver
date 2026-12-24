@@ -776,6 +776,22 @@ def test_the_round_walks_the_whole_plan_and_asks_a_sign_per_section():
     assert "Never plan a `static` row" in levels and "Plan a `unit` row only for a critical algorithm" in levels
 
 
+def test_a_plan_starts_from_what_the_change_affects():
+    skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    draft = (SKILL_DIR / "DRAFT.md").read_text(encoding="utf-8")
+    assert skill.index("| What the change affects | `signoff` |") < skill.index("| 1 per story | `signoff` |")
+    assert 'each existing aspect of the product that the change affects, by [DRAFT.md](DRAFT.md) "What the change affects"' in skill
+    assert draft.index("## What the change affects") < draft.index("## The draft")
+    critique = draft.split("## The critique", 1)[1].split("## The reconcile", 1)[0]
+    assert "an existing aspect that the change affects and the plan misses" in critique
+    assert "start with an item halfway" in critique
+
+
+def test_the_judge_holds_an_acceptance_test_to_the_start_and_the_sign_in_of_its_row():
+    prompt = (SKILL_DIR.parents[1] / "scripts" / "other_provider.py").read_text(encoding="utf-8")
+    assert "the test prepares only what the `given` of the row says" in prompt
+
+
 def test_the_coverage_proof_names_a_criterion_proven_only_at_an_accepted_lower_level(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
     rows = [row("VR-001", ["AC-001"], "integration", status="lower: ui-e2e to integration · c-low"),

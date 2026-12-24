@@ -122,7 +122,8 @@ because it uses the public interface, not internals.
    - level: the test has the attributes of its level and no sign of no value. API: asserts status, body and \
 effect; owns its data; covers error and permission paths; polls, never sleeps. UI end to end: asserts what the user \
 sees; role or label locators; waiting assertions; isolated; a trace on failure. Acceptance: business language; a \
-concrete outcome; each outcome bound to its own evidence. Signs of no value: a status-only assert, fixed sleeps, \
+concrete outcome; each outcome bound to its own evidence; the test prepares only what the `given` of the row says, and \
+people sign in and jobs start as its `environment` says. Signs of no value: a status-only assert, fixed sleeps, \
 structural selectors, a screenshot nobody asserts, a test that depends on the test before.
    - flaky: no flaky sign: no fixed sleep, no dependence on order, time or shared state.
 5. `result`: pass only when what you saw matches the row and every check passes; else fail.
