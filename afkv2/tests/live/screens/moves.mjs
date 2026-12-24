@@ -5,6 +5,8 @@
  *   moves.mjs alike <folder> <folder>    compares the pictures of 2 sides, prints 1 JSON object that says how much of
  *                                        the screen looks the same after each move, in percent
  *   moves.mjs picture <address> <file>   takes 1 picture of the whole page
+ *   moves.mjs walk <address> <folder>    opens each hash route that a link or a table row leads to, prints 1 JSON list with
+ *                                        what each route shows, and leaves <folder>/<number>.png of each
  * It writes the profile of the browser to a new folder in the current folder. The caller deletes it: a stopped Chrome
  * can hold its files for half a minute.
  */
@@ -235,6 +237,44 @@ function picture(inTab, address, file) {
   });
 }
 
+const MOST_ROUTES = 60;
+const LOOK = `(() => {
+  const words = root => { const copy = root.cloneNode(true); copy.querySelectorAll("script, style").forEach(node => node.remove());
+    return [copy.textContent, ...[...root.querySelectorAll("[placeholder], [aria-label], [title]")].flatMap(node => [node.placeholder, node.ariaLabel, node.title])].filter(Boolean).join(" ").replace(/\\s+/g, " "); };
+  const links = root => [...root.querySelectorAll('a[href*="#/"]')].map(node => node.getAttribute("href")).filter(link => link.startsWith("#/"));
+  return { route: location.hash, words: words(document.body), links: links(document),
+    notes: [...document.querySelectorAll(".mockup-note, [data-mockup-note-key]")].map(note => ({ words: words(note), links: links(note) })),
+    rows: document.querySelectorAll("tbody tr").length };
+})()`;
+
+/** Each route that a user reaches from the first screen by a link or a click on 1 of the first rows of a table. */
+function walk(inTab, address, folder) {
+  return inTab(address, async page => {
+    const js = async expression => (await page.call("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+    const rest = () => new Promise(resolve => setTimeout(resolve, 150));
+    const go = async route => { await js(`location.hash = ${JSON.stringify(route)}`); await rest(); };
+    await until("the page", () => js("document.readyState === 'complete' && document.body.innerText.trim() !== ''"), Boolean, START_MS);
+    await rest();
+    const seen = [], waiting = [(await js("location.hash")) || ""];
+    while (waiting.length && seen.length < MOST_ROUTES) {
+      const route = waiting.shift();
+      if (seen.some(one => one.asked === route)) continue;
+      if (route) await go(route);
+      const look = { asked: route, ...await js(LOOK) };
+      await shoot(page, path.join(folder, `${seen.length}.png`));
+      seen.push(look);
+      waiting.push(...look.links);
+      for (let row = 0; row < Math.min(look.rows, 3); row += 1) {
+        await js(`document.querySelectorAll("tbody tr")[${row}]?.click()`);
+        await rest();
+        const now = await js("location.hash");
+        if (now !== look.route) { waiting.push(now); await go(look.route || "#/"); }
+      }
+    }
+    console.log(JSON.stringify(seen));
+  });
+}
+
 async function shoot(page, file) {
   const { cssContentSize } = await page.call("Page.getLayoutMetrics");
   const format = file.endsWith(".png") ? { format: "png" } : { format: "jpeg", quality: 80 };
@@ -266,7 +306,7 @@ async function main(verb, ...args) {
         await browser.call("Target.closeTarget", { targetId });
       }
     };
-    await { moves, alike, picture }[verb](inTab, ...args);
+    await { moves, alike, picture, walk }[verb](inTab, ...args);
   } finally {
     browser?.close();
     chrome?.kill();

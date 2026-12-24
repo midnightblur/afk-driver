@@ -1,6 +1,6 @@
 # Mockup rules
 
-A mockup is 1 self-contained HTML file in the `prototype/` folder of the spec folder, and it holds every screen. It looks like the app, and the developer can use it: clicks move between screens, forms check their input, and actions change the in-file state. `prototype_files.py check` enforces the rules of "The file" and "Screens and routes", and the key of "Help text and notes to the reviewer"; the other rules are yours.
+A mockup is 1 self-contained HTML file in the `prototype/` folder of the spec folder, and it holds every new screen and every existing screen that the feature affects. It looks like the app, and the developer can use it: clicks move between screens, forms check their input, and actions change the in-file state. `prototype_files.py check` enforces the rules of "The file" and "Screens and routes", and the key of "Help text and notes to the reviewer"; the other rules are yours.
 
 ## The file
 
@@ -18,11 +18,20 @@ lavish annotates only the file that it opened, and it refuses a load of that fil
 - Link only to a `#` route. Never link to another file, never call `location.assign`, `location.replace` or `location.reload`, and never let a form submit: handle it in script.
 - lavish drops the hash when it reloads the file after an edit. Keep the route in `window.name` at each render, such as `mockup:#/detail?id=7`, and restore it on load when the hash is empty. An unknown route shows the entry screen.
 
+## Changed screens
+
+An existing screen that the feature affects is drawn whole, from its current state.
+
+- First draw the screen as it is today, with every part that its screenshot or its source shows: each column, filter, field, section, button, menu, tab and footer, in their order and with their words. Compare it with the screenshot before you add anything. Never draw a shorter version of it.
+- Then put the change on top. Keep each part that the feature does not touch as it is, and show the change in each state that it reaches, such as a row in a new state, its filter value and its count.
+- Mark each part that is new, changed or removed with a note to the reviewer ("Help text and notes to the reviewer"), such as "Mockup note: new filter value".
+- The reviewer bar, which holds the key of the notes, lists every new and every changed screen, each as a link to its route with the word new or changed. The bar is on every screen, and the list is a note to the reviewer.
+
 ## App shell and neighbours
 
 - Every screen sits inside the app shell: the global navigation, the header and the breadcrumbs of the anchor, with the right navigation item active.
 - The mockup is clickable from the entry screen: the developer reaches each new screen by a click from the screen where a story starts, never by a direct open of the new screen.
-- Each neighbour screen that the shell or the new screen links to is a stub inside the app shell: its layout, a static content block, and no link deeper than 1 level. A link past the stubs does nothing.
+- Each neighbour screen that the feature does not affect, and that the shell or a drawn screen links to, is a stub inside the app shell: its layout, a static content block, and no link deeper than 1 level. A link past the stubs does nothing.
 
 ## Components of the anchor
 
@@ -45,7 +54,7 @@ Every screen holds each standard of the anchor: the `Standards` section of the c
 ## Help text and notes to the reviewer
 
 - Always visible stay only labels, values, states, error messages and empty states. Put each other product text, such as additional information, an instruction or an explanation, in a contextual tooltip: an info icon beside its label or heading. The tooltip opens on hover and on keyboard focus, closes on Esc, and stays inside the viewport. Draw it from the tooltip of the anchor; with none, build it from the tokens of the anchor and name it in the Decisions section.
-- A text that is for the reviewer and is not in the product is a note to the reviewer, such as "New in this release", "as today", "made-up data" or why a screen does not change. Give each note the class `mockup-note`, and 1 style that no product text uses, such as a dashed border in a colour the app does not use, a tinted background and the prefix "Mockup note: ". Never mix a note into a product text.
+- A text that is for the reviewer and is not in the product is a note to the reviewer, such as "New in this release", "as today", "made-up data", the list of new and changed screens or why a screen does not change. Give each note the class `mockup-note`, and 1 style that no product text uses, such as a dashed border in a colour the app does not use, a tinted background and the prefix "Mockup note: ". Never mix a note into a product text.
 - Show the key of that style on every screen: 1 element with the class `mockup-note` and the attribute `data-mockup-note-key`, such as in a top bar, that says that a text in this style is a note for the reviewer and is not in the product. `prototype_files.py check` refuses a mockup with no key (`no-note-key`).
 
 ## Data shapes

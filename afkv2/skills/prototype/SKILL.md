@@ -1,11 +1,11 @@
 ---
 name: prototype
-description: /afkv2:prototype — turns a settled PRD that adds or changes a screen into 1 clickable HTML mockup that holds every screen and looks like the app, with made-up data. Anchors on the design catalog, the live app or the frontend source, shows the mockup file in lavish or by its file:// path, edits it for each note, and settles PROTOTYPE.md and the INDEX row. Stops with no_ui when no story adds or changes a screen. Use after the PRD is settled, before the design.
+description: /afkv2:prototype — turns a settled PRD into 1 clickable HTML mockup that holds each new screen and each existing screen that the feature affects, drawn from its current state, looks like the app and has made-up data. Anchors on the design catalog, the live app or the frontend source, shows the mockup file in lavish or by its file:// path, edits it for each note, and settles PROTOTYPE.md and the INDEX row. Stops with no_ui when the feature affects no screen. Use after the PRD is settled, before the design.
 ---
 
 # /afkv2:prototype
 
-1 run turns the screen stories of a settled PRD into 1 clickable mockup that holds every screen, takes the developer's notes on it, and settles `PROTOTYPE.md`. Write each mockup by [MOCKUP.md](MOCKUP.md), and `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). Only this skill writes `PROTOTYPE.md` and the `INDEX.md` Prototype row.
+1 run turns a settled PRD into 1 clickable mockup that holds every screen that the feature adds or affects, takes the developer's notes on it, and settles `PROTOTYPE.md`. Write each mockup by [MOCKUP.md](MOCKUP.md), and `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). Only this skill writes `PROTOTYPE.md` and the `INDEX.md` Prototype row.
 
 ## Hands-off
 
@@ -59,7 +59,16 @@ The parallel-mode verbs of [core/PARALLEL.md](../../core/PARALLEL.md):
 
 ## No screen, no mockup
 
-Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no story adds or changes a screen, stop with `no_ui`: the run writes no file, shows no mockup, starts no app and leaves the `INDEX.md` Prototype row as it is. Tell the developer that the feature has no screen to draw.
+Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no story adds or changes a screen, find the affected screens by "The affected screens", 1 and 2, first: the feature can change a screen that no story names. When that search finds none either, stop with `no_ui`: the run writes no file, shows no mockup, starts no app and leaves the `INDEX.md` Prototype row as it is. Tell the developer that the feature has no screen to draw, and what you searched.
+
+## The affected screens
+
+A feature changes more screens than its stories name. Find them all before you draw.
+
+1. **Find.** List each thing that the feature changes: data, a state, a rule, a right, an action, a message. For each, follow the code to every place where a user meets it, in every frontend: a page, a list with its columns, filters and sorts, a form, a dialog, a menu, a count, a report, an export, a notification. Search also for the screens that read the thing indirectly, such as a count of the rows in 1 state. Delegate the search to a subagent, and take back 1 line per screen with a file citation.
+2. **Sort.** Each screen is `new`, `changed` or `not changed`, with why. `changed` holds each screen where the user sees or does something different after the feature. The PRD does not say how a changed screen looks: draw what follows from the PRD, and name it in the Decisions section. It does not say how the screen must behave: that is a PRD gap (step 5).
+3. **Capture.** Open each changed screen in the running app, and take a screenshot of each state that the feature touches, by step 2 of "Steps". With no running app, read its source, and list every part of it with a file citation.
+4. **Show the list.** Tell the developer the new and the changed screens, and each screen that you checked and that does not change, 1 line each. Do not wait for an answer.
 
 ## Steps
 
@@ -81,7 +90,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    | `anchor` | Read |
    |----------|------|
    | `catalog` | the catalog README and its cards in `frontend.catalog`: copy each checked card as it is. A card of `catalog_unchecked` is a lead, not the look: compare it with the live app first, and fix the mockup to the live app |
-   | `live` | screenshots of the live app: its shell and the screen type nearest each new screen |
+   | `live` | screenshots of the live app: its shell, the screen type nearest each new screen, and each changed screen |
    | `source` | the tokens, the components and the shell in `frontend.source`; delegate the read to a subagent, and take back a digest with a file citation for each item and the parts of each component |
 
    With a `live` block in the answer, also on the `catalog` anchor, start the app:
@@ -98,9 +107,11 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
    Look up the practice of each new screen by "Practices" in the core behaviors: a screen of the app with the same shape, such as a config dialog for the same kind of scope. Copy its fields, its picker filters and its validations; a difference is a Decisions line with why.
 
+   Find, sort and capture the affected screens by "The affected screens". This is also done on the `catalog` anchor: a catalog holds shapes, not the current screens.
+
    Also map the neighbours of each screen: the screens a story enters from, and the screens the new screen links to.
 
-3. **Draft.** Write 1 mockup file with every screen into `mockup_dir`, by [MOCKUP.md](MOCKUP.md) and by "Bound to the PRD", with made-up data only: copy the look of the app, and never copy a record from a screenshot, the live screen or its database. Only this file is the mockup: a version that you build from parts elsewhere goes into it before you show it. A mockup of an earlier run is already in `mockup_dir`: keep it and its edits, and change it instead of a new draft. It has 1 file per screen: merge the screens and their edits into 1 file, and delete the other files. The direction is unclear: give 2 to 3 variants in the file. Run `check` on the mockup, and fix each line it names. Done when `check` answers ok.
+3. **Draft.** Write 1 mockup file with every new and changed screen into `mockup_dir`, by [MOCKUP.md](MOCKUP.md) and by "Bound to the PRD", with made-up data only. Draw each changed screen by "Changed screens" in [MOCKUP.md](MOCKUP.md): first as it is today, then the change on top. Copy the look of the app, and never copy a record from a screenshot, the live screen or its database. Only this file is the mockup: a version that you build from parts elsewhere goes into it before you show it. A mockup of an earlier run is already in `mockup_dir`: keep it and its edits, and change it instead of a new draft. It has 1 file per screen: merge the screens and their edits into 1 file, and delete the other files. The direction is unclear: give 2 to 3 variants in the file. Run `check` on the mockup, and fix each line it names. Done when `check` answers ok.
 
 4. **Take the notes.** By "Notes loop".
 
@@ -108,10 +119,10 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
 
 6. **Settle.** Only the developer settles a direction. Then:
    1. Delete the losing variants and the switcher bar from the mockup. Run `check` again.
-   2. **Capability walk.** Click every story and acceptance criterion of the PRD through the mockup, from its entry screen. The Coverage table holds 1 row per story: `reachable`, or `gap` when the story or one of its criteria cannot be reached. Name each criterion that is a gap in the Decisions section.
+   2. **Capability walk.** Click every story and acceptance criterion of the PRD through the mockup, from its entry screen. Then open each new and each changed screen of the list, and see its change. The Coverage table holds 1 row per story: `reachable`, or `gap` when the story or one of its criteria cannot be reached. Name each criterion that is a gap in the Decisions section.
    3. **Component walk.** Compare each region of the mockup with its anchor component. A region that drops a part of its anchor component, or changes its sizes, type or colours, is a difference: fix it, unless a line of the Decisions section names it with why.
    4. **Data-shape walk.** For each element that shows data, find the record of each shape by MOCKUP.md "Data shapes" and look at it on its screen. Add a missing record to the made-up data, and fix each cut value, overflow or broken layout.
-   5. **Fidelity pass.** With the app running, put each mockup side by side with the live screenshots, and fix each difference in the shell, the spacing, the type and the components. Record what you compared and each difference left. With no app running, mark the fidelity by the anchor: `catalog` when `catalog_unchecked` is empty, else `source-only`.
+   5. **Fidelity pass.** With the app running, put each mockup side by side with the live screenshots, and fix each difference in the shell, the spacing, the type and the components. A changed screen differs from its screenshot only by the change: a part of today that is missing or simpler is a difference to fix. Record what you compared and each difference left. With no app running, mark the fidelity by the anchor: `catalog` when `catalog_unchecked` is empty, else `source-only`.
    6. Write `PROTOTYPE.md` by [PROTOTYPE-FORMAT.md](PROTOTYPE-FORMAT.md). The fidelity mark comes from the anchor and the fidelity pass.
    7. Run `settle`. Its secret scan comes first; then it refuses `not-committed`: commit the files that it names, run `settle` again, and commit `INDEX.md`. `missing-input`: the spec folder has no `INDEX.md`; stop, and name `/afkv2:to-prd`. On any other refusal, fix each named file or problem, and run `settle` again. Never report done before `settle` answers ok: its secret scan covers every file the run wrote.
 
@@ -125,7 +136,7 @@ Read the `## User Stories` and `## Acceptance Criteria` of the PRD. When no stor
    | State | When |
    |-------|------|
    | `settled` | `settle` answered ok |
-   | `no_ui` | no story adds or changes a screen |
+   | `no_ui` | no story adds or changes a screen, and the search finds no affected screen |
    | `prd_gap` | step 5 stopped the run |
    | `prd_change` | the developer changes a settled requirement, by "Bound to the PRD" |
    | `stopped` | the developer stopped the run before a settle |

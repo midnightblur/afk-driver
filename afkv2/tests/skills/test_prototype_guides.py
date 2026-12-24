@@ -61,6 +61,15 @@ def test_no_screen_story_stops_with_no_ui():
 
 # --- VR-006 (PRD AC-014): "chat only", at any time, ends lavish and takes every later note in chat
 
+def test_the_mockup_covers_each_existing_screen_that_the_feature_affects():
+    for phrase in ("a feature changes more screens than its stories name", "in every frontend",
+                   "open each changed screen in the running app", "each screen that you checked and that does not change"):
+        _states(SKILL_MD, "## The affected screens", phrase)
+    _states(SKILL_MD, "## No screen, no mockup", "find the affected screens")
+    for phrase in ("first draw the screen as it is today", "never draw a shorter version", "lists every new and every changed screen"):
+        _states(MOCKUP_MD, "## Changed screens", phrase)
+
+
 def test_chat_only_ends_lavish_for_the_run():
     chat_only = "### Chat only"
     _states(SKILL_MD, chat_only, '"chat only"')
