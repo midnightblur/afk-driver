@@ -1,9 +1,6 @@
 """Read a repository's `.afkv2/config.json` and answer one JSON object.
 
 Command: `afkv2_config.py read [--start DIR] [--no-frontends]`. `--no-frontends` skips the `frontends` list. Exit 0 ok, 1 refused, 2 unreadable input.
-
-A repository can ignore its config in git. The worktree of a run branch then has no copy, and reads the file of the
-worktree of its feature branch. `repo_root` stays the checkout of `start`, so a live build starts there.
 """
 
 from __future__ import annotations
@@ -12,7 +9,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path, PurePath
 from urllib.parse import urlsplit
@@ -20,8 +16,6 @@ from urllib.parse import urlsplit
 CONFIG_DIR = ".afkv2"
 CONFIG_FILE = "config.json"
 DATA_FOLDER_NAME = "afkv2"
-RUN_SUFFIX = "-run"
-GIT_SECONDS = 60
 TRACKER_KINDS = ("jira", "github-issues")
 OWNERSHIP_GRADES = ("own", "shared")
 FORGE_KINDS = ("github", "gitlab")
@@ -50,7 +44,8 @@ def read_config(start: str | os.PathLike | None = None, *, with_live: bool = Tru
     `with_live=False` skips the stored `live` block, so a caller can replace a bad one.
     `with_frontends=False` skips the `frontends` list, so a caller that never reads it is not refused by a bad one."""
     try:
-        config_file, repo_root = _find_config(Path(start or os.getcwd()).resolve())
+        config_file = _find_config(Path(start or os.getcwd()).resolve())
+        repo_root = config_file.parent.parent
         raw = _load(config_file)
         answer = {
             "ok": True,
@@ -84,40 +79,14 @@ def exit_code(answer: dict) -> int:
     return EXIT_UNREADABLE if answer["error"]["code"] in UNREADABLE_CODES else EXIT_REFUSED
 
 
-def _find_config(start: Path) -> tuple[Path, Path]:
-    """(the config file, the root of the checkout that holds `start`)."""
+def _find_config(start: Path) -> Path:
     for folder in (start, *start.parents):
         candidate = folder / CONFIG_DIR / CONFIG_FILE
         if candidate.is_file():
-            return candidate, folder
+            return candidate
         if (folder / ".git").exists():
-            shared = feature_config(folder) if (folder / ".git").is_file() else None
-            if shared:
-                return shared, folder
             break
     raise Refusal("no-config", f"no {CONFIG_DIR}/{CONFIG_FILE} between {start} and its repository root")
-
-
-def feature_config(checkout: str | os.PathLike) -> Path | None:
-    """The config file in the worktree of the feature branch, for a checkout of its run branch; else None."""
-    try:
-        done = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=checkout, capture_output=True,
-                              stdin=subprocess.DEVNULL, timeout=GIT_SECONDS)
-        head = subprocess.run(["git", "symbolic-ref", "--quiet", "HEAD"], cwd=checkout, capture_output=True,
-                              stdin=subprocess.DEVNULL, timeout=GIT_SECONDS)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    branch = head.stdout.decode("utf-8", "replace").strip()
-    if done.returncode or head.returncode or not branch.endswith(RUN_SUFFIX):
-        return None
-    folder = None
-    for line in done.stdout.decode("utf-8", "replace").splitlines():
-        if line.startswith("worktree "):
-            folder = line.removeprefix("worktree ")
-        elif line == f"branch {branch.removesuffix(RUN_SUFFIX)}":
-            candidate = Path(folder) / CONFIG_DIR / CONFIG_FILE
-            return candidate if candidate.is_file() else None
-    return None
 
 
 def _load(config_file: Path) -> dict:

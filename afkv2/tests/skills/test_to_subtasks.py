@@ -1841,15 +1841,10 @@ def test_a_run_plan_with_no_proof_in_the_ignored_config_still_fails(tmp_path, li
     assert "live block" in failures[0]["reason"]
 
 
-def test_the_start_gate_of_a_run_worktree_starts_the_ignored_live_block_in_that_worktree(tmp_path):
-    gate, port = load_by_path(START_GATE), free_port()
-    plan = ignored_config_plan(tmp_path, {"start": f'"{sys.executable}" only_in_run.py', "address": f"http://127.0.0.1:{port}/",
-                                          "ready_seconds": 30, "proven_at": "2026-01-05", "proven_head": "a" * 40})
-    (plan.parent / "only_in_run.py").write_text(
-        "from http.server import HTTPServer, SimpleHTTPRequestHandler\n"
-        f"HTTPServer(('127.0.0.1', {port}), SimpleHTTPRequestHandler).serve_forever()\n", "utf-8")
-    read = load_by_path(PLAN_CONTRACT).read_contract(plan, "0002-b")
-    assert gate.gate_failures(read, "config", rules=2, code=plan.parent) == []
+def test_a_run_plan_whose_feature_branch_has_no_worktree_finds_no_ignored_config(tmp_path):
+    plan = ignored_config_plan(tmp_path, {"start": "serve", "address": "http://127.0.0.1:9", "proven_at": "2026-01-05", "proven_head": "a" * 40})
+    git(tmp_path / "repo", "switch", "-q", "--detach")
+    assert codes_of(cp.check_plan(plan)) == ["gate-cannot-run"]
 
 
 def test_the_index_format_names_the_spec_file_of_spec_files():

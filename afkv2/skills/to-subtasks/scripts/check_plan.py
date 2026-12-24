@@ -65,10 +65,6 @@ sys.path.insert(0, str(SKILL.parent / "autopilot" / "scripts"))
 
 from plan_contract import rules_of  # noqa: E402
 
-sys.path.insert(0, str(SKILL.parents[1] / "scripts"))
-
-from afkv2_config import feature_config  # noqa: E402
-
 FORMAT_FILE = SKILL / "SUBTASK-CONTRACT.md"
 TEMPLATE = re.compile(r"^```markdown contract-template\n(.*?)^```$", re.S | re.M)
 OPTIONAL_MARK = "<optional"
@@ -354,6 +350,18 @@ class Base:
         target = Path(where) / path if kind else None
         return target.read_text("utf-8", "replace") if target and target.is_file() else None
 
+    def read_ignored(self, path):
+        """The text of a file that git ignores, from the worktree of the feature branch; None when there is none."""
+        kind, where = self.source
+        folder = None
+        for line in (self._line("worktree", "list", "--porcelain") or "").splitlines() if kind == "ref" else ():
+            if line.startswith("worktree "):
+                folder = line.removeprefix("worktree ")
+            elif line == f"branch {where}":
+                target = Path(folder) / path
+                return target.read_text("utf-8", "replace") if target.is_file() else None
+        return None
+
 
 def _anchor_failures(where, path, anchor, base):
     failures = []
@@ -553,21 +561,12 @@ def no_app_card(plan_text):
     return (card.strip() or None) if mark and head.strip().lower() == "none" else None
 
 
-def _config_text(base):
-    """The repository config on the base. A feature branch that ignores it in git has it only in its worktree."""
-    text = base.read(CONFIG_FILE)
-    if text is None and base.source[0] == "ref":
-        shared = feature_config(base.plan)
-        text = shared.read_text("utf-8", "replace") if shared else None
-    return text
-
-
 def _unproven_live(app, base):
     """For `> App: config`, why the repository config on the base holds no proven live block; else None."""
     if app != APP_CONFIG:
         return None
     try:
-        live = json.loads(_config_text(base) or "{}").get("live")
+        live = json.loads(base.read(CONFIG_FILE) or base.read_ignored(CONFIG_FILE) or "{}").get("live")
     except (ValueError, AttributeError):
         live = None
     if isinstance(live, dict) and live.get("proven_head"):
