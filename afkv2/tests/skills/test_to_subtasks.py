@@ -1814,6 +1814,44 @@ def test_the_start_gate_refuses_an_app_line_of_config_whose_build_does_not_start
     assert "live-start-failed" in failures[0]["reason"]
 
 
+def ignored_config_plan(tmp_path, live):
+    """The plan folder in the worktree of a run branch, when git ignores the config of the feature worktree."""
+    rules_2_check(tmp_path, header=APP_CONFIG)
+    feature, run = tmp_path / "repo", tmp_path / "run"
+    (feature / ".gitignore").write_text("/.afkv2/\n", "utf-8")
+    git(feature, "add", "-A")
+    git(feature, "-c", "user.name=t", "-c", "user.email=t@t.test", "-c", "commit.gpgsign=false", "commit", "-qm", "specs and plan")
+    git(feature, "worktree", "add", "-q", "-b", RUN, str(run))
+    with_config(feature, live)
+    assert git(feature, "status", "--porcelain") == "" and not (run / ".afkv2").exists()
+    return run / "plan"
+
+
+def test_a_run_plan_finds_the_proven_live_block_that_git_ignores_on_the_feature_branch(tmp_path):
+    plan = ignored_config_plan(tmp_path, {"start": "serve", "address": "http://127.0.0.1:9", "proven_at": "2026-01-05", "proven_head": "a" * 40})
+    assert cp.Base(plan).source == ("ref", f"refs/heads/{FEATURE}")
+    answer = cp.check_plan(plan)
+    assert answer["ok"], failures_of(answer)
+
+
+@pytest.mark.parametrize("live", [None, {"start": "serve", "address": "http://127.0.0.1:9"}])
+def test_a_run_plan_with_no_proof_in_the_ignored_config_still_fails(tmp_path, live):
+    failures = failures_of(cp.check_plan(ignored_config_plan(tmp_path, live)))
+    assert [(item["code"], item["where"]) for item in failures] == [("gate-cannot-run", "0002-b tier api")]
+    assert "live block" in failures[0]["reason"]
+
+
+def test_the_start_gate_of_a_run_worktree_starts_the_ignored_live_block_in_that_worktree(tmp_path):
+    gate, port = load_by_path(START_GATE), free_port()
+    plan = ignored_config_plan(tmp_path, {"start": f'"{sys.executable}" only_in_run.py', "address": f"http://127.0.0.1:{port}/",
+                                          "ready_seconds": 30, "proven_at": "2026-01-05", "proven_head": "a" * 40})
+    (plan.parent / "only_in_run.py").write_text(
+        "from http.server import HTTPServer, SimpleHTTPRequestHandler\n"
+        f"HTTPServer(('127.0.0.1', {port}), SimpleHTTPRequestHandler).serve_forever()\n", "utf-8")
+    read = load_by_path(PLAN_CONTRACT).read_contract(plan, "0002-b")
+    assert gate.gate_failures(read, "config", rules=2, code=plan.parent) == []
+
+
 def test_the_index_format_names_the_spec_file_of_spec_files():
     index_format = (SKILLS / "to-prd" / "INDEX-FORMAT.md").read_text(encoding="utf-8")
     assert plan_files.VERIFICATION == "VERIFICATION.md" and plan_files.VERIFICATION in plan_files.SPEC_FILES

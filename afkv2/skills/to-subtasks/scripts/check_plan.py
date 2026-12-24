@@ -65,6 +65,10 @@ sys.path.insert(0, str(SKILL.parent / "autopilot" / "scripts"))
 
 from plan_contract import rules_of  # noqa: E402
 
+sys.path.insert(0, str(SKILL.parents[1] / "scripts"))
+
+from afkv2_config import feature_config  # noqa: E402
+
 FORMAT_FILE = SKILL / "SUBTASK-CONTRACT.md"
 TEMPLATE = re.compile(r"^```markdown contract-template\n(.*?)^```$", re.S | re.M)
 OPTIONAL_MARK = "<optional"
@@ -549,18 +553,27 @@ def no_app_card(plan_text):
     return (card.strip() or None) if mark and head.strip().lower() == "none" else None
 
 
+def _config_text(base):
+    """The repository config on the base. A feature branch that ignores it in git has it only in its worktree."""
+    text = base.read(CONFIG_FILE)
+    if text is None and base.source[0] == "ref":
+        shared = feature_config(base.plan)
+        text = shared.read_text("utf-8", "replace") if shared else None
+    return text
+
+
 def _unproven_live(app, base):
     """For `> App: config`, why the repository config on the base holds no proven live block; else None."""
     if app != APP_CONFIG:
         return None
     try:
-        live = json.loads(base.read(CONFIG_FILE) or "{}").get("live")
+        live = json.loads(_config_text(base) or "{}").get("live")
     except (ValueError, AttributeError):
         live = None
     if isinstance(live, dict) and live.get("proven_head"):
         return None
     return (f"the `{APP_MARK} {APP_CONFIG}` line needs a proven live block (`live` with `proven_head`) in {CONFIG_FILE} "
-            f"on {base.name or 'the repository'}")
+            f"on {base.name or 'the repository'}, or in the worktree of that branch when git ignores the file")
 
 
 def _chain_of(subtask, by_id):

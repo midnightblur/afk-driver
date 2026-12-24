@@ -113,6 +113,25 @@ def server_pid(root):
     return int((root.parent / "server.pid").read_text())
 
 
+def test_prove_in_a_run_worktree_starts_there_and_writes_the_ignored_config_of_the_feature_worktree(repo, tmp_path):
+    feature, run = tmp_path / "feature", tmp_path / "feature-run"
+    git(repo, "config", "user.name", "t")
+    git(repo, "config", "user.email", "t@t")
+    git(repo, "rm", "-q", "--cached", ".afkv2/config.json")
+    git(repo, "commit", "-q", "-m", "stop tracking the config")
+    git(repo, "worktree", "add", "-q", "-b", "feat/x", str(feature))
+    git(repo, "worktree", "add", "-q", "-b", "feat/x-run", str(run))
+    git(run, "commit", "-q", "--allow-empty", "-m", "run work")
+    port = free_port()
+    block = {**server_block(repo, port), "start": server_block(repo, port)["start"].replace("server.py", "only_in_run.py")}
+    shutil.copy(repo / "server.py", run / "only_in_run.py")
+    write_config(feature, block)
+    answer = live_build.prove(run)
+    assert answer["ok"] is True, answer
+    assert read_raw(feature)["live"]["proven_head"] == git(run, "rev-parse", "HEAD") != git(feature, "rev-parse", "HEAD")
+    assert not (run / ".afkv2").exists()
+
+
 def test_prove_starts_waits_stops_and_writes_the_block(repo):
     block = server_block(repo, needs=["API_TOKEN"])
     write_config(repo, block, tracker={"kind": "jira", "project": "ABC"})

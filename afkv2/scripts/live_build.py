@@ -61,9 +61,9 @@ class LiveHandle:
 def prove(repo_root, live: dict | None = None) -> dict:
     """Prove the build, then write the block with `proven_at` and `proven_head`. Nothing is written on a refusal."""
     try:
-        config_file, block = _block(repo_root, live)
-        _prove(config_file.parent.parent, block)
-        block = {**block, "proven_at": date.today().isoformat(), "proven_head": _head(config_file.parent.parent)}
+        config_file, root, block = _block(repo_root, live)
+        _prove(root, block)
+        block = {**block, "proven_at": date.today().isoformat(), "proven_head": _head(root)}
         _write(config_file, block)
         return {"ok": True, "live": block}
     except Refusal as refusal:
@@ -73,8 +73,8 @@ def prove(repo_root, live: dict | None = None) -> dict:
 def check(repo_root, live: dict | None = None) -> dict:
     """The proof of `prove`, with no write."""
     try:
-        config_file, block = _block(repo_root, live)
-        _prove(config_file.parent.parent, block)
+        _, root, block = _block(repo_root, live)
+        _prove(root, block)
         return {"ok": True, "live": block}
     except Refusal as refusal:
         return _refused(refusal)
@@ -82,8 +82,7 @@ def check(repo_root, live: dict | None = None) -> dict:
 
 def start_live(repo_root, live: dict | None = None) -> LiveHandle:
     """Start the build and wait for its first answer. Raises `Refusal`; a refused start leaves no process."""
-    config_file, block = _block(repo_root, live)
-    root = config_file.parent.parent
+    _, root, block = _block(repo_root, live)
     if _answers(block["address"]):
         raise Refusal("live-start-failed", f"{block['address']} already answers before the start: another server holds it")
     output = tempfile.TemporaryFile()
@@ -150,15 +149,17 @@ def _prove(repo_root: Path, block: dict) -> None:
     stop_live(start_live(repo_root, block))
 
 
-def _block(repo_root, live: dict | None) -> tuple[Path, dict]:
+def _block(repo_root, live: dict | None) -> tuple[Path, Path, dict]:
+    """(the config file, the root of the checkout, the live block)."""
     config = read_config(repo_root, with_live=live is None, with_frontends=False)
     if not config["ok"]:
         raise Refusal(config["error"]["code"], config["error"]["reason"])
+    config_file, root = Path(config["config_file"]), Path(config["repo_root"])
     if live is not None:
-        return Path(config["config_file"]), live_block(live)
+        return config_file, root, live_block(live)
     if "live" not in config:
-        raise Refusal("live-undefined", f"{config['config_file']} has no live block")
-    return Path(config["config_file"]), config["live"]
+        raise Refusal("live-undefined", f"{config_file} has no live block")
+    return config_file, root, config["live"]
 
 
 def _wait_ready(handle: LiveHandle) -> None:

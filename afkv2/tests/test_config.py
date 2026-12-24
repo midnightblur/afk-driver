@@ -386,3 +386,61 @@ def test_prototype_files_still_refuses_a_bad_frontends_list(tmp_path):
         "except prototype_files.Refusal as r:\n    print(json.dumps({'code': r.code}))", cwd=repo)
     actual = json.loads(out)["code"] if code == 0 else f"exit {code}, stderr {err!r}"
     assert actual == "bad-value", f"input: prototype_files._config, frontends [web, web]\nexpected: bad-value\nactual: {actual}"
+
+
+# A repository can ignore `.afkv2/` in git: the worktree of a run branch then reads the file of its feature worktree.
+
+
+def git(cwd, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t.test", "-c", "commit.gpgsign=false", *args],
+                   cwd=cwd, check=True, capture_output=True, timeout=60)
+
+
+@pytest.fixture
+def ignoring(tmp_path):
+    """(the main checkout, the worktree of feat/x with a config that git ignores, the worktree of feat/x-run)."""
+    main, feature, run = tmp_path / "main", tmp_path / "feature", tmp_path / "run"
+    main.mkdir()
+    git(main, "init", "-q", "-b", "main")
+    (main / ".gitignore").write_text("/.afkv2/\n", "utf-8")
+    git(main, "add", ".gitignore")
+    git(main, "commit", "-qm", "base")
+    git(main, "worktree", "add", "-q", "-b", "feat/x", str(feature))
+    git(main, "worktree", "add", "-q", "-b", "feat/x-run", str(run))
+    write_config(feature, {**FULL, "live": LIVE})
+    return main, feature, run
+
+
+def write_config(folder, config):
+    (folder / ".afkv2").mkdir(exist_ok=True)
+    (folder / ".afkv2" / "config.json").write_text(json.dumps(config), "utf-8")
+
+
+def test_a_run_worktree_reads_the_config_of_the_feature_worktree_and_keeps_its_own_root(ignoring):
+    _, feature, run = ignoring
+    (run / "deep").mkdir()
+    answer = afkv2_config.read_config(run / "deep")
+    assert answer["ok"], answer
+    assert Path(answer["config_file"]) == feature / ".afkv2" / "config.json"
+    assert answer["repo_root"] == str(run) and answer["spec_folder"] == str(run / "docs" / "specs")
+    assert answer["live"]["proven_head"] == LIVE["proven_head"]
+
+
+def test_a_run_worktree_with_a_config_of_its_own_reads_that_one(ignoring):
+    _, _, run = ignoring
+    write_config(run, {**FULL, "forge": "gitlab"})
+    answer = afkv2_config.read_config(run)
+    assert answer["forge"] == "gitlab" and "live" not in answer
+
+
+def test_a_worktree_of_no_run_branch_borrows_no_config(ignoring, tmp_path):
+    main, _, _ = ignoring
+    other = tmp_path / "other"
+    git(main, "worktree", "add", "-q", "-b", "feat/y", str(other))
+    assert afkv2_config.read_config(other)["error"]["code"] == "no-config"
+
+
+def test_a_run_worktree_whose_feature_worktree_holds_no_config_refuses(ignoring):
+    _, feature, run = ignoring
+    (feature / ".afkv2" / "config.json").unlink()
+    assert afkv2_config.read_config(run)["error"]["code"] == "no-config"
