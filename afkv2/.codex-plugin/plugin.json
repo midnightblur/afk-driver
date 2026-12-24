@@ -1,6 +1,6 @@
 {
   "name": "afkv2",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "AFK 2.0: a ticket-to-change workflow for Claude Code and Codex CLI, with the core behaviors loaded by a session-start hook.",
   "repository": "https://github.com/midnightblur/afk-driver",
   "hooks": "./hooks/hooks.json"

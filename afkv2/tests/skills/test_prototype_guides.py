@@ -261,3 +261,11 @@ def test_a_look_note_stays_in_the_mockup_and_a_behaviour_note_goes_to_a_live_gri
     _states(SKILL_MD, bound, "In parallel mode, a grill of the same ticket is live")
     _states(SKILL_MD, "## Steps", "run `parallel-status`")
     _states(SKILL_MD, "## Notes loop", "run `take-settled` first")
+
+
+def test_the_shown_the_committed_and_the_settled_mockup_are_1_file():
+    _states(SKILL_MD, "## Steps", "Only this file is the mockup: a version that you build from parts elsewhere goes into it "
+                                  "before you show it.")
+    _states(SKILL_MD, "## Notes loop", "commit the mockup after each round of notes")
+    _states(SKILL_MD, "## Steps", "Run `settle`. Its secret scan comes first; then it refuses `not-committed`: commit the files that it "
+                                  "names, run `settle` again, and commit `INDEX.md`.")

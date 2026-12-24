@@ -14,6 +14,7 @@ A round is: pick the concerns, review, record the findings, fix. The review stop
 | subtask id | the invocation |
 | plan folder, which holds `<subtask id>.md` | the invocation; else `plan` |
 | change id | the invocation; none given: stop and ask for it, because the findings have no place to go |
+| address of the running app, for a contract with a `- Mockup:` design ref | the invocation; none given: step 3 starts the app |
 | base commit, where the subtask started | the invocation; else the merge base of `HEAD` and the change's `target` from the forge `change-view` |
 
 ## The command
@@ -22,9 +23,9 @@ A round is: pick the concerns, review, record the findings, fix. The review stop
 
 ## Steps
 
-1. **Pick the concerns.** Read the contract and `git diff <base>...HEAD`. Write the diff to a scratch file. Pick each concern that this diff can break, with [CONCERNS.md](CONCERNS.md); there is no fixed set. Each concern has one `why` that names what in the contract or diff calls for it. Defer a concern only when its defect costs no more to fix later than now, with one `why`.
+1. **Pick the concerns.** Read the contract and `git diff <base>...HEAD`. Write the diff to a scratch file. Pick each concern that this diff can break, with [CONCERNS.md](CONCERNS.md); there is no fixed set. Each concern has one `why` that names what in the contract or diff calls for it. Defer a concern only when its defect costs no more to fix later than now, with one `why`. A contract with a `- Mockup:` design ref owes the concern `mockup` in the first round.
 2. **Open the round.** `begin` with `change`, `concerns` and optional `deferred`, each a list of `{name, why}`. The answer holds `round`.
-3. **Review.** Start one fresh read-only subagent per concern, together when the harness can. Give each one [REVIEWER.md](REVIEWER.md), its concern, the diff path and the contract path. Keep out the author's reasons, earlier findings and the round number.
+3. **Review.** Start one fresh read-only subagent per concern, together when the harness can. Give each one [REVIEWER.md](REVIEWER.md), its concern, the diff path and the contract path. The `mockup` reviewer also gets the plan folder and the address of the running app: it uses the mockup and the build itself, by [core/SCREENS.md](../../core/SCREENS.md). No app answers: start it by that guide. A plan whose `> App:` line reads `none · <card id>` has no app: the reviewer uses the mockup, and reads the code of the screen. Keep out the author's reasons, earlier findings and the round number.
 4. **Record.** Join the arrays into one, with one finding per defect. `record` with `findings`. The script posts the medium and low findings on the change through the forge port. Done when the answer arrives; `post_failed` entries stay in the state and `finish` tries them again.
 5. **Fix.** `next` is `stop`: go to step 7. `next` is `fix` or `fix-then-delta`: for each entry of `fix`:
    - Behavior defect: write a failing test first, then the fix. Stay inside the contract's `## Scope`. Commit code and tests only, and push; never force-push.
@@ -49,6 +50,7 @@ A critical or high fix made in round 3 owes this check. So does a fix made for a
 | Code | Meaning | Next action |
 |------|---------|-------------|
 | `round-cap` | round 3 is finished | `finish` |
+| `mockup-owed` | the contract names a screen of the mockup, and no round has the concern `mockup` | `begin` with `mockup` in `concerns` |
 | `no-delta-owed` | no fix waits for a delta check | `finish` |
 | `no-open-check` | no delta check is open | `delta-begin` |
 | `delta-scope` | the verdicts do not cover exactly the open check's items | send one verdict per item, and nothing else |

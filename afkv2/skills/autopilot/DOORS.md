@@ -6,7 +6,7 @@ A fork is a **two-way door** when all 3 of these hold:
 
 1. Undo is a branch-local edit. A data migration, a write to an external system and a change to a published contract with callers fail this test.
 2. One sentence of cited evidence shows why the winner beats each other option. A contract passage, a spec passage, a repository pattern or a measured fact counts.
-3. The fork stays inside agent authority. It changes no human sign-off, no plan structure (Scope, subtask order, `## Produces`, `## Consumes`), no merge and no branch outside this run.
+3. The fork stays inside agent authority. It changes no human sign-off, the settled mockup included, no plan structure (Scope, subtask order, `## Produces`, `## Consumes`), no merge and no branch outside this run.
 
 Any other fork is a **one-way door** or a tie: it parks for a human.
 

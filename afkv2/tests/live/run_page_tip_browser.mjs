@@ -39,7 +39,7 @@ function chromeCandidates() {
   return [...new Set(values.filter(Boolean))];
 }
 
-async function findChrome() {
+export async function findChrome() {
   for (const candidate of chromeCandidates()) {
     try {
       await access(candidate);
@@ -119,7 +119,7 @@ function getJson(port, route) {
   });
 }
 
-async function until(label, action, accept, timeout = WAIT_MS) {
+export async function until(label, action, accept, timeout = WAIT_MS) {
   const stop = Date.now() + timeout;
   let last;
   while (Date.now() < stop) {
@@ -135,10 +135,11 @@ async function until(label, action, accept, timeout = WAIT_MS) {
   throw new Error(`Timed out waiting for ${label}: ${last instanceof Error ? last.message : JSON.stringify(last)}`);
 }
 
-class Cdp {
-  constructor(url, diagnostics) {
+export class Cdp {
+  constructor(url, diagnostics, limit = OPERATION_MS) {
     this.url = url;
     this.diagnostics = diagnostics;
+    this.limit = limit;
     this.nextId = 0;
     this.pending = new Map();
   }
@@ -168,7 +169,7 @@ class Cdp {
     await withDeadline(new Promise((resolve, reject) => {
       this.socket.addEventListener("open", resolve, { once: true });
       this.socket.addEventListener("error", () => reject(new Error(`Cannot connect to ${this.url}`)), { once: true });
-    }), OPERATION_MS, `CDP WebSocket ${this.url}`, () => this.socket.close());
+    }), this.limit, `CDP WebSocket ${this.url}`, () => this.socket.close());
   }
 
   call(method, params = {}) {
@@ -178,7 +179,7 @@ class Cdp {
       this.pending.set(id, { resolve, reject });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
-    return withDeadline(answer, OPERATION_MS, `CDP ${method}`, () => this.pending.delete(id));
+    return withDeadline(answer, this.limit, `CDP ${method}`, () => this.pending.delete(id));
   }
 
   close() {

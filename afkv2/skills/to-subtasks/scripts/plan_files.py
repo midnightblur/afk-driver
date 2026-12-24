@@ -50,7 +50,7 @@ WALK_FILES = re.compile(rf"{RUN_FOLDER}/(?:JOURNAL\.md|review/.+)")
 GIT_LIMIT_S = 120
 TAG = r"\(((?:[^()\"]|\"[^\"]*\")*)\)"
 BULLET_TAG = re.compile(TAG + r"\s*$")
-EXCERPT_TAG = re.compile(r"^>\s*" + TAG, re.M)
+EXCERPT_TAG = re.compile(r"^>\s*" + TAG)
 SECTION_ID = re.compile(r"§([^\s,;]+)")
 QUOTED_TEXT = re.compile(r"\"([^\"]*)\"")
 ADR_CITATION = re.compile(r"ADR-(\d{4})(?:\s+(design|requirements))?\b")
@@ -254,6 +254,27 @@ def _acceptance_bullets(subtask):
     return bullets
 
 
+def _excerpts(subtask):
+    """(citation tag, quoted text) of each `## Context excerpts` quote, with its wrapped lines."""
+    quotes, running = [], False
+    for line in subtask.sections.get("Context excerpts", "").splitlines():
+        tag = EXCERPT_TAG.match(line)
+        if tag:
+            quotes.append((tag.group(1), [line[tag.end():]]))
+        elif running and line.startswith(">"):
+            quotes[-1][1].append(line[1:])
+        running = bool(tag) or running and line.startswith(">")
+    return [(tag, " ".join(" ".join(lines).split())) for tag, lines in quotes]
+
+
+def _quote_failures(where, tag, quote, sources):
+    """An excerpt that cites PROTOTYPE.md holds words of its Decisions section and nothing else, so an older text shows."""
+    text = quote.strip('"').removeprefix("- ")
+    if not PROTOTYPE_CITATION.search(tag) or text and text in " ".join(sources.prototype_section("Decisions").split()):
+        return []
+    return [cp.failure("C-UNRESOLVED", where, f"the text after ({tag}) is not in the PROTOTYPE.md Decisions section: {quote!r}")]
+
+
 def _tag_failures(where, tag, sources, kinds):
     """The failures of one citation tag; `kinds` collects what it cites."""
     failures = []
@@ -304,8 +325,9 @@ def _contract_citation_failures(subtask, sources):
             failures += _tag_failures(f"{where} ## Acceptance", tag.group(1), sources, kinds)
         else:
             failures.append(cp.failure("C-NO-CITATION", f"{where} ## Acceptance", f"this bullet ends with no citation: {bullet!r}"))
-    for tag in EXCERPT_TAG.findall(subtask.sections.get("Context excerpts", "")):
-        failures += _tag_failures(f"{where} ## Context excerpts", tag, sources, kinds)
+    for tag, quote in _excerpts(subtask):
+        place = f"{where} ## Context excerpts"
+        failures += _tag_failures(place, tag, sources, kinds) or _quote_failures(place, tag, quote, sources)
     failures += [cp.failure("C-NOT-CITED", where, f"this contract cites no {name} section") for name in ("PRD", "SDD") if name not in kinds]
     return failures
 
@@ -320,7 +342,11 @@ def _mockup_failures(subtasks, sources):
 
 def citation_failures(plan, spec_dir):
     sources, subtasks = Sources(spec_dir, plan), cp.read_subtasks(plan)
-    return [item for subtask in subtasks for item in _contract_citation_failures(subtask, sources)] + _mockup_failures(subtasks, sources)
+    uncommitted = [cp.failure("C-UNCOMMITTED", name, "the last commit does not hold this file of the settled mockup as it is on disk: "
+                                                     "commit the newest one, and cut each contract that quotes an older one again")
+                   for name in prd_files.uncommitted_prototype(spec_dir)]
+    return ([item for subtask in subtasks for item in _contract_citation_failures(subtask, sources)]
+            + _mockup_failures(subtasks, sources) + uncommitted)
 
 
 def citations(argv):

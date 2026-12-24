@@ -19,7 +19,7 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 
 1. **Read the code, then state the lane.** Read the code that the request touches. Run `start` with `kind` (`bug` or `enhancement`), `why` (1 line) and `ticket` when the work has one. Show its `line` to the developer, who confirms or changes it. A change to the medium lane: stop, and name `/afkv2:grill-requirements`. Keep `doc`, `session` and `raw_file` of the answer for the page round.
 
-2. **Prove the cause, or read the behavior.** A bug: run the loop of [DIAGNOSIS.md](DIAGNOSIS.md) and record its verdict with `diagnose` (`verdict`, `cause`). An enhancement: read the current behavior and cite it. Done when the page round has its facts.
+2. **Prove the cause, or read the behavior.** A bug: run the loop of [DIAGNOSIS.md](DIAGNOSIS.md) and record its verdict with `diagnose` (`verdict`, `cause`). An enhancement: read the current behavior and cite it. A change of a screen: find the standard components and the form practices by "Before you build" of [core/SCREENS.md](../../core/SCREENS.md). Done when the page round has its facts.
 
 3. **Draft the fix.** Run `plan`; it starts nothing.
 
@@ -42,7 +42,7 @@ Run each command from the repository root, in the worktree of the branch. `<pyth
 
 5. **Take the go.** Run `go` with `doc`, `card` (the go card) and `test_plan` (the test plan of the round, as text). `no-go-mark`: answer the notes in 1 more round. `code-before-go`: move the code out of the branch, and run `go` again.
 
-6. **Fix, test first.** Write each test before its code; commit each time a test turns green. The high-level test comes first. A bug: run `before` with `command` (the high-level test) before any fix; it must fail, and its log is the before evidence. `before` and `gate` start the live build of the repository config when its address does not answer, and stop it after.
+6. **Fix, test first.** Write each test before its code; commit each time a test turns green. The high-level test comes first. A bug: run `before` with `command` (the high-level test) before any fix; it must fail, and its log is the before evidence. A changed screen that a settled mockup shows: compare it with the mockup by [core/SCREENS.md](../../core/SCREENS.md) before step 8. `before` and `gate` start the live build of the repository config when its address does not answer, and stop it after.
 
 7. **Stop when it grows.** The work needs a format that other skills read, a new module or a design choice: write no more code. Run `grow` with `reason` (1 line). Show its `proposal` on the page with the reason. The developer decides.
 

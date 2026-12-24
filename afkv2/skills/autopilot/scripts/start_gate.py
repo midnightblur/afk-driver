@@ -11,7 +11,7 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -22,6 +22,7 @@ from tracker.envelope import Refusal, need, ok  # noqa: E402
 from autopilot_v1_facts import V1_HEADER_MARK, V1_SEAM_MARK  # noqa: E402
 
 CHECK_PLAN = PLUGIN / "skills" / "to-subtasks" / "scripts" / "check_plan.py"
+PLAN_FILES = PLUGIN / "skills" / "to-subtasks" / "scripts" / "plan_files.py"
 APP_CONFIG = "config"
 FORGE = PLUGIN / "ports" / "forge" / "forge_cli.py"
 LIMIT = 120
@@ -122,10 +123,25 @@ def _check_item(item):
 
 def plan_check_failures(plan):
     """Every failure of the plan check. Every answer other than a clean pass refuses."""
-    if not Path(CHECK_PLAN).is_file():
-        return [failure("plan-check-missing", str(CHECK_PLAN), "the plan check script is not in this plugin tree")]
+    return _script_failures(plan, CHECK_PLAN, plan)
+
+
+def mockup_quote_failures(plan, contracts, finished, code):
+    """Every citation failure of a plan that still builds a screen of the mockup, except in a finished contract: the
+    builder reads the mockup of the last commit, and a contract can quote an older one."""
+    if not any(ref.startswith("Mockup: ") for item in contracts if item.id not in finished for ref in item.bullets("Design refs")):
+        return []
+    spec = PurePosixPath(contracts[0].sections.get("Parent PRD", "").strip()).parent
+    found = _script_failures(plan, PLAN_FILES, "citations", "--plan", Path(plan).resolve(), "--spec-dir", spec, cwd=code)
+    return [{"next": "commit the newest mockup, or cut the named contracts again with `/afkv2:to-subtasks`", **item}
+            for item in found if item["where"].split(".md")[0] not in finished]
+
+
+def _script_failures(plan, script, *args, cwd=None):
+    if not Path(script).is_file():
+        return [failure("plan-check-missing", str(script), "the plan check script is not in this plugin tree")]
     try:
-        done = subprocess.run([sys.executable, str(CHECK_PLAN), str(plan)], capture_output=True,
+        done = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, cwd=cwd,
                               stdin=subprocess.DEVNULL, timeout=LIMIT)
         answer = json.loads(done.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
@@ -274,7 +290,8 @@ def worktree_failures(code, run_branch):
         failures.append(failure("wrong-branch", str(code), f"this worktree is on {branch}; the plan is on {run_branch}",
                                 next=f"run from the worktree of {run_branch[:-len(RUN_SUFFIX)]}"))
     if git_line(code, "status", "--porcelain"):
-        failures.append(failure("dirty-worktree", str(code), "the worktree has uncommitted changes, and a subtask commit could take them"))
+        failures.append(failure("dirty-worktree", str(code), "the worktree has uncommitted changes, and a subtask commit could take them",
+                                next="commit what the run needs: a stash hides them from the run"))
     return failures
 
 
@@ -300,6 +317,7 @@ def check_start(plan, code=".", app=None):
     for contract in contracts:
         if contract.id not in finished:
             failures.extend(gate_failures(contract, app, rules, code, proved, no_app_card(text)))
+    failures.extend(mockup_quote_failures(plan, contracts, finished, code))
     failures.extend(worktree_failures(code, run_branch_of(plan)))
     failures.extend(forge_failures(code))
     failures = _once(failures)

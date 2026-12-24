@@ -63,14 +63,20 @@ def refusal_rows(path):
     return rows
 
 
-# AGENT.md: the branch question and the lanes (AC-009, AC-011, ADR-0003 design, seam Draft change target).
+# AGENT.md: the base branch and the lanes (AC-009, AC-011, ADR-0003 design, seam Draft change target).
 
-def test_agent_asks_the_integration_branch_at_each_pane_session_start_before_any_worktree():
-    question = section(AGENT_MD, "## The branch question")
-    assert "each pane session" in question and "before any other step" in question and "`feat/afkv2`" in question
-    assert question.index("feat/afkv2") < question.index("worktree --lane small")
+def test_agent_takes_main_as_the_base_unless_the_ask_names_a_branch_and_asks_nothing():
+    base = section(AGENT_MD, "## The base branch")
+    assert "is `main`, unless the first ask names another" in base and "Ask no question about it" in base
+    assert base.index("`main`") < base.index("worktree --lane small")
     body = flat(AGENT_MD)
-    assert body.index("## The branch question") < body.index("/afkv2:small-change")
+    assert body.index("## The base branch") < body.index("/afkv2:small-change")
+
+
+def test_no_file_of_the_skill_names_the_retired_branch():
+    for path in SKILL_DIR.rglob("*"):
+        if path.suffix in (".md", ".py"):
+            assert not re.search(r"feat/afkv2(?!-)", path.read_text("utf-8")), path
 
 
 def test_agent_runs_a_small_ask_by_small_change_and_a_feature_ask_by_grill_requirements_in_a_medium_worktree():
@@ -166,7 +172,7 @@ def world(tmp_path):
 
 
 def argv_of(command, world):
-    fills = {"<python>": "python", "<this skill's folder>": SKILL_DIR.as_posix(), "<base>": "feat/afkv2",
+    fills = {"<python>": "python", "<this skill's folder>": SKILL_DIR.as_posix(), "<base>": "main",
              "<ticket key>": "211", "<note file>": (world["scratch"] / "note.md").as_posix()}
     for name, value in fills.items():
         command = command.replace(name, value)
@@ -197,7 +203,7 @@ def test_each_agent_command_block_runs_against_main_with_the_fake_runner(world):
     assert [prompt["target"] for prompt in world["runner"].prompts] == [MAIN]
     out = []
     dogfood.main(argv_of(steps["status"], world), world["env"], world["runner"], out=out.append)
-    assert json.loads(out[0])["state"]["base"] == "feat/afkv2"
+    assert json.loads(out[0])["state"]["base"] == "main"
 
 
 # APPLY.md: the change kinds, the redo, the bans and the tell (AC-018 to AC-022, AC-024).

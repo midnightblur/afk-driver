@@ -906,6 +906,7 @@ def test_a_citation_that_does_not_resolve_is_refused(world, old, new, code):
 def test_a_mockup_design_ref_resolves_to_a_file_of_the_spec_folder(world):
     (world.spec / "prototype").mkdir(exist_ok=True)
     (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
+    commit_all(world.repo, "the mockup")
 
     def edit(text):
         return text.replace("the one module\n", "the one module\n- Mockup: prototype/mockup.html#/list — the list screen\n", 1)
@@ -954,6 +955,10 @@ def with_prototype(world):
     (world.spec / "prototype").mkdir(exist_ok=True)
     (world.spec / "prototype" / "mockup.html").write_text("<html></html>", "utf-8")
     (world.spec / "PROTOTYPE.md").write_text(PROTOTYPE, "utf-8")
+    commit_all(world.repo, "the settled mockup")
+
+
+SCREENS = ["prototype/mockup.html#/list", "prototype/mockup.html#/dialog"]
 
 
 def mockup_plan(world, refs):
@@ -999,6 +1004,47 @@ def test_an_excerpt_cites_a_decision_line_of_prototype_md_by_its_words(world):
     assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
     path.write_text(path.read_text("utf-8").replace("loses focus\")", "is typed in\")", 1), "utf-8")
     assert "C-UNRESOLVED" in codes_of(world.run("citations", expect=1, plan=plan, spec_dir=world.spec))
+
+
+@pytest.mark.parametrize("quote, resolves", [
+    ("The list shows the newest export first, with its day in bold.", True),
+    ("- The list shows the newest export\n> first, with its day in bold.", True),
+    ('"The list shows the newest export first"', True),
+    ("The list shows the newest export first, with its day in italics.", False),
+    ("The list shows the newest export first.\n> A click on a row opens its menu.", False),
+    ("", False),
+])
+def test_the_whole_text_of_a_prototype_excerpt_is_in_the_decisions_section(world, quote, resolves):
+    with_prototype(world)
+    _, plan, path = mockup_plan(world, SCREENS)
+    excerpt = f'> (PROTOTYPE "The list shows the newest export") {quote}\n\n> a note of its own\n'
+    path.write_text(path.read_text("utf-8").replace("## Context excerpts\n", "## Context excerpts\n" + excerpt, 1), "utf-8")
+    answer = world.run("citations", expect=0 if resolves else 1, plan=plan, spec_dir=world.spec)
+    assert resolves or [item["code"] for item in failures_of(answer)] == ["C-UNRESOLVED"]
+
+
+def test_a_mockup_that_the_last_commit_does_not_hold_is_refused(world):
+    """The contracts quote what the builder checks out: a mockup that is new, changed or ignored by git is not there."""
+    record, mockup = "specs/PROJ-1/PROTOTYPE.md", "specs/PROJ-1/prototype/mockup.html"
+
+    def uncommitted():
+        answer = world.run("citations", expect=1, plan=plan, spec_dir=world.spec)
+        failures = failures_of(answer)
+        assert {item["code"] for item in failures} == {"C-UNCOMMITTED"}, failures
+        return [item["where"] for item in failures]
+    with_prototype(world)
+    _, plan, _ = mockup_plan(world, SCREENS)
+    (world.repo / mockup).write_text("<html>round 2</html>", "utf-8")
+    assert uncommitted() == [mockup]
+    (world.repo / record).write_text(PROTOTYPE.replace("bold", "bold and blue"), "utf-8")
+    assert uncommitted() == [record, mockup]
+    git(world.repo, "rm", "-q", "--cached", mockup)
+    (world.repo / ".gitignore").write_text("*.html\n", "utf-8")
+    commit_all(world.repo, "the record, without the mockup that git ignores")
+    assert uncommitted() == [mockup]
+    git(world.repo, "add", "-f", mockup)
+    git(world.repo, "commit", "-q", "-m", "the mockup")
+    assert world.run("citations", plan=plan, spec_dir=world.spec)["ok"] is True
 
 
 def test_a_contract_with_no_sdd_citation_is_refused(world):
@@ -1793,6 +1839,40 @@ def test_an_app_line_of_config_with_no_proven_live_block_cannot_run_a_live_tier(
     assert "live block" in failures[0]["reason"]
 
 
+def live_plan(world):
+    """A plan on the run branch whose first subtask runs a live tier on the app of the repository config."""
+    plan = world.cut(world.start())
+    header = (plan / "PLAN.md").read_text("utf-8")
+    (plan / "PLAN.md").write_text(re.sub(r"^> App:.*\n", "", header, flags=re.M).replace("\n> ", "\n> App: config\n> ", 1), "utf-8")
+    (plan / "0001-export-rows.md").write_text(contract("0001-export-rows", rows=api_row("`git --version`")), "utf-8")
+    return plan
+
+
+def untrack_config(repo, ignore=True):
+    if ignore:
+        (repo / ".gitignore").write_text("/.afkv2/\n", "utf-8")
+        git(repo, "add", ".gitignore")
+    git(repo, "rm", "-q", "--cached", ".afkv2/config.json")
+    git(repo, "commit", "-qm", "the config is a file of each developer")
+
+
+PROVEN = {"start": "serve", "address": "http://127.0.0.1:9", "proven_at": "2026-01-05", "proven_head": "a" * 40}
+
+
+def test_a_config_that_git_ignores_is_read_from_the_worktree_of_the_feature_branch(world):
+    untrack_config(world.repo)
+    with_config(world.repo, PROVEN)
+    assert "gate-cannot-run" not in codes_of(cp.check_plan(live_plan(world)))
+
+
+@pytest.mark.parametrize("tracked", [True, False])
+def test_a_live_block_that_waits_for_its_commit_is_no_proof(world, tracked):
+    if not tracked:
+        untrack_config(world.repo, ignore=False)
+    with_config(world.repo, PROVEN)
+    assert "gate-cannot-run" in codes_of(cp.check_plan(live_plan(world)))
+
+
 def test_the_start_gate_proves_the_live_block_of_an_app_line_of_config(tmp_path):
     gate = load_by_path(START_GATE)
     rules_2_check(tmp_path, header=APP_CONFIG)
@@ -1855,7 +1935,7 @@ def test_slicing_and_the_walk_name_the_after_merge_subtask():
     assert "`after_merge`" in walk_guide
 
 
-# the mockup reaches the build: execute reads it in the browser and compares, review checks it, the change proves it
+# the mockup reaches the build: execute reads it in the browser and compares, review checks it, the change shows the final build
 
 def test_the_mockup_reaches_the_build_the_review_and_the_change():
     skills = Path(__file__).resolve().parents[2] / "skills"
@@ -1863,5 +1943,7 @@ def test_the_mockup_reaches_the_build_the_review_and_the_change():
     assert "open the mockup at that route in the browser driver" in execute
     assert "<plan>/review/<subtask>.mockup.md" in execute
     assert "| mockup | Does each built screen match its `Mockup:` design ref" in (skills / "code-review" / "CONCERNS.md").read_text("utf-8")
-    assert "`ran` `side by side with the mockup`" in (skills / "create-change-request" / "SKILL.md").read_text("utf-8")
+    change = (skills / "create-change-request" / "SKILL.md").read_text("utf-8")
+    assert "`evidence` the pictures of the final build, `<state>-build.png`" in change
+    assert "side by side with the mockup" not in change
     assert "`prototype_exists` true: also read `prototype`" in (skills / "to-subtasks" / "SKILL.md").read_text("utf-8")

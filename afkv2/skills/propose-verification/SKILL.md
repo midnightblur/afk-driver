@@ -34,7 +34,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    Pass `--target` when the feature merges into a branch other than the default branch. `missing-input`: stop and show `missing` and `writer`. The answer holds `spec_dir`, `prd`, `sdd`, `log`, `requirement_adrs`, `design_adrs`, `verification`, `verification_exists`, `prototype`, `prototype_exists`, `doc`, `session`, `resume`, `raw_file` and `live`. `resume` true and no file at `doc`: the session stopped in step 3; go to step 3, and continue by the stage of its state file. `resume` true with a file at `doc`: take the page over by `/afkv2:use-lavish` "Take over a page" ([../use-lavish/SKILL.md](../use-lavish/SKILL.md)), read `doc`, honour every steer in it, and continue at step 4. `verification_exists` true: this session changes a plan; read `verification`, keep every row id, and retire a row in place, never drop it. Retire each live `unit` and `static` row with `retired: <why>` by [LEVELS.md](LEVELS.md), unless a critical algorithm keeps a unit row.
 
-2. **Read the input and the code.** Read `prd`, `sdd`, both ADR folders, `log` and the page documents in `<spec_dir>/pages/`. `prototype_exists` true: read `prototype`, and derive `ui-e2e` and `acceptance` rows from each `reachable` row of its Coverage table; each row traces its screen path by the existing `story` and `criteria` columns, with no new column. Start the code reading in background subagents: the tests that exist per level, the contract tests per service boundary that the change crosses, and how the app starts, where it answers and how it stops. List the worked examples of the PRD and the critical algorithms of the SDD by [DRAFT.md](DRAFT.md) "Critical algorithms". Done when each acceptance criterion, each worked example, each critical algorithm and each boundary has the facts its rows need.
+2. **Read the input and the code.** Read `prd`, `sdd`, both ADR folders, `log` and the page documents in `<spec_dir>/pages/`. `prototype_exists` true: read `prototype`, and derive `ui-e2e` and `acceptance` rows from each `reachable` row of its Coverage table; each row traces its screen path by the existing `story` and `criteria` columns, with no new column. Then use the mockup in the browser driver, and list each move that a user can make on each screen, by "Make the same moves on both" of [core/SCREENS.md](../../core/SCREENS.md): each move joins the `when` and the `then` of the row that walks its screen. A move that no criterion covers goes on the card "Boundaries and the rest". Start the code reading in background subagents: the tests that exist per level, the contract tests per service boundary that the change crosses, and how the app starts, where it answers and how it stops. List the worked examples of the PRD and the critical algorithms of the SDD by [DRAFT.md](DRAFT.md) "Critical algorithms". Done when each acceptance criterion, each worked example, each critical algorithm and each boundary has the facts its rows need.
 
 3. **Draft by 2 proposers.** Run `plan`. It starts nothing.
 
@@ -46,7 +46,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
 
    | Step | Do |
    |------|----|
-   | R-1 Same inputs | Write the brief, a Markdown file in a scratch folder: the paths of `prd`, `sdd`, both ADR folders, `log` and, when `prototype_exists` is true, `prototype`, the path of [DRAFT.md](DRAFT.md), a digest of the code reading with its citations, and each steer. A file that `HEAD` does not hold goes into the brief in full. Run `start`. |
+   | R-1 Same inputs | Write the brief, a Markdown file in a scratch folder: the paths of `prd`, `sdd`, both ADR folders, `log` and, when `prototype_exists` is true, `prototype` with the list of moves, the path of [DRAFT.md](DRAFT.md), a digest of the code reading with its citations, and each steer. A file that `HEAD` does not hold goes into the brief in full. Run `start`. |
    | R-2 Draft alone | Run `wait`. Each proposer writes a whole plan to `DRAFT.md` in its own worktree. |
    | R-3 Critique | Run `critique`, then `wait` again. Each proposer writes what it would change in the plan of the other, and why, to `CRITIQUE.md`. The second `wait` answers `files`: the 4 paths. |
    | R-4 Reconcile | Read the 4 files, never the pane output. A part that both critiques accept becomes 1 plan. Each other difference becomes 1 fork card (a `debate` item) with both sides, each side naming its tool. Write the round input of step 4 now, outside the worktrees. Then run `cleanup`: it removes the worktrees and their files. |
@@ -84,7 +84,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    | Coverage proof | `info` | the counts of criteria and worked examples with rows; each id of `gaps`, and each named gap with why and the best alternative proof |
    | 1 per story | `signoff` | each agreed criterion of the story with its text, then each row that tests it: level, given, when, then, data and environment; then the worked examples of the story with their rows |
    | Critical algorithms | `signoff` | per algorithm: its design section, why it is critical, its reference cases, generated inputs and invariants, and its rows |
-   | Boundaries and the rest | `signoff` | each boundary with its contract row or its ticket and floor, each criterion with no user-visible outcome and why, and the levels out of the plan by [LEVELS.md](LEVELS.md) |
+   | Boundaries and the rest | `signoff` | each boundary with its contract row or its ticket and floor, each criterion with no user-visible outcome and why, each move of the mockup that no criterion covers with the row that tests it, and the levels out of the plan by [LEVELS.md](LEVELS.md) |
 
    A `debate` card holds each point still in dispute. A `signoff` card settles only by the developer's `sign` mark; a note returns it, and the next round carries it with a new card. The live build card of step 5 joins the first round that needs it. Write the round input, a JSON file in a scratch folder: `banner`, `items`, and `maps` and `replies` when they change. You never write page HTML. Done when every item carries a decision, or names why you could not take it.
 
@@ -104,7 +104,7 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/../../scripts/live_build.py" prove --live '<block JSON>'
    ```
 
-   A green `live-prove` writes the block into `.afkv2/config.json`: commit that file on the feature branch. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
+   A green `live-prove` writes the block into `.afkv2/config.json`: commit that file on the feature branch, unless git ignores it. A red one is 1 more round with the refusal on its card. Done when the block is proven at a commit of this feature, or the `none` card holds the mark.
 
 6. **Build and show the round.** Done when `present` answers ok.
 
