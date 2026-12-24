@@ -4,8 +4,9 @@ A small web app of a borrowing desk has 6 screens. A feature lets a clerk pause 
 affects 4 screens of today. No story names them: the list of loans, the page of 1 loan, the counts of the home page and the
 reminders. The members and the tools do not change. A fresh headless Claude drafts the mockup by steps 1 to 3 of the skill.
 
-Chrome then walks the mockup from its first screen, by each link and row. For each affected screen, 1 screen of the mockup
-must hold each part that the app shows today, and the change. Each check compares with fixed words. `1-today.jpg` and
+Chrome then walks the mockup from its first screen, by each link, row and control of the reviewer bar. For each affected
+screen, 1 screen of the mockup must hold each part that the app shows today, and words on the change, and a reviewer note must
+link it. Each check compares with fixed words. `1-today.jpg` and
 `2-mockup.jpg` show the affected screens of the app and of the mockup, and `3-checks.json` what each check saw; the 3 files
 go to `AFKV2_EVIDENCE`.
 
@@ -119,6 +120,8 @@ def check(routes):
     seen, failed, pictures, screens = {}, [], {}, {}
     for route in routes:
         screens.setdefault(screen_of(route), []).append(route)
+    if len(screens) > 1:
+        screens.pop("", None)  # the start address shows a screen that also has its own route
     listed = {re.split(r"[?/]", link.removeprefix("#/"))[0] for route in routes for note in route["notes"] for link in note["links"]}
     for name, (_, parts) in TODAY.items():
         # Each row or card of a mockup can lead to its own state of 1 screen, so the words of all its states count.

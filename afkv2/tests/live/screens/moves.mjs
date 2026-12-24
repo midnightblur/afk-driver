@@ -239,15 +239,34 @@ function picture(inTab, address, file) {
 
 const MOST_ROUTES = 60;
 const LOOK = `(() => {
-  const words = root => { const copy = root.cloneNode(true); copy.querySelectorAll("script, style").forEach(node => node.remove());
-    return [copy.textContent, ...[...root.querySelectorAll("[placeholder], [aria-label], [title]")].flatMap(node => [node.placeholder, node.ariaLabel, node.title])].filter(Boolean).join(" ").replace(/\\s+/g, " "); };
+  const words = root => {
+    const parts = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest("script, style, template")) parts.push(walker.currentNode.data);
+    for (const node of root.querySelectorAll("[placeholder], [aria-label], [title]")) parts.push(node.placeholder ?? "", node.ariaLabel ?? "", node.title ?? "");
+    return parts.join(" ").replace(/\\s+/g, " ");
+  };
   const links = root => [...root.querySelectorAll('a[href*="#/"]')].map(node => node.getAttribute("href")).filter(link => link.startsWith("#/"));
   return { route: location.hash, words: words(document.body), links: links(document),
     notes: [...document.querySelectorAll(".mockup-note, [data-mockup-note-key]")].map(note => ({ words: words(note), links: links(note) })),
     rows: document.querySelectorAll("tbody tr").length };
 })()`;
 
-/** Each route that a user reaches from the first screen by a link or a click on 1 of the first rows of a table. */
+// The controls of the reviewer bar, such as a switch of the user: the bar is the outermost fixed or sticky box around the key of the notes.
+const CONTROLS = `(() => {
+  let bar = document.querySelector("[data-mockup-note-key]");
+  for (let node = bar; node && node !== document.body; node = node.parentElement) if (/fixed|sticky/.test(getComputedStyle(node).position)) bar = node;
+  return bar ? [...bar.querySelectorAll("button, option, input[type=radio], input[type=checkbox]")] : [];
+})()`;
+const USE = `node => {
+  if (node.tagName !== "OPTION") return node.click();
+  node.selected = true;
+  node.parentElement.dispatchEvent(new Event("change", { bubbles: true }));
+}`;
+
+/**
+ * Each route that a user reaches from the first screen by a link or a click on 1 of the first rows of a table. At the end it
+ * uses each control of the reviewer bar, and opens the routes that only then have a link.
+ */
 function walk(inTab, address, folder) {
   return inTab(address, async page => {
     const js = async expression => (await page.call("Runtime.evaluate", { expression, returnByValue: true })).result.value;
@@ -256,20 +275,30 @@ function walk(inTab, address, folder) {
     await until("the page", () => js("document.readyState === 'complete' && document.body.innerText.trim() !== ''"), Boolean, START_MS);
     await rest();
     const seen = [], waiting = [(await js("location.hash")) || ""];
-    while (waiting.length && seen.length < MOST_ROUTES) {
-      const route = waiting.shift();
-      if (seen.some(one => one.asked === route)) continue;
-      if (route) await go(route);
-      const look = { asked: route, ...await js(LOOK) };
-      await shoot(page, path.join(folder, `${seen.length}.png`));
-      seen.push(look);
-      waiting.push(...look.links);
-      for (let row = 0; row < Math.min(look.rows, 3); row += 1) {
-        await js(`document.querySelectorAll("tbody tr")[${row}]?.click()`);
-        await rest();
-        const now = await js("location.hash");
-        if (now !== look.route) { waiting.push(now); await go(look.route || "#/"); }
+    const visit = async () => {
+      while (waiting.length && seen.length < MOST_ROUTES) {
+        const route = waiting.shift();
+        if (seen.some(one => one.asked === route)) continue;
+        if (route) await go(route);
+        const look = { asked: route, ...await js(LOOK) };
+        await shoot(page, path.join(folder, `${seen.length}.png`));
+        seen.push(look);
+        waiting.push(...look.links);
+        for (let row = 0; row < Math.min(look.rows, 3); row += 1) {
+          await js(`document.querySelectorAll("tbody tr")[${row}]?.click()`);
+          await rest();
+          const now = await js("location.hash");
+          if (now !== look.route) { waiting.push(now); await go(look.route || "#/"); }
+        }
       }
+    };
+    await visit();
+    const controls = await js(`${CONTROLS}.length`);
+    for (let control = 0; control < controls; control += 1) {
+      await js(`(${USE})(${CONTROLS}[${control}] ?? document.body)`);
+      await rest();
+      waiting.push(...(await js(LOOK)).links);
+      await visit();
     }
     console.log(JSON.stringify(seen));
   });
