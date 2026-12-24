@@ -14,9 +14,9 @@ Read the session state, with its base and its worktrees, at any time:
 <python> "<this skill's folder>/scripts/dogfood.py" status
 ```
 
-## The branch question
+## The base branch
 
-1. At the start of each pane session, before any other step, ask the developer in this pane which integration branch the afkv2 changes target. Suggest `feat/afkv2`. The answer is the confirmed base.
+1. The confirmed base of a pane session is `main`, unless the first ask names another integration branch. Ask no question about it. Before any other step, say it in this pane in 1 line: "The base of this session is `<base>`." A session keeps its base: when a later ask names another branch, tell the developer that it needs a new dogfood session.
 2. Open the small-asks worktree from the confirmed base:
 
    ```sh step=worktree-small
@@ -71,7 +71,7 @@ Read the session state, with its base and its worktrees, at any time:
 | `not-afkv2-pane` | the verb ran outside the afkv2 pane of a session | run it from this pane only |
 | `bad-branch` | a branch name is wrong or taken, the small lane got `--branch`, or the medium lane got none | fix the command against its block; a taken medium branch: name another branch for the same ticket, such as `feat/afkv2-<ticket key>-2` |
 | `small-exists` | the session already has its small-asks worktree | read its path from `status`, and work there |
-| `base-missing` | the plugin source has no such branch, local or on `origin`, or the session already has another base | another base: use the `base` of `status`; no such branch: ask the developer for the integration branch again |
+| `base-missing` | the plugin source has no such branch, local or on `origin`, or the session already has another base | another base: use the `base` of `status`; no such branch: ask the developer for the integration branch |
 | `io-failed` | a file read or write failed; `reason` names the file | tell the developer the reason in this pane |
 | `worktree-failed` | git could not make the worktree; `reason` names it | tell the developer the reason in this pane |
 | `note-unreadable` | the note file is absent, not UTF-8 or over 16 KiB | fix the file, then send it again |

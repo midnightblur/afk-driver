@@ -602,8 +602,8 @@ def stand_in(world, harness, receiver=False, prime=False, work_parent=None):
 
 
 def session(world, harness, ask):
-    """The main agent runs the dogfood skill with `ask`; the real afkv2 agent opens, and the developer gives the
-    base. Answers the session, with `afkv2` None when no afkv2 pane opened."""
+    """The main agent runs the dogfood skill with `ask`; the ask names the base, and the real afkv2 agent opens.
+    Answers the session, with `afkv2` None when no afkv2 pane opened."""
     work = world.make_work(world.root / "df-work")
     source = world.with_remote(world.make_source(world.root / "df-src"))
     world.use_real_record(source)
@@ -611,6 +611,7 @@ def session(world, harness, ask):
     tab, main_pane = world.open_tab(work)
     main = world.start_main(harness, main_pane, source)
     world.seen.update(work=str(work), source=str(source))
+    ask = f"{ask}. {live.NAMED_BASE}"
     text = (f"/afkv2:dogfood {ask}" if harness == "claude"
             else f"Use the dogfood skill in {source / DOGFOOD / 'SKILL.md'} with this ask: {ask}")
     world.prompt(main, text)
@@ -620,7 +621,6 @@ def session(world, harness, ask):
     found = {"work": work, "source": source, "tab": tab, "main_pane": main_pane, "main": main, "afkv2": afkv2}
     if afkv2:
         wait_turn_end(world, main)
-        live.answer_base(world, afkv2)
     return found
 
 

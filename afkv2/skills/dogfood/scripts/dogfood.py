@@ -446,7 +446,7 @@ def verb_worktree(args, env, runner):
     start = _start_point(runner, source, args.base)
     if start is None:
         raise Refusal("base-missing", f"the plugin source {source} has no branch {args.base}, local or on origin: "
-                                      f"confirm the integration branch with the developer again")
+                                      f"ask the developer for the integration branch")
     if _has_branch(runner, source, branch):
         raise Refusal("bad-branch", f"the branch {branch} already exists in the plugin source: name another branch")
     path = Path(source).parent / f"{Path(source).name}-worktrees" / branch.replace("/", "-")

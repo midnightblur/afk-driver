@@ -193,7 +193,7 @@ def test_an_agent_name_that_clashes_takes_the_next_4_hex_digits_at_most_3_tries(
 
 def _old_state(world, agent, pane):
     state = {"version": 1, "main_pane": MAIN, "agent": agent, "afkv2_pane": pane, "harness": "claude",
-             "source": str(world["source"]), "base": "feat/afkv2",
+             "source": str(world["source"]), "base": "main",
              "worktrees": [{"path": str(world["tmp"] / "wt"), "branch": "feat/afkv2-df-20261126-0900", "lane": "small",
                             "created": "2026-11-26T09:00:00+00:00"}],
              "notes": [], "wrap_reported": False, "started": "2026-11-26T09:00:00+00:00"}

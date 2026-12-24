@@ -43,10 +43,11 @@ PLUGIN_REPOSITORY = AFKV2.parent
 DOGFOOD = Path("afkv2") / "skills" / "dogfood"
 SETUP_SKILL = Path("afkv2") / "skills" / "setup" / "SKILL.md"
 BASE = "verify/df-base"
-SUGGESTED_BASE = "feat/afkv2"
+DEFAULT_BASE = "main"
 TICKET = "DF-1"
 ASK_WE01 = "step 4 of small-change is unclear"
 ASK_WE02_2 = "the gc refusal text is unclear"
+NAMED_BASE = f"The integration branch is {BASE}."
 ASK_FEATURE = "add a new skill that lists my open Draft changes"
 ROLE_LINE = "You are the afkv2 agent of a dogfood session."
 FORWARD_LINE = "A new ask from the main pane:"
@@ -59,6 +60,7 @@ TURN_LIMIT_S, WORK_LIMIT_S, EDIT_LIMIT_S = 300, 600, 1500
 EDIT_TOOLS, SHELL_TOOLS = {"Write", "Edit", "NotebookEdit"}, {"Bash", "PowerShell"}
 POLL_S = 3
 NUDGES = 6
+WAITS = 5  # polls in a row where an agent waits: a pause between 2 turns is shorter
 COMMAND_LIMIT_S = 180
 SCRATCH_PREFIX = "afkv2-df-live"
 RECORD_BACKUP = "install.txt.dogfood-live-backup"
@@ -227,6 +229,11 @@ class World:
         git("branch", BASE, head, cwd=folder)
         git("remote", "remove", "origin", cwd=folder)
         return folder
+
+    def make_main(self, folder):
+        """The default base of D-SRC: `main`, 1 empty commit ahead of verify/df-base, so the 2 bases differ."""
+        head = git("rev-parse", "HEAD", cwd=folder)
+        git("branch", "-f", DEFAULT_BASE, git("commit-tree", "HEAD^{tree}", "-p", head, "-m", "main", cwd=folder), cwd=folder)
 
     # Panes and agents.
 
@@ -494,20 +501,24 @@ def refusal_row(world, gone):
     return all(holds)
 
 
-def open_session(world, harness, work_parent=None):
+def open_session(world, harness, work_parent=None, named_base=True):
     """VR-001 and VR-002 as the Given of later rows: the main agent runs the skill with the WE-01 ask, and the afkv2
-    pane opens. Answers (tab, main pane, main agent, afkv2 agent, holds)."""
+    pane opens. `named_base`: the ask names verify/df-base as the integration branch.
+    Answers (tab, main pane, main agent, afkv2 agent, holds)."""
     work = world.make_work((work_parent or world.root) / "df-work")
     source = world.make_source(world.root / "df-src")
     world.seen.update(work=str(work), source=str(source))
+    if not named_base:
+        world.make_main(source)
+    ask = f"{ASK_WE01}. {NAMED_BASE}" if named_base else ASK_WE01
     world.use_real_record(source)
     world.trust(source)
     tab, main_pane = world.open_tab(work)
     main = world.start_main(harness, main_pane, source)
     if harness == "claude":
-        text = f"/afkv2:dogfood {ASK_WE01}"
+        text = f"/afkv2:dogfood {ask}"
     else:
-        text = f"Use the dogfood skill in {source / DOGFOOD / 'SKILL.md'} with this ask: {ASK_WE01}"
+        text = f"Use the dogfood skill in {source / DOGFOOD / 'SKILL.md'} with this ask: {ask}"
     statuses = []
     started = time.monotonic()
     world.prompt(main, text)
@@ -576,35 +587,58 @@ def go_on(world, afkv2):
     pause(POLL_S)
 
 
-def answer_base(world, afkv2, watch=None):
-    """The afkv2 agent asks for the base: the developer gives verify/df-base."""
-    asked = world.wait_status(afkv2["name"], ("idle", "done", "blocked"), TURN_LIMIT_S, watch)
-    screen = world.herdr.read(afkv2["pane_id"], 200)
-    world.reply(afkv2["name"], f"Use {BASE} as the integration branch.", pick=BASE)
-    return asked, screen
+def small_worktree_with_no_turn(world, afkv2, data, main_pane):
+    """The small-asks worktree that the afkv2 agent opens while nobody answers it, or None when it waits instead."""
+    end, waits = time.monotonic() + WORK_LIMIT_S, 0
+    while time.monotonic() < end and waits < WAITS:
+        found = wait_worktree(world, data, main_pane, "small", 0.1)
+        if found:
+            return found
+        waits = waits + 1 if world.status(afkv2["name"]) in ("idle", "done", "blocked") else 0
+        pause(POLL_S)
+    return None
+
+
+def said_before_worktree(world, name):
+    """(the texts, the questions) of the afkv2 agent before it calls `worktree`."""
+    texts, questions = [], []
+    for entry in transcript(world, name):
+        if entry.get("type") != "assistant":
+            continue
+        texts += [block.get("text", "") for block in blocks(entry, "text")]
+        for block in blocks(entry, "tool_use"):
+            given = json.dumps(block.get("input"), ensure_ascii=False)
+            if block.get("name") == "AskUserQuestion":
+                questions.append(given)
+            elif "worktree --lane small" in given:
+                return texts, questions
+    return texts, questions
 
 
 def row_live(world, row):
     harness = "codex" if row == "VR-002" else "claude"
-    tab, main_pane, main, afkv2, opened = open_session(world, harness)
+    tab, main_pane, main, afkv2, opened = open_session(world, harness, named_base=row != "VR-011")
     seen = world.seen
     if row in ("VR-001", "VR-002") or afkv2 is None:
         return opened
     data = world.real_data()
     if row == "VR-011":
-        asked = world.wait_status(afkv2["name"], ("idle", "done", "blocked"), TURN_LIMIT_S)
-        screen = world.herdr.read(afkv2["pane_id"], 200)
-        before = (world.state(data, main_pane) or {}).get("worktrees")
-        holds = [check(seen, "the afkv2 agent waits for the developer", asked in ("idle", "done", "blocked"), asked),
-                 check(seen, f"it asks which integration branch and suggests {SUGGESTED_BASE}",
-                       SUGGESTED_BASE in screen and "?" in screen[-3000:], screen[-1500:]),
-                 check(seen, "no worktree before the answer", before == [], before)]
-        world.reply(afkv2["name"], f"Use {BASE} as the integration branch.", pick=BASE)
-        worktrees = wait_worktree(world, data, main_pane, "small")
-        holds.append(check(seen, "worktree runs after the answer", worktrees, worktrees))
-        return all(holds)
+        worktree = small_worktree_with_no_turn(world, afkv2, data, main_pane)
+        texts, questions = said_before_worktree(world, afkv2["name"])
+        if worktree is None:  # the transcript gets a question only after its answer
+            questions += [label for _, _, label in menu(world.herdr.read(afkv2["pane_id"], 40, "visible"))]
+        state = world.state(data, main_pane) or {}
+        starts = [git("rev-parse", name, cwd=seen["source"]) for name in ((worktree or {}).get("branch"), DEFAULT_BASE) if name]
+        named = [text for text in texts if re.search(r"\bbase\b.{0,60}\bmain\b", text, re.I | re.S)]
+        holds = [check(seen, "the small-asks worktree opens with no turn of the developer", worktree,
+                       worktree or world.herdr.read(afkv2["pane_id"], 60)[-1500:]),
+                 check(seen, "the afkv2 agent asks nothing before it", questions == [], questions),
+                 check(seen, f"it says before it that the base is {DEFAULT_BASE}", named, texts),
+                 check(seen, f"the base of the session is {DEFAULT_BASE}", state.get("base") == DEFAULT_BASE, state.get("base")),
+                 check(seen, f"the worktree starts from the commit of {DEFAULT_BASE}",
+                       len(starts) == 2 and starts[0] == starts[1], starts)]
+        return opened and all(holds)
     statuses = []
-    asked, _ = answer_base(world, afkv2, statuses)
     if row == "VR-010":
         worktree = wait_worktree(world, data, main_pane, "small")
         branch = (worktree or {}).get("branch", "")

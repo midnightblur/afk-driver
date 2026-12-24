@@ -1,6 +1,7 @@
-# ADR-0003 — The afkv2 agent asks for the integration branch at the start of each pane session
+# ADR-0003 — The base of a pane session is main, unless the ask names another integration branch
 
 > Status: Accepted
+> Amended: 2026-12-23 by the developer, on the small-change page of the ask "the dogfood skill suggests a retired branch"
 > Date: 2026-11-26
 > Layer: L6
 > Context ticket: 211
@@ -16,15 +17,15 @@ AC-010, AC-011; requirement ADR-0003; page cards i-target, i-hl1, i-hl5.
 
 ## Decision
 
-At the start of each pane session, the afkv2 agent asks the developer in its pane which integration branch to use, and suggests `feat/afkv2`. It then runs `worktree --lane small --base <answer>`. dogfood.py records the base in the state. Every later worktree of that session starts from it, and each Draft change targets it.
+The base of a pane session is `main`, unless the first ask names another integration branch. The afkv2 agent states the base in its pane and asks nothing. It then runs `worktree --lane small --base <base>`. dogfood.py records the base in the state. Every later worktree of that session starts from it, and each Draft change targets it.
 
 ```mermaid
 sequenceDiagram
   participant A as afkv2 agent
   participant D as developer
   participant S as dogfood.py
-  A->>D: integration branch? (suggests feat/afkv2)
-  D-->>A: B
+  D->>A: the first ask, with a branch B only when it is not main
+  A->>D: the base of this session is B
   A->>S: worktree --lane small --base B
   S-->>A: path, branch
 ```
@@ -34,10 +35,10 @@ sequenceDiagram
 | Alternative | Pros | Cons | Reason rejected |
 |-------------|------|------|-----------------|
 | The repository config base branch | no question | wrong while a long rewrite branch is the integration branch | the developer picked option c (round 1) |
-| A fixed branch in the skill text | no question | goes stale at the next rewrite; moving it needs a skill change | the developer picked option c (round 1) |
+| Ask the developer at the start of each session (the decision until 2026-12-23) | the developer sees the base before work starts | the suggested branch went stale when the rewrite merged; the work waits for 1 answer that is always `main` | the long rewrite branch is gone |
 
 ## Consequences
 
-- **Positive** — each session lands where the developer integrates now.
-- **Negative** — 1 question per pane session.
+- **Positive** — a session starts with no question.
+- **Negative** — an ask that forgets to name a side branch lands on `main`; the developer sees the stated base, closes the session and starts again.
 - **Follow-ups** — none.

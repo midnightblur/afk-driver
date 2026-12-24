@@ -36,7 +36,7 @@ def _option(args, name):
 class DogfoodFakeRunner(HerdrRunner):
     """herdr and git in memory. `env` is the environment of the caller; the platform is pinned to `platform`."""
 
-    def __init__(self, env, *, platform="win32", herdr=HERDR, main_pane=None, branches=("feat/afkv2",)):
+    def __init__(self, env, *, platform="win32", herdr=HERDR, main_pane=None, branches=("main",)):
         super().__init__()
         self.env = dict(env)
         self.platform = platform

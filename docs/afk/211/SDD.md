@@ -101,7 +101,7 @@ sequenceDiagram
   S->>A: pane split, agent start, first prompt (role and ask)
   S-->>M: opened, agent, pane
   M-->>D: afkv2 pane open, main work goes on
-  A->>D: confirm the integration branch (suggests feat/afkv2)
+  A->>D: state the base (main, unless the ask names another branch)
   A->>S: worktree --lane small --base B
   A->>A: /afkv2:small-change in the worktree, commit
   A->>S: note --note-file N
@@ -188,7 +188,7 @@ Citations of checked facts: the herdr pane verbs and `HERDR_PANE_ID` (herdr play
 | afkv2_pane | text | no | from the pane split | none | herdr pane id | none | the caller check of §5 |
 | harness | text | no | `claude` | none | `claude` until the routing of ticket 204 lands | none | AC-005 |
 | source | path | no | copied from the install record | none | a main checkout | none | a later setup change does not move a running session |
-| base | branch name | yes, until the first worktree | null | none | an existing branch | none | the confirmed integration branch (ADR-0003) |
+| base | branch name | yes, until the first worktree | null | none | an existing branch | none | the integration branch: main, or the one that the first ask names (ADR-0003) |
 | worktrees | list of records: path, branch, lane (small or medium), created | no | empty | created in ISO 8601 UTC | at most 1 with lane small | path | requirement ADR-0003 |
 | notes | list of records: id, sha256, path, kind, sent_at, paths | no | empty | id an int; sent_at ISO 8601 UTC | sha256 unique per session | id | the applied list after a compaction |
 | wrap_reported | bool | no | false | none | set by a wrap note | none | the close guard |
@@ -379,7 +379,7 @@ sequenceDiagram
 
 The pane outlives each result until this wrap-up (AC-029); the dogfood skill states this 1 exception to playbook rule H-8.
 
-The other flows: the afkv2 agent confirms the integration branch with the developer at the start of each pane session, then calls `worktree` (ADR-0003); a small ask runs `/afkv2:small-change` in the small-asks worktree, and each ask gets its own section in the one Draft change; a grow or a feature-sized ask gets a medium worktree and runs `/afkv2:grill-requirements` there; a new ask while one is building is queued and announced in the afkv2 pane (AC-012); feedback from the main pane goes by `tell --kind feedback` with the evidence (AC-025); feedback in the afkv2 pane needs no step from the main agent (AC-026).
+The other flows: the afkv2 agent takes `main` as the base, or the integration branch that the first ask names, says it in its pane, then calls `worktree` (ADR-0003); a small ask runs `/afkv2:small-change` in the small-asks worktree, and each ask gets its own section in the one Draft change; a grow or a feature-sized ask gets a medium worktree and runs `/afkv2:grill-requirements` there; a new ask while one is building is queued and announced in the afkv2 pane (AC-012); feedback from the main pane goes by `tell --kind feedback` with the evidence (AC-025); feedback in the afkv2 pane needs no step from the main agent (AC-026).
 
 | Failure point | Detection signal | Automatic recovery | Manual recovery | Owner |
 |---------------|------------------|--------------------|-----------------|-------|
