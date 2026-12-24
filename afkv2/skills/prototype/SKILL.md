@@ -83,7 +83,7 @@ A feature changes more screens than its stories name. Find them all before you d
    | `pick-frontend` | first check for a screen in the same way. Then ask the developer which of the listed names, and run `start` again with `--frontend` |
    | any other code | the repository config is missing or broken: stop, and give the developer the reason |
 
-   `resume` true: read `PROTOTYPE.md` and the mockup it names, and run `check` on it; fix each line it names, as in step 3. Run step 2, then go to step 4.
+   `resume` true: read `PROTOTYPE.md` and the mockup it names, and run `check` on it; fix each line it names, as in step 3. Run step 2. The mockup lacks an affected screen, or holds it only as a stub: draw it by step 3, and add its rows to `PROTOTYPE.md`. Then go to step 4.
 
 2. **Anchor.** Copy the look of the app from the source that `anchor` names:
 

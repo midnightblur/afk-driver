@@ -66,6 +66,7 @@ def test_the_mockup_covers_each_existing_screen_that_the_feature_affects():
                    "open each changed screen in the running app", "each screen that you checked and that does not change"):
         _states(SKILL_MD, "## The affected screens", phrase)
     _states(SKILL_MD, "## No screen, no mockup", "find the affected screens")
+    _states(SKILL_MD, "## Steps", "the mockup lacks an affected screen, or holds it only as a stub: draw it by step 3")
     for phrase in ("first draw the screen as it is today", "never draw a shorter version", "lists every new and every changed screen"):
         _states(MOCKUP_MD, "## Changed screens", phrase)
 
