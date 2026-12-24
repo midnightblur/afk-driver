@@ -12,6 +12,22 @@ release page.
 
 The 1.x history of the retired `afk` plugin is in `CHANGELOG.md` on the branch `v1`.
 
+## [2.4.0] - 2026-12-24
+
+### Changed
+
+- `/afkv2:propose-verification`: a plan starts from what the change affects in the existing
+  product, such as a flow of work, a background job or a report. It states what to expect of
+  each, and proves each one in use: from a new item to each end, with a real sign-in and the
+  real jobs. The page shows the list before the criteria. To add it to an older plan, run the
+  skill again.
+- The judge of the end gate fails an acceptance test that prepares more than its row says, or
+  that signs in another way than its row says.
+- `/afkv2:prototype`: a mockup also covers each existing screen that the feature affects,
+  also one that no story names. Each is drawn whole from its current state, with the change
+  on top and marked. A bar in the mockup links each new and changed screen.
+- `/afkv2:prototype` stops with `no_ui` only when it also finds no affected screen.
+
 ## [2.3.0] - 2026-12-24
 
 ### Added

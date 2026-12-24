@@ -33,8 +33,8 @@ The sections come in this order, each a `##` heading with the name in the first 
 |---------|-------|
 | `Screens` | the Screens table |
 | `Coverage` | the Coverage table |
-| `Fidelity` | the anchor used, what was compared, the anchor component of each region, each difference left |
-| `Decisions` | 1 line per screen or interaction decision, with why. A decision that implies data or behaviour, such as an order the user sets, a new state, a rule or a validation, names it after `Implies:` on the same line |
+| `Fidelity` | the anchor used, what was compared, the anchor component of each region, each difference left, and the search for the affected screens: what was searched, and each screen that was checked and does not change, with why |
+| `Decisions` | 1 line per changed screen: what changes on it and what stays as today. Then 1 line per screen or interaction decision, with why. A decision that implies data or behaviour, such as an order the user sets, a new state, a rule or a validation, names it after `Implies:` on the same line |
 | `PRD gaps` | each point the PRD cannot answer, or `none` |
 
 ## Screens table
@@ -43,7 +43,7 @@ The sections come in this order, each a `##` heading with the name in the first 
 |--------|--------|-------------|---------|
 | the screen name | the mockup file from the spec folder and the route of the screen, such as `prototype/orders.html#/detail` | where the user enters the screen | the story numbers, such as `1, 2` |
 
-At least 1 row. The mockup file of each row exists in `prototype/`, and `prototype/` holds only 1 HTML file.
+At least 1 row, and 1 row for each new and each changed screen. `Stories` of a changed screen that no story names holds the story whose change reaches it. The mockup file of each row exists in `prototype/`, and `prototype/` holds only 1 HTML file.
 
 ## Coverage table
 

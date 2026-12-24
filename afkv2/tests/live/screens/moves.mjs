@@ -5,6 +5,8 @@
  *   moves.mjs alike <folder> <folder>    compares the pictures of 2 sides, prints 1 JSON object that says how much of
  *                                        the screen looks the same after each move, in percent
  *   moves.mjs picture <address> <file>   takes 1 picture of the whole page
+ *   moves.mjs walk <address> <folder>    opens each hash route that a link or a table row leads to, prints 1 JSON list with
+ *                                        what each route shows, and leaves <folder>/<number>.png of each
  * It writes the profile of the browser to a new folder in the current folder. The caller deletes it: a stopped Chrome
  * can hold its files for half a minute.
  */
@@ -235,6 +237,73 @@ function picture(inTab, address, file) {
   });
 }
 
+const MOST_ROUTES = 60;
+const LOOK = `(() => {
+  const partsOf = root => {
+    const parts = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest("script, style, template")) parts.push(walker.currentNode.data);
+    for (const node of root.querySelectorAll("[placeholder], [aria-label], [title]")) parts.push(node.placeholder ?? "", node.ariaLabel ?? "", node.title ?? "");
+    return parts.map(part => part.replace(/\\s+/g, " ").trim()).filter(Boolean);
+  };
+  const links = root => [...root.querySelectorAll('a[href*="#/"]')].map(node => node.getAttribute("href")).filter(link => link.startsWith("#/"));
+  return { route: location.hash, parts: partsOf(document.body), links: links(document),
+    notes: [...document.querySelectorAll(".mockup-note, [data-mockup-note-key]")].map(note => ({ links: links(note) })),
+    rows: document.querySelectorAll("tbody tr").length };
+})()`;
+
+// The controls of the reviewer bar, such as a switch of the user: the bar is the outermost fixed or sticky box around the key of the notes.
+const CONTROLS = `(() => {
+  let bar = document.querySelector("[data-mockup-note-key]");
+  for (let node = bar; node && node !== document.body; node = node.parentElement) if (/fixed|sticky/.test(getComputedStyle(node).position)) bar = node;
+  return bar ? [...bar.querySelectorAll("button, option, input[type=radio], input[type=checkbox]")] : [];
+})()`;
+const USE = `node => {
+  if (node.tagName !== "OPTION") return node.click();
+  node.selected = true;
+  node.parentElement.dispatchEvent(new Event("change", { bubbles: true }));
+}`;
+
+/**
+ * Each route that a user reaches from the first screen by a link or a click on 1 of the first rows of a table. At the end it
+ * uses each control of the reviewer bar, and opens the routes that only then have a link.
+ */
+function walk(inTab, address, folder) {
+  return inTab(address, async page => {
+    const js = async expression => (await page.call("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+    const rest = () => new Promise(resolve => setTimeout(resolve, 150));
+    const go = async route => { await js(`location.hash = ${JSON.stringify(route)}`); await rest(); };
+    await until("the page", () => js("document.readyState === 'complete' && document.body.innerText.trim() !== ''"), Boolean, START_MS);
+    await rest();
+    const seen = [], waiting = [(await js("location.hash")) || ""];
+    const visit = async () => {
+      while (waiting.length && seen.length < MOST_ROUTES) {
+        const route = waiting.shift();
+        if (seen.some(one => one.asked === route)) continue;
+        if (route) await go(route);
+        const look = { asked: route, ...await js(LOOK) };
+        await shoot(page, path.join(folder, `${seen.length}.png`));
+        seen.push(look);
+        waiting.push(...look.links);
+        for (let row = 0; row < Math.min(look.rows, 3); row += 1) {
+          await js(`document.querySelectorAll("tbody tr")[${row}]?.click()`);
+          await rest();
+          const now = await js("location.hash");
+          if (now !== look.route) { waiting.push(now); await go(look.route || "#/"); }
+        }
+      }
+    };
+    await visit();
+    const controls = await js(`${CONTROLS}.length`);
+    for (let control = 0; control < controls; control += 1) {
+      await js(`(${USE})(${CONTROLS}[${control}] ?? document.body)`);
+      await rest();
+      waiting.push(...(await js(LOOK)).links);
+      await visit();
+    }
+    console.log(JSON.stringify(seen));
+  });
+}
+
 async function shoot(page, file) {
   const { cssContentSize } = await page.call("Page.getLayoutMetrics");
   const format = file.endsWith(".png") ? { format: "png" } : { format: "jpeg", quality: 80 };
@@ -266,7 +335,7 @@ async function main(verb, ...args) {
         await browser.call("Target.closeTarget", { targetId });
       }
     };
-    await { moves, alike, picture }[verb](inTab, ...args);
+    await { moves, alike, picture, walk }[verb](inTab, ...args);
   } finally {
     browser?.close();
     chrome?.kill();
