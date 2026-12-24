@@ -47,7 +47,7 @@ def test_each_line_under_the_table_of_the_record_has_a_reader(line, readers):
 
 def test_the_developer_reads_each_difference_that_stays():
     assert "each `overruled`, `limit` and `Fault:`" in text_of("skills/autopilot/SKILL.md")
-    assert "each `overruled` and each `limit` row" in text_of("skills/create-change-request/SKILL.md")
+    assert "name no mockup, verdict or mockup picture" in text_of("skills/create-change-request/SKILL.md")
 
 
 def test_no_step_leaves_the_look_to_a_later_one():
