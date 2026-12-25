@@ -19,7 +19,7 @@
 }
 ```
 
-- `app`: `"config"`, the proven live block of the repository config, or `{"none": "<card id>"}`, a card that the developer settled with an `accept` mark.
+- `app`: `"config"`, the proven live block of the repository config, or `{"none": "<card id>"}`, a card that the developer settled with an `accept` mark. The same card in the current file needs no new mark.
 - `internal`: each acceptance criterion with no user-visible outcome, with why. Every other active criterion of the PRD is user-visible.
 - `boundaries`: each service boundary that the change crosses. `contract` true: the repository has contract tests there.
 - `examples`: each active worked example `WE-NN` of the PRD, once: the rows that run its data, at least 1 live; or the gap, why no row can run it, and the best alternative proof. A PRD with no worked example needs none.
@@ -42,7 +42,7 @@ A row has no owner: the plan cut gives each row its subtask.
 
 The level of a row is its highest-value level ([LEVELS.md](LEVELS.md)). A row that repeats a cheaper row just as faithfully is a critique point.
 
-`lower: <from> to <to> · <card id>`: the developer accepted the lower level `<to>` in place of `<from>`, by an `accept` mark on that card; an option letter accepts nothing. `level` is `<to>`. A `lower:` row counts as live, as an `active` row does.
+`lower: <from> to <to> · <card id>`: the developer accepted the lower level `<to>` in place of `<from>`, by an `accept` mark on that card; an option letter accepts nothing. The accept stays for later sessions: a row that the current file holds with the same criteria, given, when, then, level and status needs no new mark. A change of one of them does. `level` is `<to>`. A `lower:` row counts as live, as an `active` row does.
 
 ## The written file
 
@@ -106,10 +106,10 @@ The level of a row is its highest-value level ([LEVELS.md](LEVELS.md)). A row th
 | `example-uncovered` | an active worked example has no entry, or its rows hold no live row |
 | `algorithm-uncovered` | a critical algorithm names no live row |
 | `section-unsigned` | a `signoff` card of the page that no later card carries holds no `sign` mark of the developer |
-| `lower-level-unmarked` | a `lower:` card is not settled by the developer's mark |
+| `lower-level-unmarked` | a `lower:` card has no `accept` mark of the developer on this page, and the row is new or changed against the current file |
 | `boundary-uncovered` | a boundary with a contract test has no live contract row; one with none has no ticket or no live high-level row (the API level is the floor) |
 | `integration-uncovered` | an integration of SDD §14 that sees a change has no boundary that names its consumer, or that boundary has no active row at the API level or higher whose `given` or `when` names the consumer; the name is the `Consumer` text before the first `:` |
-| `live-unproven` | `app` is `config` and the live block was not proven at a commit of this feature, or `app` is `none` and its card has no `accept` mark of the developer |
+| `live-unproven` | `app` is `config` and the live block was not proven at a commit of this feature, or `app` is `none` and its card has no `accept` mark of the developer on this page and is not the card of the current file |
 | `bad-index` | `INDEX.md` exists and has no artifact table: `/afkv2:to-prd` writes it |
 | `no-target` | no default target branch exists: pass `--target` with the branch the feature merges into |
 | `git-failed`, `unreadable`, `bad-verification` | git failed, or the current VERIFICATION.md cannot be read or has no plan rows table: report the reason |

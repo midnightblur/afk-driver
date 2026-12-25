@@ -243,6 +243,38 @@ def test_a_lower_level_needs_the_developers_mark(repo):
     assert stored["status"] == "lower: ui-e2e to api · c-low" and stored["level"] == "api"
 
 
+@pytest.mark.parametrize("change", [
+    {"then": "the order shows no total"}, {"given": "an empty order"}, {"when": "the user sorts the list"},
+    {"criteria": ["AC-001", "AC-002"]}, {"status": "lower: ui-e2e to api · c-second"},
+    {"level": "integration", "status": "lower: ui-e2e to integration · c-low"}, {"id": "VR-009"}])
+def test_a_changed_lower_row_needs_a_new_mark(repo, change):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    lower = row("VR-001", ["AC-001"], "api", status="lower: ui-e2e to api · c-low")
+    other = row("VR-002", ["AC-002"], "api")
+    write(repo, plan(rows=[lower, other]), doc_with("c-low"))
+    path = repo / "docs" / TICKET / "VERIFICATION.md"
+    before = path.read_bytes()
+    refused("lower-level-unmarked", repo, plan(rows=[{**lower, **change}, other]), doc_with("c-new"))
+    assert path.read_bytes() == before
+
+
+def test_an_active_row_of_the_file_gives_no_accept_to_a_lower_one(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    rows = [row("VR-001", ["AC-001"], "api"), row("VR-002", ["AC-002"], "api")]
+    write(repo, plan(rows=rows))
+    rows[0]["status"] = "lower: ui-e2e to api · c-low"
+    refused("lower-level-unmarked", repo, plan(rows=rows), doc_with("c-new"))
+
+
+def test_an_accepted_row_with_a_pipe_and_a_line_break_keeps_its_accept(repo):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    rows = [row("VR-001", ["AC-001"], "api", status="lower: ui-e2e to api · c-low", then="shows a | b,\n and  c"),
+            row("VR-002", ["AC-002"], "api")]
+    write(repo, plan(rows=rows), doc_with("c-low"))
+    write(repo, plan(rows=rows), doc_with("c-new"))
+    write(repo, plan(rows=vf.read_rows(repo / "docs" / TICKET / "VERIFICATION.md")), doc_with("c-new"))
+
+
 def test_a_lower_level_below_high_still_covers_its_criterion(repo):
     set_live(repo, git(repo, "rev-parse", "HEAD"))
     rows = [row("VR-001", ["AC-001"], "integration", status="lower: ui-e2e to integration · c-low"),
@@ -301,6 +333,13 @@ def test_app_none_needs_the_developers_mark(repo):
     refused("live-unproven", repo, payload, doc_with("c-none", state="settled_by_note", by="note"))
     answer = write(repo, payload, doc_with("c-none"))
     assert "> App: none · c-none" in Path(answer["verification"]).read_text(encoding="utf-8")
+
+
+def test_a_later_session_keeps_an_accepted_app_none(repo):
+    write(repo, plan(app={"none": "c-none"}), doc_with("c-none"))
+    answer = write(repo, plan(app={"none": "c-none"}), doc_with("c-new"))
+    assert "> App: none · c-none" in Path(answer["verification"]).read_text(encoding="utf-8")
+    refused("live-unproven", repo, plan(app={"none": "c-other"}), doc_with("c-new"))
 
 
 def test_a_bad_app_value_refuses(repo):
@@ -374,6 +413,28 @@ def test_the_write_command_answers_one_json_object(repo, tmp_path):
     assert answer["ok"] is True and answer["rows"] == 4
 
 
+def test_a_later_session_keeps_an_accepted_lower_level_through_the_command(repo, tmp_path):
+    set_live(repo, git(repo, "rev-parse", "HEAD"))
+    spec = repo / "docs" / TICKET
+
+    def run(rows, card):
+        payload_file, doc_file = tmp_path / "plan.json", tmp_path / "doc.json"
+        payload_file.write_text(json.dumps(plan(rows=rows)), encoding="utf-8")
+        doc_file.write_text(json.dumps(doc_with(card)), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(SCRIPT), "write", "--spec-dir", str(spec), "--plan", str(payload_file),
+                               "--doc", str(doc_file), "--target", "main"], cwd=repo, capture_output=True, text=True,
+                              encoding="utf-8", stdin=subprocess.DEVNULL)
+        return json.loads(done.stdout)
+
+    rows = [row("VR-001", ["AC-001"], "api", status="lower: ui-e2e to api · c-low"), row("VR-002", ["AC-002"], "api")]
+    assert run(rows, "c-low")["ok"] is True
+    before = vf.read_rows(spec / "VERIFICATION.md")[0]
+    answer = run([*rows, row("VR-003", ["AC-002"], "ui-e2e")], "c-new")
+    assert answer["ok"] is True, answer
+    stored = vf.read_rows(spec / "VERIFICATION.md")
+    assert [entry["id"] for entry in stored] == ["VR-001", "VR-002", "VR-003"] and stored[0] == before
+
+
 # --- the page session (SDD §3 row S-13) ------------------------------------------------------------------------------
 
 ROUND = {"banner": {"settled": [], "unlocks": [], "parked": []},
@@ -442,6 +503,14 @@ def test_the_guide_names_the_skill_and_only_real_commands():
         assert (SKILL_DIR / link).resolve().is_file(), link
 
 
+def test_the_guide_records_an_accept_given_in_chat():
+    text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    step = text.split("8. **Read the answer.**")[1].split("9. **Save the state.**")[0]
+    chat = next(part for part in step.split("\n\n") if "in chat" in part)
+    for part in ("--no-show", "<card id> accept", "<card id> sign", "[round R-<n>]", "`raw_file`", "`ingest`"):
+        assert part in chat, part
+
+
 # --- review round 1 ------------------------------------------------------------------------------------------------
 
 def test_only_an_accept_mark_settles_a_lower_level_or_no_app(repo):
@@ -480,7 +549,7 @@ def test_a_lower_row_from_a_low_level_covers_no_criterion(repo):
 
 def test_a_lower_row_holds_its_to_level():
     with pytest.raises(Refusal) as caught:
-        vf._check_row(row("VR-001", ["AC-001"], "ui-e2e", status="lower: acceptance to api · c-low"), doc_with("c-low"))
+        vf._check_row(row("VR-001", ["AC-001"], "ui-e2e", status="lower: acceptance to api · c-low"), doc_with("c-low"), {})
     assert caught.value.code == "bad-row"
 
 

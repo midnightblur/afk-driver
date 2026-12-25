@@ -82,6 +82,8 @@ COLUMNS = ("Id", "Criteria", "Story", "Given", "When", "Then", "Level", "Tier", 
 FIELDS = ("id", "criteria", "story", "given", "when", "then", "level", "tier", "data", "environment", "status")
 TEXT_FIELDS = ("given", "when", "then")
 OPTIONAL_FIELDS = ("story", "data", "environment")
+# What the developer accepts with a lower level. A change of one of these fields needs a new mark.
+ACCEPTED_FIELDS = ("criteria", "given", "when", "then", "level", "status")
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
 
 
@@ -269,7 +271,13 @@ def _marked(doc, card):
                for rnd in (doc or {}).get("rounds") or [] for item in rnd.get("items") or [])
 
 
-def _check_row(raw, doc):
+def _keeps_accept(entry, stored):
+    """True when the current file holds the same row, so the accept behind its `lower:` status still stands."""
+    return stored is not None and all(_cell(entry[field]) == _cell(stored[field]) for field in ACCEPTED_FIELDS)
+
+
+def _check_row(raw, doc, current):
+    """The checked row. `current` holds the rows of the file that this write replaces, by id."""
     where = f"row {raw.get('id') if isinstance(raw, dict) else raw!r}"
     if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or not ROW_ID.fullmatch(raw["id"]):
         raise Refusal("bad-row", f"{where}: id is `VR-NNN`, 3 digits")
@@ -302,11 +310,13 @@ def _check_row(raw, doc):
         higher, lowered, card = lower.groups()
         if LEVELS.index(lowered) >= LEVELS.index(higher) or lowered != level:
             raise Refusal("bad-row", f"{where}: `lower:` goes from a higher level to the row's level {level}")
-        if not _marked(doc, card):
-            raise Refusal("lower-level-unmarked", f"{where}: card {card} holds no mark of the developer for the lower level")
-    return {"id": raw["id"], "criteria": list(criteria), "story": raw.get("story"), "given": raw["given"].strip(),
+    entry = {"id": raw["id"], "criteria": list(criteria), "story": raw.get("story"), "given": raw["given"].strip(),
             "when": raw["when"].strip(), "then": raw["then"].strip(), "level": level, "tier": tier_of(level),
             "data": raw.get("data"), "environment": raw.get("environment"), "status": status}
+    if lower and not _marked(doc, card) and not _keeps_accept(entry, current.get(entry["id"])):
+        raise Refusal("lower-level-unmarked", f"{where}: card {card} holds no accept mark of the developer on this page, "
+                                              f"and the current {FILE_NAME} does not hold the same row")
+    return entry
 
 
 def _live(entry):
@@ -508,7 +518,8 @@ def _check_integrations(sdd, boundaries, rows):
                                                    "given or when names it: the row runs its own calls")
 
 
-def _app_line(app, doc, repo_root, target):
+def _app_line(app, doc, repo_root, target, current):
+    """The text after `> App: `. `current` is that text in the file that this write replaces, or None."""
     if app == "config":
         if not live_state(repo_root, target)["proven_here"]:
             raise Refusal("live-unproven", "the live block of the repository config was not proven at a commit of "
@@ -516,9 +527,10 @@ def _app_line(app, doc, repo_root, target):
         live = _config(repo_root)["live"]
         return f"config · proven at {live['proven_head']} on {live['proven_at']}"
     if isinstance(app, dict) and set(app) == {"none"} and _text(app["none"]):
-        if not _marked(doc, app["none"]):
+        line = f"none · {app['none']}"
+        if line != current and not _marked(doc, app["none"]):
             raise Refusal("live-unproven", f"`App: none` needs the developer's mark on card {app['none']}")
-        return f"none · {app['none']}"
+        return line
     raise Refusal("bad-payload", f"app is \"config\" or {{\"none\": <card id>}}, not {app!r}")
 
 
@@ -594,13 +606,15 @@ def write_verification(spec_dir, plan, doc, *, repo_root=None, target=None, sess
     unknown = sorted(set(plan) - set(PLAN_FIELDS))
     if unknown:
         raise Refusal("bad-payload", f"unknown plan fields {unknown}")
-    rows = [_check_row(raw, doc) for raw in plan["rows"]]
+    path = spec_dir / FILE_NAME
+    current = read_verification(path) if path.is_file() else {"rows": [], "app": None}
+    stored = {entry["id"]: entry for entry in current["rows"]}
+    rows = [_check_row(raw, doc, stored) for raw in plan["rows"]]
     ids = [row["id"] for row in rows]
     repeated = sorted({rid for rid in ids if ids.count(rid) > 1})
     if repeated:
         raise Refusal("bad-row", f"ids repeat: {', '.join(repeated)}")
-    path = spec_dir / FILE_NAME
-    dropped = [entry["id"] for entry in read_rows(path) if entry["id"] not in ids] if path.is_file() else []
+    dropped = [rid for rid in stored if rid not in ids]
     if dropped:
         raise Refusal("row-dropped", f"{', '.join(dropped)} stand in {path}: retire a row in place, never drop it")
     active, retired = _criteria(spec_dir / "PRD.md")
@@ -628,7 +642,7 @@ def write_verification(spec_dir, plan, doc, *, repo_root=None, target=None, sess
                                           f"`sign` mark")
     walked = _walk(spec_dir, rows, exempt, examples)
     root = Path(repo_root) if repo_root else Path(_config(spec_dir)["repo_root"])
-    app_line = _app_line(plan.get("app"), doc, root, target)
+    app_line = _app_line(plan.get("app"), doc, root, target, current["app"])
     index = spec_dir / "INDEX.md"
     if index.is_file() and not any(line.startswith("|") for line in index.read_text("utf-8").splitlines()):
         raise Refusal("bad-index", f"{index} has no artifact table")

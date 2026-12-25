@@ -125,7 +125,11 @@ Run each command from the repository root. `<python>` is the Python in the setup
    <python> "<this skill's folder>/../use-lavish/scripts/page_round.py" wait --doc "<doc>" --raw-file "<raw file>"
    ```
 
-8. **Read the answer.** Read each card and each note by [../use-lavish/ROUND-PASS.md](../use-lavish/ROUND-PASS.md), answer each note by the answer rules of `/afkv2:use-lavish`, and apply the readings. A steer binds every later decision. Done when `needs_reading` is empty and every note has a reply.
+8. **Read the answer.** Read each card and each note by [../use-lavish/ROUND-PASS.md](../use-lavish/ROUND-PASS.md), answer each note by the answer rules of `/afkv2:use-lavish`, and apply the readings. A steer binds every later decision.
+
+   The developer accepts or signs in chat, not on the page: record it on the page, with no new question. Put what they decided on a card of a round, with their words quoted; run `build`, then `present` with `--no-show`; write `<card id> accept` or `<card id> sign` under the line `[round R-<n>]` to `raw_file`; then run `ingest`. Do this only for an answer that they gave to that very point. The `status` of a row names this card, never the id of a decision in another file.
+
+   Done when `needs_reading` is empty and every note has a reply.
 
    ```sh step=ingest
    <python> "<this skill's folder>/../use-lavish/scripts/page_round.py" ingest --doc "<doc>" --raw-file "<raw file>"
